@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import Customizer from '@/components/Customizer';
 import ProductCard from '@/components/ProductCard';
-import { getProduct, products } from '@/data/menu';
+import { getCategory, getProduct, products } from '@/data/menu';
 import { getDict } from '@/i18n/dict';
 import { locales, type Locale } from '@/i18n/config';
 import { site } from '@/data/site';
@@ -17,7 +17,7 @@ type Params = { params: { locale: Locale; slug: string } };
 export const generateMetadata = ({ params }: Params): Metadata => {
   const p = getProduct(params.slug);
   if (!p) return {};
-  return { title: p.name[params.locale], description: p.short[params.locale] };
+  return { title: p.name[params.locale], description: `${getCategory(p.category).name[params.locale]} · An cha 安茶` };
 };
 
 export default function ProductPage({ params }: Params) {
@@ -31,12 +31,12 @@ export default function ProductPage({ params }: Params) {
     '@context': 'https://schema.org',
     '@type': 'Product',
     name: p.name.en,
-    description: p.short.en,
+    category: getCategory(p.category).name.en,
     brand: { '@type': 'Brand', name: 'An cha' },
     offers: {
       '@type': 'Offer',
       priceCurrency: 'USD',
-      price: p.priceM.toFixed(2),
+      price: p.price.toFixed(2),
       url: `https://${site.domain}/${locale}/menu/${p.slug}/`,
     },
   };

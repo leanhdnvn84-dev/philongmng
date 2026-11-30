@@ -20,7 +20,7 @@ const quickIcons: Record<string, string> = {
 export default function Home({ params }: { params: { locale: Locale } }) {
   const locale = params.locale;
   const t = getDict(locale);
-  const featuredCats = ['brown-sugar', 'matcha', 'sweet-potato'];
+  const featuredCats = ['brown-sugar', 'macchiato', 'tea'];
   const quick = [
     { k: 'menu', href: `/${locale}/menu/` },
     { k: 'stores', href: `/${locale}/stores/` },

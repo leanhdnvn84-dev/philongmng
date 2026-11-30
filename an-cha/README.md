@@ -17,13 +17,14 @@ npm run build      # static export → out/
 ## Where to edit content
 | What | File |
 |---|---|
-| Menu, prices, toppings (DEMO data) | `src/data/menu.ts` |
+| Menu, prices, toppings (real printed menu) | `src/data/menu.ts` |
 | Phone, email, socials, stores, demo banner | `src/data/site.ts` |
 | All UI text (km / en) | `src/i18n/dict.ts` |
 | Logo (cut from the original artwork) | `src/components/Logo.tsx`, `public/brand/` |
 
 ## Before launch
-- [ ] Brand confirms menu, prices, opening hours → set `demoNotice: false` (also removes `noindex`)
+- [x] Real menu and prices entered (from the printed Summer menu)
+- [ ] Brand confirms opening hours → set `demoNotice: false` (also removes `noindex`)
 - [ ] Native Khmer speaker reviews every Khmer string
 - [x] Original logo installed (emblem, wordmark, favicons)
 - [ ] Add real social links; point the domain to Cloudflare

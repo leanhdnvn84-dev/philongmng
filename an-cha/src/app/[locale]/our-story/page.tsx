@@ -10,7 +10,7 @@ export const generateMetadata = ({ params }: { params: { locale: Locale } }): Me
   title: getDict(params.locale).story.title,
 });
 
-const looks = ['classic-milk-tea', 'brown-sugar-milk-tea', 'matcha-latte'];
+const looks = ['taiwan-milk-tea', 'brown-sugar-pearl-fresh-milk', 'matcha-latte'];
 
 export default function StoryPage({ params }: { params: { locale: Locale } }) {
   const { locale } = params;

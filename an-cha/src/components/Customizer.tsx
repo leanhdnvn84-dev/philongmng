@@ -7,7 +7,6 @@ import {
   formatUSD,
   getCategory,
   iceLevels,
-  otherLocale,
   sugarLevels,
   toppings,
   type Product,
@@ -16,11 +15,9 @@ import { site } from '@/data/site';
 import type { Locale } from '@/i18n/config';
 import type { Dict } from '@/i18n/dict';
 
-type Size = 'M' | 'L';
-
-/** total = (size price + toppings) × quantity */
-export function lineTotal(p: Product, size: Size, toppingIds: string[], qty: number) {
-  const base = size === 'M' ? p.priceM : p.priceL;
+/** total = (drink price + toppings) × quantity */
+export function lineTotal(p: Product, toppingIds: string[], qty: number) {
+  const base = p.price;
   const extra = toppings.filter((x) => toppingIds.includes(x.id)).reduce((s, x) => s + x.price, 0);
   return Math.round((base + extra) * qty * 100) / 100;
 }
@@ -51,38 +48,28 @@ function IceIcon({ level }: { level: number }) {
   );
 }
 
-function CupSizeIcon({ big }: { big: boolean }) {
-  return (
-    <svg width={big ? 26 : 22} height={big ? 30 : 26} viewBox="0 0 24 28" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden>
-      <path d="M3 4h18l-2.4 21a1.5 1.5 0 0 1-1.5 1.3H6.9a1.5 1.5 0 0 1-1.5-1.3z" />
-      <path d="M3 9h18" />
-    </svg>
-  );
-}
 
 export default function Customizer({ p, locale, t }: { p: Product; locale: Locale; t: Dict }) {
-  const [size, setSize] = useState<Size>('M');
   const [sugar, setSugar] = useState<number>(30);
   const [ice, setIce] = useState<number>(50);
   const [picked, setPicked] = useState<string[]>([]);
   const [qty, setQty] = useState(1);
   const [copied, setCopied] = useState(false);
   const cat = getCategory(p.category);
-  const alt = otherLocale(locale);
 
-  const total = lineTotal(p, size, picked, qty);
+  const total = lineTotal(p, picked, qty);
 
   const summary = useMemo(() => {
     const tops = toppings.filter((x) => picked.includes(x.id)).map((x) => x.name[locale]);
     return [
-      `${t.product.orderLine}: ${p.name[locale]} (${p.name[alt]})`,
-      `${t.product.size}: ${size} · ${t.product.sugar}: ${sugar}% · ${t.product.ice}: ${t.product.iceNames[ice]}`,
+      `${t.product.orderLine}: ${p.no ? `#${p.no} ` : ''}${p.name[locale]}`,
+      `${t.product.sugar}: ${sugar}% · ${t.product.ice}: ${t.product.iceNames[ice]}`,
       tops.length ? `${t.product.toppings}: ${tops.join(', ')}` : '',
       `${t.product.qty}: ${qty} · ${t.product.total}: ${formatUSD(total)} | ${formatKHR(total)}`,
     ]
       .filter(Boolean)
       .join('\n');
-  }, [p, locale, alt, t, size, sugar, ice, picked, qty, total]);
+  }, [p, locale, t, sugar, ice, picked, qty, total]);
 
   const copy = async () => {
     try {
@@ -111,35 +98,17 @@ export default function Customizer({ p, locale, t }: { p: Product; locale: Local
 
       <div>
         <h1 className="font-display text-[clamp(2.2rem,5vw,3.4rem)] font-semibold leading-[1.1] text-forest">{p.name[locale]}</h1>
-        <p className="mt-1 text-[17px] text-bark/65">{p.name[alt]}</p>
-        <p className="mt-3 max-w-[52ch] text-[16px] text-bark/80">{p.short[locale]}</p>
+        <p className="mt-2 text-[16px]" style={{ color: cat.ink }}>
+          {p.no ? `#${p.no} · ` : ''}
+          {cat.name[locale]}
+        </p>
         <p className="mt-4 flex flex-wrap items-baseline gap-x-3 text-2xl font-semibold" style={{ color: cat.ink }}>
-          <span>{formatUSD(p.priceM)}</span>
+          <span>{formatUSD(p.price)}</span>
           <span aria-hidden className="text-bark/25">|</span>
-          <span>{formatKHR(p.priceM)}</span>
+          <span>{formatKHR(p.price)}</span>
         </p>
 
         <div className="mt-8 space-y-7">
-          <fieldset>
-            <legend className="opt-legend">{t.product.size}</legend>
-            <div className="grid grid-cols-2 gap-3 sm:max-w-sm">
-              {(['M', 'L'] as Size[]).map((s) => {
-                const price = s === 'M' ? p.priceM : p.priceL;
-                return (
-                  <label key={s} className="cursor-pointer">
-                    <input type="radio" name="size" className="peer sr-only" checked={size === s} onChange={() => setSize(s)} />
-                    <span className="opt-card">
-                      <CupSizeIcon big={s === 'L'} />
-                      <span className="mt-1 font-semibold">{s}</span>
-                      <span className="text-[13px]">{formatUSD(price)}</span>
-                      <span className="text-[12px] opacity-75">{formatKHR(price)}</span>
-                    </span>
-                  </label>
-                );
-              })}
-            </div>
-          </fieldset>
-
           <fieldset>
             <legend className="opt-legend">{t.product.sugar}</legend>
             <div className="grid grid-cols-5 gap-2">
@@ -187,9 +156,7 @@ export default function Customizer({ p, locale, t }: { p: Product; locale: Local
                       className="h-5 w-5 rounded"
                       style={{ accentColor: cat.ink }}
                     />
-                    <span>
-                      {x.name[locale]} <span className="text-[13px] text-bark/55">({x.name[alt]})</span>
-                    </span>
+                    <span>{x.name[locale]}</span>
                   </span>
                   <span className="whitespace-nowrap text-[14px] text-bark/70">
                     +{formatUSD(x.price)} | {formatKHR(x.price)}

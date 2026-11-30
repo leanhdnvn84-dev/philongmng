@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import Cup from './Cup';
-import { formatKHR, formatUSD, getCategory, otherLocale, type Product } from '@/data/menu';
+import { formatKHR, formatUSD, getCategory, type Product } from '@/data/menu';
 import type { Locale } from '@/i18n/config';
 import type { Dict } from '@/i18n/dict';
 
@@ -9,7 +9,7 @@ export default function ProductCard({ p, locale, t }: { p: Product; locale: Loca
   const c = getCategory(p.category);
   return (
     <article className="relative flex flex-col rounded-[22px] bg-white p-3 shadow-[0_8px_24px_rgba(53,39,31,0.08)] transition hover:-translate-y-0.5 hover:shadow-[0_12px_30px_rgba(53,39,31,0.12)]">
-      {p.bestSeller ? (
+      {p.featured ? (
         <span className="ribbon" style={{ background: c.ink }}>{t.menu.best}</span>
       ) : p.isNew ? (
         <span className="ribbon" style={{ background: '#263E35' }}>{t.menu.new}</span>
@@ -20,12 +20,12 @@ export default function ProductCard({ p, locale, t }: { p: Product; locale: Loca
           <Cup uid={`card-${p.slug}`} look={p.look} className="relative h-36 w-auto transition-transform duration-300 group-hover:-translate-y-1 sm:h-40" />
         </div>
         <h3 className="mt-3 font-display text-[20px] font-semibold leading-snug text-forest">{p.name[locale]}</h3>
-        <p className="text-[13px] text-bark/60">{p.name[otherLocale(locale)]}</p>
+        <p className="text-[13px] text-bark/60">{p.no ? `#${p.no} · ` : ''}{c.name[locale]}</p>
       </Link>
       <div className="mt-auto flex items-center justify-between pt-3">
         <span className="flex flex-col leading-tight" style={{ color: c.ink }}>
-          <span className="text-lg font-semibold">{formatUSD(p.priceM)}</span>
-          <span className="text-[12px] font-medium opacity-80">{formatKHR(p.priceM)}</span>
+          <span className="text-lg font-semibold">{formatUSD(p.price)}</span>
+          <span className="text-[12px] font-medium opacity-80">{formatKHR(p.price)}</span>
         </span>
         <Link
           href={`/${locale}/menu/${p.slug}/`}

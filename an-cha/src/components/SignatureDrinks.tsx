@@ -18,7 +18,7 @@ export function Ornament({ flip = false }: { flip?: boolean }) {
 
 export default function SignatureDrinks({ locale, t }: { locale: Locale; t: Dict }) {
   const [tab, setTab] = useState('best');
-  const list = (tab === 'best' ? products.filter((p) => p.bestSeller) : products.filter((p) => p.category === tab)).slice(0, 4);
+  const list = (tab === 'best' ? products.filter((p) => p.featured) : products.filter((p) => p.category === tab)).slice(0, 4);
 
   return (
     <section className="mx-auto max-w-6xl px-4 pt-16 md:px-6">
