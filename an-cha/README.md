@@ -10,7 +10,7 @@ npm run build      # static export → out/
 ```
 
 ## Deploy (Cloudflare)
-- Standard: `npx wrangler pages deploy out --project-name an-cha`
+- Standard (from a normal machine): `npx wrangler pages deploy out --project-name an-cha`
 - Fallback used from the cloud dev environment: `CLOUDFLARE_ACCOUNT_ID=… ./scripts/deploy_worker.sh`
   (bundles `out/` into one Worker at `an-cha.<subdomain>.workers.dev`).
 
