@@ -20,11 +20,11 @@ npm run build      # static export → out/
 | Menu, prices, toppings (DEMO data) | `src/data/menu.ts` |
 | Phone, email, socials, stores, demo banner | `src/data/site.ts` |
 | All UI text (km / en) | `src/i18n/dict.ts` |
-| Logo (placeholder — replace with original) | `src/components/Logo.tsx`, `public/brand/` |
+| Logo (cut from the original artwork) | `src/components/Logo.tsx`, `public/brand/` |
 
 ## Before launch
 - [ ] Brand confirms menu, prices, opening hours → set `demoNotice: false` (also removes `noindex`)
 - [ ] Native Khmer speaker reviews every Khmer string
-- [ ] Replace placeholder logo/favicon with original files
+- [x] Original logo installed (emblem, wordmark, favicons)
 - [ ] Add real social links; point the domain to Cloudflare
 - [ ] Verify any "healthy" claim or remove it from the tagline

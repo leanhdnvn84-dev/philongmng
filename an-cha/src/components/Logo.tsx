@@ -1,23 +1,17 @@
 /**
- * PLACEHOLDER MARK. Replace with the brand's original logo file
- * (public/brand/logo.svg) — do not redraw the deer logo.
+ * Brand lockup built from the ORIGINAL logo file (emblem + wordmark cut out of
+ * the brand's artwork, never redrawn). Source assets live in public/brand/.
  */
-export default function Logo({ line, light = false }: { line: string; light?: boolean }) {
+export default function Logo({ line, light = false, showLine = true }: { line: string; light?: boolean; showLine?: boolean }) {
   return (
     <span className="flex items-center gap-3">
-      <span
-        aria-hidden
-        className="grid h-11 w-11 place-items-center rounded-full bg-gold text-[22px] leading-none text-cream"
-        style={{ fontFamily: 'var(--font-zh)' }}
-      >
-        安
-      </span>
-      <span className="flex flex-col leading-none">
-        <span className={`font-display text-[26px] font-semibold ${light ? 'text-champagne' : 'text-gold'}`}>
-          An cha <span style={{ fontFamily: 'var(--font-zh)' }}>安茶</span>
+      <img src="/brand/emblem.webp" alt="" width={256} height={256} className="h-11 w-11 md:h-12 md:w-12" />
+      <img src="/brand/wordmark.webp" alt="An cha 安茶" width={324} height={160} className="h-10 w-auto md:h-11" />
+      {showLine ? (
+        <span className={`hidden whitespace-nowrap border-l pl-3 text-[12px] uppercase tracking-[0.14em] lg:block ${light ? 'border-cream/25 text-leaf' : 'border-gold/40 text-[#7A5B1E]'}`}>
+          {line}
         </span>
-        <span className={`mt-1 text-[11px] tracking-[0.08em] ${light ? 'text-leaf' : 'text-bark/60'}`}>{line}</span>
-      </span>
+      ) : null}
     </span>
   );
 }

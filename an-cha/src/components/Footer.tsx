@@ -18,8 +18,9 @@ export default function Footer({ locale, t }: { locale: Locale; t: Dict }) {
     <footer className="mt-20 bg-forest pb-28 pt-12 text-cream/85 md:pb-8">
       <div className="mx-auto grid max-w-6xl gap-10 px-4 sm:grid-cols-2 md:grid-cols-[1.3fr_0.8fr_1.4fr_0.8fr] md:px-6">
         <div>
-          <Logo line={t.brandLine} light />
-          <p className="mt-4 font-display text-2xl italic text-cream">{t.footer.tagline}</p>
+          <Logo line={t.brandLine} light showLine={false} />
+          <p className="mt-3 text-[12px] uppercase tracking-[0.14em] text-leaf">{t.brandLine}</p>
+          <p className="mt-3 font-display text-2xl italic text-cream">{t.footer.tagline}</p>
         </div>
         <nav aria-label={t.footer.links} className="text-[15px]">
           <p className={head}>{t.footer.links}</p>

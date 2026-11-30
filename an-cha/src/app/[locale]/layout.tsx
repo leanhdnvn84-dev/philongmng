@@ -22,7 +22,7 @@ export async function generateMetadata({ params }: { params: { locale: string } 
     alternates: {
       languages: Object.fromEntries(locales.map((l) => [localeMeta[l].htmlLang, `/${l}/`])),
     },
-    icons: { icon: '/brand/favicon.svg' },
+    icons: { icon: '/brand/favicon-32.png', apple: '/brand/apple-touch-icon.png' },
     // keep the demo out of search engines until data is confirmed
     robots: site.demoNotice ? { index: false, follow: false } : undefined,
   };
