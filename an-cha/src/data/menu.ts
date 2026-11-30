@@ -151,6 +151,9 @@ export const toppings: Topping[] = (
 ).map(([name, price]) => ({ id: slugify(name), name: en(name), price }));
 
 export const getProduct = (slug: string) => products.find((p) => p.slug === slug);
+/** photo cropped from An cha's printed menu */
+export const drinkPhoto = (p: Product) => `/photos/drinks/${p.slug}.webp`;
+export const toppingPhoto = (t: Topping) => `/photos/toppings/${t.id}.webp`;
 export const getCategory = (id: string) => categories.find((c) => c.id === id)!;
 export const formatUSD = (n: number) => `$${n.toFixed(2)}`;
 /** Riel rounded to the smallest note in circulation (100 riel by default). */

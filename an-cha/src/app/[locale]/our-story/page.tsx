@@ -1,8 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import Cup from '@/components/Cup';
 import LogoFull from '@/components/LogoFull';
-import { getProduct } from '@/data/menu';
+import { drinkPhoto, getProduct } from '@/data/menu';
 import { getDict } from '@/i18n/dict';
 import type { Locale } from '@/i18n/config';
 
@@ -31,7 +30,7 @@ export default function StoryPage({ params }: { params: { locale: Locale } }) {
           return (
             <section key={b.t} className={`flex flex-col items-center gap-8 md:flex-row ${i % 2 ? 'md:flex-row-reverse' : ''}`}>
               <div className="flex w-40 shrink-0 justify-center rounded-[28px] bg-[#F1EBDD] p-6 md:w-56">
-                <Cup uid={`story-${i}`} look={p.look} sugar={[0, 30, 50][i]} className="w-full" />
+                <img src={drinkPhoto(p)} alt={p.name.en} width={240} height={320} loading="lazy" className="aspect-[3/4] w-full rounded-2xl object-cover" />
               </div>
               <div>
                 <h2 className="font-display text-[clamp(1.8rem,4vw,2.6rem)] font-semibold leading-tight text-forest">{b.t}</h2>

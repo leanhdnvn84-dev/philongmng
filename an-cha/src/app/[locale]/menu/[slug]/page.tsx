@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import Customizer from '@/components/Customizer';
 import ProductCard from '@/components/ProductCard';
-import { getCategory, getProduct, products } from '@/data/menu';
+import { drinkPhoto, getCategory, getProduct, products } from '@/data/menu';
 import { getDict } from '@/i18n/dict';
 import { locales, type Locale } from '@/i18n/config';
 import { site } from '@/data/site';
@@ -33,6 +33,7 @@ export default function ProductPage({ params }: Params) {
     name: p.name.en,
     category: getCategory(p.category).name.en,
     brand: { '@type': 'Brand', name: 'An cha' },
+    image: `${site.baseUrl}${drinkPhoto(p)}`,
     offers: {
       '@type': 'Offer',
       priceCurrency: 'USD',

@@ -1,13 +1,14 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import Cup from './Cup';
 import {
+  drinkPhoto,
   formatKHR,
   formatUSD,
   getCategory,
   iceLevels,
   sugarLevels,
+  toppingPhoto,
   toppings,
   type Product,
 } from '@/data/menu';
@@ -90,9 +91,14 @@ export default function Customizer({ p, locale, t }: { p: Product; locale: Local
       style={{ ['--accent' as string]: cat.ink }}
     >
       <div className="md:sticky md:top-24 md:self-start">
-        <div className="relative flex justify-center overflow-hidden rounded-[28px] px-8 pb-6 pt-10" style={{ background: cat.tint }}>
-          <span aria-hidden className="absolute left-1/2 top-[14%] aspect-square w-[70%] -translate-x-1/2 rounded-full opacity-30" style={{ background: cat.color }} />
-          <Cup uid={`detail-${p.slug}`} look={p.look} sugar={sugar} ice={ice} className="relative w-[min(56vw,300px)]" title={p.name[locale]} />
+        <div className="flex justify-center rounded-[28px] p-4 md:p-6" style={{ background: cat.tint }}>
+          <img
+            src={drinkPhoto(p)}
+            alt={p.name.en}
+            width={240}
+            height={320}
+            className="aspect-[3/4] w-[min(52vw,230px)] rounded-2xl object-cover shadow-[0_12px_30px_rgba(53,39,31,0.15)]"
+          />
         </div>
       </div>
 
@@ -156,6 +162,7 @@ export default function Customizer({ p, locale, t }: { p: Product; locale: Local
                       className="h-5 w-5 rounded"
                       style={{ accentColor: cat.ink }}
                     />
+                    <img src={toppingPhoto(x)} alt="" width={160} height={160} loading="lazy" className="h-10 w-10 rounded-lg object-cover" />
                     <span>{x.name[locale]}</span>
                   </span>
                   <span className="whitespace-nowrap text-[14px] text-bark/70">

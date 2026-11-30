@@ -1,6 +1,5 @@
 import Link from 'next/link';
-import Cup from './Cup';
-import { formatKHR, formatUSD, getCategory, type Product } from '@/data/menu';
+import { drinkPhoto, formatKHR, formatUSD, getCategory, type Product } from '@/data/menu';
 import type { Locale } from '@/i18n/config';
 import type { Dict } from '@/i18n/dict';
 
@@ -15,9 +14,16 @@ export default function ProductCard({ p, locale, t }: { p: Product; locale: Loca
         <span className="ribbon" style={{ background: '#263E35' }}>{t.menu.new}</span>
       ) : null}
       <Link href={`/${locale}/menu/${p.slug}/`} className="group block">
-        <div className="relative flex justify-center overflow-hidden rounded-2xl px-8 pb-2 pt-6" style={{ background: c.tint }}>
-          <span aria-hidden className="absolute left-1/2 top-1/2 h-[78%] w-[78%] -translate-x-1/2 -translate-y-[44%] rounded-full opacity-25" style={{ background: c.color }} />
-          <Cup uid={`card-${p.slug}`} look={p.look} className="relative h-36 w-auto transition-transform duration-300 group-hover:-translate-y-1 sm:h-40" />
+        <div className="overflow-hidden rounded-2xl p-1.5" style={{ background: c.tint }}>
+          <img
+            src={drinkPhoto(p)}
+            alt={p.name.en}
+            width={240}
+            height={320}
+            loading="lazy"
+            decoding="async"
+            className="aspect-[3/4] w-full rounded-xl object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+          />
         </div>
         <h3 className="mt-3 font-display text-[20px] font-semibold leading-snug text-forest">{p.name[locale]}</h3>
         <p className="text-[13px] text-bark/60">{p.no ? `#${p.no} · ` : ''}{c.name[locale]}</p>

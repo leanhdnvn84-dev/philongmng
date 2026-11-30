@@ -3,9 +3,8 @@ import Hero from '@/components/Hero';
 import SignatureDrinks, { Ornament } from '@/components/SignatureDrinks';
 import ValueIcon from '@/components/ValueIcon';
 import TeaHills from '@/components/TeaHills';
-import Cup from '@/components/Cup';
 import StoreCard from '@/components/StoreCard';
-import { categories, getCategory, products } from '@/data/menu';
+import { categories, drinkPhoto, getCategory, products } from '@/data/menu';
 import { stores } from '@/data/site';
 import { getDict } from '@/i18n/dict';
 import type { Locale } from '@/i18n/config';
@@ -81,7 +80,7 @@ export default function Home({ params }: { params: { locale: Locale } }) {
                 className="group flex items-center gap-4 rounded-2xl p-4 pr-5 transition hover:-translate-y-0.5"
                 style={{ background: c.tint }}
               >
-                <Cup uid={`disc-${id}`} look={sample.look} className="h-28 w-auto shrink-0" />
+                <img src={drinkPhoto(sample)} alt="" width={240} height={320} loading="lazy" className="h-28 w-[84px] shrink-0 rounded-xl object-cover" />
                 <span className="flex-1">
                   <span className="block font-display text-2xl font-semibold" style={{ color: c.ink }}>{c.name[locale]}</span>
                   <span className="mt-1 block text-[14px] text-bark/80">{t.look.catBlurb[id]}</span>
