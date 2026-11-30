@@ -149,7 +149,7 @@ export default function Customizer({ p, locale, t }: { p: Product; locale: Local
 
           <fieldset>
             <legend className="opt-legend">
-              {t.product.toppings} <span className="font-normal text-bark/50">({t.product.optional})</span>
+              {t.product.toppings} <span className="font-normal text-bark/70">({t.product.optional})</span>
             </legend>
             <div className="divide-y divide-bark/10 rounded-2xl bg-white ring-1 ring-bark/[0.08]">
               {toppings.map((x) => (

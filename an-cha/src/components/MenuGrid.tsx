@@ -27,6 +27,7 @@ export default function MenuGrid({ locale, t }: { locale: Locale; t: Dict }) {
       <div className="md:[&_[role=tablist]]:mx-0">
         <CategoryTabs locale={locale} first={{ id: 'all', label: t.menu.all }} value={cat} onChange={pick} label={t.menu.title} />
       </div>
+      <h2 className="sr-only">{cat === 'all' ? t.menu.all : categories.find((c) => c.id === cat)?.name[locale]}</h2>
       {list.length ? (
         <div className="mt-8 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
           {list.map((p) => (

@@ -3,10 +3,11 @@ import Link from 'next/link';
 import LogoFull from '@/components/LogoFull';
 import { drinkPhoto, getCategory, getProduct } from '@/data/menu';
 import { getDict } from '@/i18n/dict';
-import type { Locale } from '@/i18n/config';
+import { alternatesFor, type Locale } from '@/i18n/config';
 
 export const generateMetadata = ({ params }: { params: { locale: Locale } }): Metadata => ({
   title: getDict(params.locale).story.title,
+  alternates: alternatesFor(params.locale, 'our-story/'),
 });
 
 const looks = ['taiwan-milk-tea', 'brown-sugar-pearl-fresh-milk', 'matcha-latte'];

@@ -20,7 +20,7 @@ export default function StoreCard({ store, t, withMap = false }: { store: Store;
         <h3 className="font-display text-2xl font-semibold text-forest">{store.name}</h3>
         <p className="mt-2 text-bark/80">{store.address}</p>
         <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-[15px]">
-          <dt className="text-bark/60">{t.stores.hours}</dt>
+          <dt className="text-bark/70">{t.stores.hours}</dt>
           <dd>
             {store.hours}
             {!store.verified.hours ? <span className="ml-2 text-sm text-gold">({t.stores.unconfirmed})</span> : null}

@@ -44,7 +44,7 @@ export default function Header({ locale, t }: { locale: Locale; t: Dict }) {
             hrefLang={localeMeta[l].htmlLang}
             aria-current={l === locale ? 'true' : undefined}
             onClick={() => setOpen(false)}
-            className={`px-1 py-1 ${l === locale ? (dark ? 'font-semibold text-champagne' : 'font-semibold text-forest') : dark ? 'text-cream/75 hover:text-cream' : 'text-bark/60'}`}
+            className={`px-1 py-1 ${l === locale ? (dark ? 'font-semibold text-champagne' : 'font-semibold text-forest') : dark ? 'text-cream/75 hover:text-cream' : 'text-bark/70'}`}
           >
             {localeMeta[l].label}
           </Link>
@@ -67,7 +67,7 @@ export default function Header({ locale, t }: { locale: Locale; t: Dict }) {
 
       <header className="sticky top-0 z-40 border-b border-bark/10 bg-white">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-1.5 md:px-6">
-          <Link href={`/${locale}/`} aria-label="An cha" onClick={() => setOpen(false)}>
+          <Link href={`/${locale}/`} onClick={() => setOpen(false)}>
             <Logo slogan={t.slogan} />
           </Link>
 

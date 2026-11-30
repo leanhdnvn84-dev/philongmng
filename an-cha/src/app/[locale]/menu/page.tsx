@@ -1,10 +1,11 @@
 import type { Metadata } from 'next';
 import MenuGrid from '@/components/MenuGrid';
 import { getDict } from '@/i18n/dict';
-import type { Locale } from '@/i18n/config';
+import { alternatesFor, type Locale } from '@/i18n/config';
 
 export const generateMetadata = ({ params }: { params: { locale: Locale } }): Metadata => ({
   title: getDict(params.locale).menu.title,
+  alternates: alternatesFor(params.locale, 'menu/'),
 });
 
 export default function MenuPage({ params }: { params: { locale: Locale } }) {

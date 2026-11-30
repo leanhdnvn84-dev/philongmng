@@ -5,7 +5,7 @@ import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import BottomNav from '@/components/BottomNav';
 import Splash from '@/components/Splash';
-import { isLocale, localeMeta, locales } from '@/i18n/config';
+import { alternatesFor, isLocale, localeMeta, locales } from '@/i18n/config';
 import { getDict } from '@/i18n/dict';
 import { site } from '@/data/site';
 
@@ -20,9 +20,17 @@ export async function generateMetadata({ params }: { params: { locale: string } 
   return {
     title: { default: `An cha 安茶 — ${t.brandLine}`, template: `%s — An cha 安茶` },
     description: t.slogan,
-    alternates: {
-      languages: Object.fromEntries(locales.map((l) => [localeMeta[l].htmlLang, `/${l}/`])),
+    metadataBase: new URL(site.baseUrl),
+    alternates: alternatesFor(params.locale),
+    openGraph: {
+      type: 'website',
+      siteName: 'An cha 安茶',
+      title: `An cha 安茶 — ${t.brandLine}`,
+      description: t.slogan,
+      locale: params.locale === 'km' ? 'km_KH' : 'en_US',
+      images: [{ url: '/og-image.jpg', width: 1200, height: 630, alt: 'An cha 安茶 — Healthy Milk Tea' }],
     },
+    twitter: { card: 'summary_large_image', images: ['/og-image.jpg'] },
     icons: { icon: '/brand/favicon-32.png', apple: '/brand/apple-touch-icon.png' },
     // keep the demo out of search engines until data is confirmed
     robots: site.demoNotice ? { index: false, follow: false } : undefined,
@@ -60,6 +68,13 @@ export default function LocaleLayout({ children, params }: { children: React.Rea
         <main id="main">{children}</main>
         <Footer locale={locale} t={t} />
         <BottomNav locale={locale} t={t} />
+        {site.analyticsToken ? (
+          <script
+            defer
+            src="https://static.cloudflareinsights.com/beacon.min.js"
+            data-cf-beacon={JSON.stringify({ token: site.analyticsToken })}
+          />
+        ) : null}
       </body>
     </html>
   );

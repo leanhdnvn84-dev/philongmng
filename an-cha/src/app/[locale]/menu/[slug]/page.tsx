@@ -5,7 +5,7 @@ import Customizer from '@/components/Customizer';
 import ProductCard from '@/components/ProductCard';
 import { drinkPhoto, getCategory, getProduct, products } from '@/data/menu';
 import { getDict } from '@/i18n/dict';
-import { locales, type Locale } from '@/i18n/config';
+import { alternatesFor, locales, type Locale } from '@/i18n/config';
 import { site } from '@/data/site';
 
 export const dynamicParams = false;
@@ -17,7 +17,13 @@ type Params = { params: { locale: Locale; slug: string } };
 export const generateMetadata = ({ params }: Params): Metadata => {
   const p = getProduct(params.slug);
   if (!p) return {};
-  return { title: p.name[params.locale], description: `${getCategory(p.category).name[params.locale]} · An cha 安茶` };
+  const description = `${getCategory(p.category).name[params.locale]} · An cha 安茶`;
+  return {
+    title: p.name[params.locale],
+    description,
+    alternates: alternatesFor(params.locale, `menu/${p.slug}/`),
+    openGraph: { title: `${p.name[params.locale]} — An cha 安茶`, description, images: ['/og-image.jpg', drinkPhoto(p)] },
+  };
 };
 
 export default function ProductPage({ params }: Params) {

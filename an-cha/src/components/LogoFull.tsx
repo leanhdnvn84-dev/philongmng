@@ -1,5 +1,13 @@
 /** The complete original logo (cleaned of JPEG noise, not redrawn), with both long text lines. */
-export default function LogoFull({ className = '', sizes = '300px' }: { className?: string; sizes?: string }) {
+export default function LogoFull({
+  className = '',
+  sizes = '300px',
+  lazy = false,
+}: {
+  className?: string;
+  sizes?: string;
+  lazy?: boolean;
+}) {
   return (
     <img
       src="/brand/logo-original-960.webp"
@@ -9,6 +17,7 @@ export default function LogoFull({ className = '', sizes = '300px' }: { classNam
       width={1200}
       height={1680}
       decoding="async"
+      loading={lazy ? 'lazy' : undefined}
       className={`bg-white ${className}`}
     />
   );

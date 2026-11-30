@@ -5,7 +5,7 @@ import ValueIcon from '@/components/ValueIcon';
 import TeaHills from '@/components/TeaHills';
 import StoreCard from '@/components/StoreCard';
 import { categories, drinkPhoto, getCategory, products } from '@/data/menu';
-import { stores } from '@/data/site';
+import { storeJsonLd, stores } from '@/data/site';
 import { getDict } from '@/i18n/dict';
 import type { Locale } from '@/i18n/config';
 
@@ -29,6 +29,7 @@ export default function Home({ params }: { params: { locale: Locale } }) {
 
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(storeJsonLd()) }} />
       <Hero locale={locale} t={t} />
 
       {/* mobile quick access (mockup: Menu / Promotions / Stores / Member) */}
@@ -55,7 +56,7 @@ export default function Home({ params }: { params: { locale: Locale } }) {
               <ValueIcon i={i} />
               <span className="flex flex-col leading-snug">
                 <span className="text-[15px] font-semibold text-forest">{v.t}</span>
-                <span className="text-[13px] text-bark/65">{v.d}</span>
+                <span className="text-[13px] text-bark/70">{v.d}</span>
               </span>
             </li>
           ))}
@@ -101,7 +102,7 @@ export default function Home({ params }: { params: { locale: Locale } }) {
           <p className="text-[15px] text-gold">{t.look.storyEyebrow}</p>
           <h2 className="mt-2 font-display text-[clamp(2rem,4vw,2.9rem)] font-semibold leading-tight text-forest">{t.look.storyTitle}</h2>
           <p className="mt-4 max-w-[48ch] text-bark/80">{t.home.storyBody}</p>
-          <Link href={`/${locale}/our-story/`} className="btn-ghost mt-7 border-gold text-gold hover:border-forest hover:text-forest">
+          <Link href={`/${locale}/our-story/`} className="btn-ghost mt-7 border-gold text-[#6E5219] hover:border-forest hover:text-forest">
             {t.home.storyCta}
           </Link>
         </div>

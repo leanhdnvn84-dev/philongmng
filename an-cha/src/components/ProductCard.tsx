@@ -27,12 +27,12 @@ export default function ProductCard({ p, locale, t }: { p: Product; locale: Loca
           />
         </div>
         <h3 className="mt-3 font-display text-[20px] font-semibold leading-snug text-forest">{p.name[locale]}</h3>
-        <p className="text-[13px] text-bark/60">{p.no ? `#${p.no} · ` : ''}{c.name[locale]}</p>
+        <p className="text-[13px] text-bark/70">{p.no ? `#${p.no} · ` : ''}{c.name[locale]}</p>
       </Link>
       <div className="mt-auto flex items-center justify-between pt-3">
         <span className="flex flex-col leading-tight" style={{ color: c.ink }}>
           <span className="text-lg font-semibold">{formatUSD(p.price)}</span>
-          <span className="text-[12px] font-medium opacity-80">{formatKHR(p.price)}</span>
+          <span className="text-[12px] font-medium">{formatKHR(p.price)}</span>
         </span>
         <Link
           href={`/${locale}/menu/${p.slug}/`}

@@ -1,10 +1,11 @@
 import type { Metadata } from 'next';
 import { site, stores } from '@/data/site';
 import { getDict } from '@/i18n/dict';
-import type { Locale } from '@/i18n/config';
+import { alternatesFor, type Locale } from '@/i18n/config';
 
 export const generateMetadata = ({ params }: { params: { locale: Locale } }): Metadata => ({
   title: getDict(params.locale).contact.title,
+  alternates: alternatesFor(params.locale, 'contact/'),
 });
 
 export default function ContactPage({ params }: { params: { locale: Locale } }) {
@@ -21,7 +22,7 @@ export default function ContactPage({ params }: { params: { locale: Locale } }) 
       <dl className="mt-10 divide-y divide-bark/10 border-y border-bark/10">
         {rows.map((r) => (
           <div key={r.label} className="grid gap-1 py-5 sm:grid-cols-[160px_1fr]">
-            <dt className="text-bark/60">{r.label}</dt>
+            <dt className="text-bark/70">{r.label}</dt>
             <dd className="break-words text-lg text-forest">
               {r.href ? <a className="underline decoration-gold/50 underline-offset-4 hover:text-gold" href={r.href}>{r.value}</a> : r.value}
             </dd>
