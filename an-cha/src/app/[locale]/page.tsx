@@ -34,10 +34,10 @@ export default function Home({ params }: { params: { locale: Locale } }) {
 
       {/* mobile quick access (mockup: Menu / Promotions / Stores / Member) */}
       <ul className="mx-auto grid max-w-md grid-cols-4 gap-2 px-4 pt-6 md:hidden">
-        {quick.map((q, qi) => (
+        {quick.map((q) => (
           <li key={q.k}>
             <Link href={q.href} className="flex flex-col items-center gap-1.5 text-[13px] text-bark">
-              <span className="grid h-14 w-14 place-items-center rounded-full" style={{ background: categories[[1, 2, 3, 0][qi]].tint, color: categories[[1, 2, 3, 0][qi]].ink }}>
+              <span className="grid h-14 w-14 place-items-center rounded-full border border-gold/60 bg-white text-[#8F6C25]">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden>
                   <path d={quickIcons[q.k]} />
                 </svg>
@@ -50,12 +50,14 @@ export default function Home({ params }: { params: { locale: Locale } }) {
 
       {/* brand values */}
       <section className="hidden border-b border-bark/10 md:block">
-        <ul className="mx-auto grid max-w-6xl grid-cols-5 gap-4 px-6 py-8">
+        <ul className="mx-auto grid max-w-6xl grid-cols-5 divide-x divide-gold/25 px-6 py-7">
           {t.look.values.map((v, i) => (
-            <li key={v.t} className="flex flex-col items-center text-center">
+            <li key={v.t} className="flex items-center gap-3 px-4">
               <ValueIcon i={i} />
-              <span className="mt-3 text-[15px] font-semibold text-forest">{v.t}</span>
-              <span className="text-[13px] text-bark/65">{v.d}</span>
+              <span className="flex flex-col leading-snug">
+                <span className="text-[15px] font-semibold text-forest">{v.t}</span>
+                <span className="text-[13px] text-bark/65">{v.d}</span>
+              </span>
             </li>
           ))}
         </ul>
@@ -106,14 +108,20 @@ export default function Home({ params }: { params: { locale: Locale } }) {
         </div>
       </section>
 
-      {/* visit */}
-      <section className="mx-auto max-w-6xl px-4 pt-20 md:px-6">
-        <h2 className="flex items-center justify-center gap-3 text-center font-display text-[clamp(1.9rem,4vw,2.8rem)] font-semibold text-forest">
-          <Ornament /> {t.home.visitTitle} <Ornament flip />
-        </h2>
-        <div className="mx-auto mt-8 max-w-4xl">
-          <StoreCard store={stores[0]} t={t} withMap />
+      {/* find our store */}
+      <section className="mx-auto mt-20 grid max-w-6xl gap-6 px-4 md:grid-cols-[0.8fr_1.2fr] md:items-center md:px-6">
+        <div>
+          <h2 className="flex items-center gap-3 font-display text-[clamp(1.9rem,4vw,2.6rem)] font-semibold leading-tight text-forest">
+            <svg width="30" height="36" viewBox="0 0 24 30" aria-hidden className="shrink-0">
+              <path d="M12 29s-11-10-11-17.5A11 11 0 0 1 23 11.5C23 19 12 29 12 29z" fill="#B58B32" />
+              <circle cx="12" cy="11.5" r="4" fill="#FAF7EF" />
+            </svg>
+            {t.home.visitTitle}
+          </h2>
+          <p className="mt-3 max-w-[40ch] text-bark/80">{t.home.visitBody}</p>
+          <Link href={`/${locale}/stores/`} className="btn-primary mt-6">{t.nav.stores}</Link>
         </div>
+        <StoreCard store={stores[0]} t={t} withMap />
       </section>
     </>
   );

@@ -55,6 +55,11 @@ html[lang='km'] .hero-title { font-size: clamp(2.4rem, 6.4vw, 4.6rem); }
   }
   .peer:checked + .opt { background: var(--accent, #263E35); border-color: var(--accent, #263E35); color: #fff; }
   .accent-scope .peer:checked + .chip { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .opt-card {
+    @apply flex min-h-[44px] flex-col items-center rounded-2xl border border-bark/15 bg-white px-1 py-2.5 text-center text-bark transition-colors hover:border-bark/40;
+  }
+  .peer:checked + .opt-card { border-color: var(--accent, #263E35); background: var(--accent, #263E35); color: #fff; }
+  .peer:focus-visible + .opt-card { outline: 2px solid #B58B32; outline-offset: 3px; }
   .opt-legend { @apply mb-3 text-[15px] font-semibold text-forest; }
   .btn-primary {
     @apply inline-flex items-center rounded-full bg-forest px-7 py-3.5 text-[16px] text-cream transition hover:bg-[#1c3029];
@@ -63,7 +68,7 @@ html[lang='km'] .hero-title { font-size: clamp(2.4rem, 6.4vw, 4.6rem); }
     @apply inline-flex items-center rounded-full border border-forest/30 px-7 py-3.5 text-[16px] text-forest transition hover:border-forest;
   }
   .btn-gold {
-    @apply inline-flex items-center rounded-full bg-[#FFB81C] px-6 py-3.5 text-[16px] font-semibold text-bark shadow-[0_6px_16px_rgba(255,170,0,0.35)] transition hover:bg-[#FFA800];
+    @apply inline-flex items-center rounded-full bg-[#8F6C25] px-6 py-3.5 text-[16px] font-semibold text-white shadow-[0_6px_16px_rgba(143,108,37,0.3)] transition hover:bg-[#7A5B1E];
   }
   .btn-outline-light {
     @apply inline-flex items-center rounded-full border border-cream/40 px-6 py-3.5 text-[16px] text-cream transition hover:border-cream;
@@ -80,10 +85,9 @@ html[lang='km'] .hero-title { font-size: clamp(2.4rem, 6.4vw, 4.6rem); }
 
 .hero-bg {
   background:
-    radial-gradient(40% 60% at 85% 20%, rgba(255, 190, 40, 0.6), transparent 70%),
-    radial-gradient(45% 60% at 60% 90%, rgba(255, 120, 165, 0.45), transparent 70%),
-    radial-gradient(45% 70% at 5% 80%, rgba(130, 200, 80, 0.45), transparent 70%),
-    #FFF8EA;
+    radial-gradient(45% 65% at 78% 35%, rgba(255, 226, 160, 0.55), transparent 70%),
+    radial-gradient(40% 60% at 8% 90%, rgba(168, 183, 160, 0.35), transparent 70%),
+    linear-gradient(180deg, #F6EEDC 0%, #FAF7EF 100%);
 }
 .ribbon {
   position: absolute; left: -6px; top: 10px; z-index: 1;

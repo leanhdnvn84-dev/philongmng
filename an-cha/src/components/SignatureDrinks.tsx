@@ -10,7 +10,7 @@ import type { Dict } from '@/i18n/dict';
 export function Ornament({ flip = false }: { flip?: boolean }) {
   return (
     <svg width="40" height="18" viewBox="0 0 40 18" aria-hidden className={flip ? '-scale-x-100' : ''}>
-      <path d="M2 14 C12 2 26 2 38 9 C26 14 12 16 2 14Z" fill="#5BAA2F" />
+      <path d="M2 14 C12 2 26 2 38 9 C26 14 12 16 2 14Z" fill="#B58B32" />
       <path d="M8 13 C18 8 28 8 36 9" stroke="#fff" strokeOpacity="0.5" strokeWidth="1" fill="none" />
     </svg>
   );

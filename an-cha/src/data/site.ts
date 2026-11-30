@@ -9,6 +9,8 @@ export const site = {
   phone: '+855 61 619 088',
   phoneHref: 'tel:+85561619088',
   email: 'weiweiwu6868@gmail.com',
+  /** Riel shown next to USD. Rate and rounding are placeholders: confirm with the shop. */
+  currency: { khrPerUsd: 4100, khrRoundTo: 100 },
   // Leave empty to hide the button. Fill in with the brand's real links.
   social: {
     facebook: 'https://www.facebook.com/AnchaPhnompenh/',

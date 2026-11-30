@@ -1,4 +1,5 @@
 import type { Locale } from '@/i18n/config';
+import { site } from './site';
 
 /**
  * DEMO MENU — names, descriptions and prices are placeholders taken from the
@@ -197,3 +198,10 @@ export const toppings: Topping[] = [
 export const getProduct = (slug: string) => products.find((p) => p.slug === slug);
 export const getCategory = (id: string) => categories.find((c) => c.id === id)!;
 export const formatUSD = (n: number) => `$${n.toFixed(2)}`;
+/** Riel rounded to the smallest note in circulation (100 riel by default). */
+export const toKHR = (usd: number) => {
+  const { khrPerUsd, khrRoundTo } = site.currency;
+  return Math.round((usd * khrPerUsd) / khrRoundTo) * khrRoundTo;
+};
+export const formatKHR = (usd: number) => `${toKHR(usd).toLocaleString('en-US')} ៛`;
+export const otherLocale = (l: Locale): Locale => (l === 'km' ? 'en' : 'km');

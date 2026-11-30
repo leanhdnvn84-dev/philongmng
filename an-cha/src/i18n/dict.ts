@@ -37,7 +37,8 @@ const en = {
     storyBody:
       'An cha brings Taiwanese milk tea to Phnom Penh with one simple idea: you decide how sweet your drink is. Less sugar, the same good tea.',
     storyCta: 'Read our story',
-    visitTitle: 'Visit us',
+    visitTitle: 'Find our store',
+    visitBody: 'Visit us in Toul Tompoung, or call ahead and pick up your drink when it is ready.',
   },
   menu: {
     title: 'Menu',
@@ -54,6 +55,7 @@ const en = {
     sugar: 'Sugar',
     ice: 'Ice',
     iceNames: { 0: 'No ice', 30: 'Less', 50: 'Normal', 100: 'Extra' } as Record<number, string>,
+    sugarNames: { 0: 'No sugar', 30: 'Less', 50: 'Half', 70: 'Sweet', 100: 'Full' } as Record<number, string>,
     toppings: 'Toppings',
     optional: 'optional',
     qty: 'Quantity',
@@ -101,7 +103,7 @@ const en = {
     email: 'Email',
     address: 'Address',
   },
-  footer: { rights: 'An cha Taiwan Milk Tea', tagline: 'Tea is love.' },
+  footer: { rights: 'An cha Taiwan Milk Tea', tagline: 'Tea is love.', links: 'Quick links', contact: 'Contact', follow: 'Follow us' },
   nav2: { order: 'Order' },
   look: {
     location: 'Phnom Penh, Cambodia',
@@ -169,7 +171,8 @@ const km: Dict = {
     storyBody:
       'An cha នាំយកតែទឹកដោះគោតៃវ៉ាន់មកភ្នំពេញ ជាមួយគំនិតសាមញ្ញមួយ៖ អ្នកជាអ្នកសម្រេចថាភេសជ្ជៈផ្អែមប៉ុណ្ណា។ ស្ករតិច តែរសជាតិតែនៅដដែល។',
     storyCta: 'អានរឿងរ៉ាវយើង',
-    visitTitle: 'មកលេងយើង',
+    visitTitle: 'ស្វែងរកហាងរបស់យើង',
+    visitBody: 'អញ្ជើញមកហាងយើងនៅទួលទំពូង ឬទូរស័ព្ទមុន ហើយមកយកភេសជ្ជៈពេលរួចរាល់។',
   },
   menu: {
     title: 'ម៉ឺនុយ',
@@ -186,6 +189,7 @@ const km: Dict = {
     sugar: 'ស្ករ',
     ice: 'ទឹកកក',
     iceNames: { 0: 'គ្មានទឹកកក', 30: 'តិច', 50: 'ធម្មតា', 100: 'ច្រើន' },
+    sugarNames: { 0: 'គ្មានស្ករ', 30: 'តិច', 50: 'ពាក់កណ្តាល', 70: 'ផ្អែម', 100: 'ពេញ' },
     toppings: 'គ្រឿងបន្ថែម',
     optional: 'ស្រេចចិត្ត',
     qty: 'ចំនួន',
@@ -233,7 +237,7 @@ const km: Dict = {
     email: 'អ៊ីមែល',
     address: 'អាសយដ្ឋាន',
   },
-  footer: { rights: 'An cha Taiwan Milk Tea', tagline: 'តែ គឺជាសេចក្តីស្រឡាញ់។' },
+  footer: { rights: 'An cha Taiwan Milk Tea', tagline: 'តែ គឺជាសេចក្តីស្រឡាញ់។', links: 'តំណភ្ជាប់', contact: 'ទំនាក់ទំនង', follow: 'តាមដានយើង' },
   nav2: { order: 'កុម្ម៉ង់' },
   look: {
     location: 'ភ្នំពេញ កម្ពុជា',

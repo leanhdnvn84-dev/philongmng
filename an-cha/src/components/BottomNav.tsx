@@ -39,7 +39,7 @@ export default function BottomNav({ locale, t }: { locale: Locale; t: Dict }) {
         <li className="flex justify-center">
           <Link
             href={`/${locale}/menu/`}
-            className="-mt-7 mb-1.5 flex h-[66px] w-[66px] flex-col items-center justify-center rounded-full bg-[#FFB81C] text-[11px] font-semibold text-bark shadow-lg ring-4 ring-cream"
+            className="-mt-7 mb-1.5 flex h-[66px] w-[66px] flex-col items-center justify-center rounded-full bg-[#8F6C25] text-[11px] font-semibold text-white shadow-lg ring-4 ring-cream"
           >
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden>
               <path d={icons.order} />
