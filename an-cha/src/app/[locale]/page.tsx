@@ -1,6 +1,8 @@
 import Link from 'next/link';
-import SugarHero from '@/components/SugarHero';
-import ProductCard from '@/components/ProductCard';
+import Hero from '@/components/Hero';
+import SignatureDrinks, { Ornament } from '@/components/SignatureDrinks';
+import ValueIcon from '@/components/ValueIcon';
+import TeaHills from '@/components/TeaHills';
 import Cup from '@/components/Cup';
 import StoreCard from '@/components/StoreCard';
 import { categories, products } from '@/data/menu';
@@ -8,79 +10,108 @@ import { stores } from '@/data/site';
 import { getDict } from '@/i18n/dict';
 import type { Locale } from '@/i18n/config';
 
+const quickIcons: Record<string, string> = {
+  menu: 'M7 3h10l-1.5 18h-7zM6 7h12',
+  stores: 'M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21zm0-9a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
+  story: 'M5 19C5 10 11 5 20 5c0 9-5 15-14 14M5 19l8-8',
+  contact: 'M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A16 16 0 0 1 4 5a1 1 0 0 1 1-1z',
+};
+
 export default function Home({ params }: { params: { locale: Locale } }) {
   const locale = params.locale;
   const t = getDict(locale);
-  const favourites = products.filter((p) => p.bestSeller).slice(0, 4);
+  const featuredCats = ['brown-sugar', 'matcha', 'sweet-potato'];
+  const quick = [
+    { k: 'menu', href: `/${locale}/menu/` },
+    { k: 'stores', href: `/${locale}/stores/` },
+    { k: 'story', href: `/${locale}/our-story/` },
+    { k: 'contact', href: `/${locale}/contact/` },
+  ] as const;
 
   return (
     <>
-      <SugarHero locale={locale} t={t} />
+      <Hero locale={locale} t={t} />
 
-      <section className="border-y border-bark/10 bg-forest py-5 text-center">
-        <p className="px-4 font-display text-[clamp(1.25rem,3vw,1.75rem)] italic text-champagne">{t.slogan}</p>
-      </section>
+      {/* mobile quick access (mockup: Menu / Promotions / Stores / Member) */}
+      <ul className="mx-auto grid max-w-md grid-cols-4 gap-2 px-4 pt-6 md:hidden">
+        {quick.map((q) => (
+          <li key={q.k}>
+            <Link href={q.href} className="flex flex-col items-center gap-1.5 text-[13px] text-bark">
+              <span className="grid h-14 w-14 place-items-center rounded-full bg-champagne/30 text-gold ring-1 ring-champagne/60">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden>
+                  <path d={quickIcons[q.k]} />
+                </svg>
+              </span>
+              {t.look.quick[q.k]}
+            </Link>
+          </li>
+        ))}
+      </ul>
 
-      <section className="mx-auto max-w-6xl px-4 pt-20 md:px-6">
-        <h2 className="section-title">{t.home.categoriesTitle}</h2>
-        <ul className="-mx-4 mt-8 flex gap-3 overflow-x-auto px-4 pb-2 md:mx-0 md:grid md:grid-cols-5 md:overflow-visible md:px-0">
-          {categories.map((c) => {
-            const sample = products.find((p) => p.category === c.id)!;
-            return (
-              <li key={c.id} className="w-[38vw] shrink-0 sm:w-44 md:w-auto">
-                <Link
-                  href={`/${locale}/menu/#${c.id}`}
-                  className="flex flex-col items-center rounded-[22px] bg-white/60 px-3 pb-4 pt-5 ring-1 ring-bark/[0.07] transition hover:ring-gold/50"
-                >
-                  <Cup uid={`cat-${c.id}`} look={sample.look} className="h-24 w-auto" />
-                  <span className="mt-3 text-center font-display text-xl font-semibold text-forest">{c.name[locale]}</span>
-                </Link>
-              </li>
-            );
-          })}
+      {/* brand values */}
+      <section className="hidden border-b border-bark/10 md:block">
+        <ul className="mx-auto grid max-w-6xl grid-cols-5 gap-4 px-6 py-8">
+          {t.look.values.map((v, i) => (
+            <li key={v.t} className="flex flex-col items-center text-center">
+              <ValueIcon i={i} />
+              <span className="mt-3 text-[15px] font-semibold text-forest">{v.t}</span>
+              <span className="text-[13px] text-bark/65">{v.d}</span>
+            </li>
+          ))}
         </ul>
       </section>
 
+      <SignatureDrinks locale={locale} t={t} />
+
+      {/* discover our tea */}
       <section className="mx-auto max-w-6xl px-4 pt-20 md:px-6">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <h2 className="section-title">{t.home.favouritesTitle}</h2>
-          <Link href={`/${locale}/menu/`} className="text-forest underline decoration-gold underline-offset-4 hover:text-gold">
-            {t.home.viewAll}
+        <h2 className="flex items-center justify-center gap-3 text-center font-display text-[clamp(1.9rem,4vw,2.8rem)] font-semibold text-forest">
+          <Ornament /> {t.look.discoverTitle} <Ornament flip />
+        </h2>
+        <div className="mt-8 grid gap-4 md:grid-cols-3">
+          {featuredCats.map((id) => {
+            const c = categories.find((x) => x.id === id)!;
+            const sample = products.find((p) => p.category === id)!;
+            return (
+              <Link
+                key={id}
+                href={`/${locale}/menu/#${id}`}
+                className="group flex items-center gap-4 rounded-2xl bg-white/80 p-4 pr-5 shadow-[0_6px_22px_rgba(53,39,31,0.06)] ring-1 ring-bark/[0.05] hover:ring-gold/40"
+              >
+                <Cup uid={`disc-${id}`} look={sample.look} className="h-28 w-auto shrink-0" />
+                <span className="flex-1">
+                  <span className="block font-display text-2xl font-semibold text-forest">{c.name[locale]}</span>
+                  <span className="mt-1 block text-[14px] text-bark/70">{t.look.catBlurb[id]}</span>
+                </span>
+                <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-gold text-gold transition group-hover:bg-gold group-hover:text-white">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+                </span>
+              </Link>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* our story */}
+      <section className="mt-20 grid bg-[#F3EDDF] md:grid-cols-[1.05fr_1fr]">
+        <TeaHills className="h-60 w-full md:h-full md:min-h-[340px]" />
+        <div className="px-4 py-10 md:px-12 md:py-14">
+          <p className="text-[15px] text-gold">{t.look.storyEyebrow}</p>
+          <h2 className="mt-2 font-display text-[clamp(2rem,4vw,2.9rem)] font-semibold leading-tight text-forest">{t.look.storyTitle}</h2>
+          <p className="mt-4 max-w-[48ch] text-bark/80">{t.home.storyBody}</p>
+          <Link href={`/${locale}/our-story/`} className="btn-ghost mt-7 border-gold text-gold hover:border-forest hover:text-forest">
+            {t.home.storyCta}
           </Link>
         </div>
-        <div className="mt-8 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
-          {favourites.map((p) => (
-            <ProductCard key={p.slug} p={p} locale={locale} t={t} />
-          ))}
-        </div>
       </section>
 
-      <section className="mx-auto max-w-6xl px-4 pt-24 md:px-6">
-        <h2 className="section-title">{t.home.howTitle}</h2>
-        <ol className="mt-8 grid gap-6 md:grid-cols-3 md:gap-10">
-          {t.home.howSteps.map((s, i) => (
-            <li key={s.t} className="border-t-2 border-gold pt-5">
-              <span className="font-display text-5xl font-semibold text-gold/70">{i + 1}</span>
-              <h3 className="mt-2 text-lg font-semibold text-forest">{s.t}</h3>
-              <p className="mt-1 max-w-[36ch] text-bark/75">{s.d}</p>
-            </li>
-          ))}
-        </ol>
-      </section>
-
-      <section className="mx-auto mt-24 grid max-w-6xl gap-10 px-4 md:grid-cols-2 md:px-6">
-        <div className="rounded-[28px] bg-forest p-8 text-cream md:p-12">
-          <h2 className="font-display text-[clamp(2rem,4vw,2.8rem)] font-semibold leading-tight text-champagne">
-            {t.home.storyTitle}
-          </h2>
-          <p className="mt-5 max-w-[46ch] text-cream/85">{t.home.storyBody}</p>
-          <Link href={`/${locale}/our-story/`} className="btn-outline-light mt-8">{t.home.storyCta}</Link>
-        </div>
-        <div>
-          <h2 className="section-title">{t.home.visitTitle}</h2>
-          <div className="mt-6">
-            <StoreCard store={stores[0]} t={t} />
-          </div>
+      {/* visit */}
+      <section className="mx-auto max-w-6xl px-4 pt-20 md:px-6">
+        <h2 className="flex items-center justify-center gap-3 text-center font-display text-[clamp(1.9rem,4vw,2.8rem)] font-semibold text-forest">
+          <Ornament /> {t.home.visitTitle} <Ornament flip />
+        </h2>
+        <div className="mx-auto mt-8 max-w-4xl">
+          <StoreCard store={stores[0]} t={t} withMap />
         </div>
       </section>
     </>

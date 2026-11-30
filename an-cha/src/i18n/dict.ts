@@ -103,6 +103,35 @@ const en = {
   },
   footer: { rights: 'An cha Taiwan Milk Tea', tagline: 'Tea is love.' },
   nav2: { order: 'Order' },
+  look: {
+    location: 'Phnom Penh, Cambodia',
+    orderNow: 'Order now',
+    brandFull: 'An cha Taiwan Milk Tea · 安茶',
+    heroTitle: 'Less sugar.\nMore love.',
+    heroSub: 'A little sweetness. A moment of happiness.',
+    explore: 'Explore our menu',
+    values: [
+      { t: 'Less sugar', d: 'Sweetness you choose' },
+      { t: 'Taiwanese tea', d: 'Brewed fresh daily' },
+      { t: 'Fresh milk', d: 'In our milk drinks' },
+      { t: 'Real ingredients', d: 'Sweet potato, matcha, fruit' },
+      { t: 'Signature drinks', d: 'Only at An cha' },
+    ],
+    signatureTitle: 'Our signature drinks',
+    bestTab: 'Best seller',
+    chooseOptions: 'Choose options for',
+    discoverTitle: 'Discover our tea',
+    catBlurb: {
+      'brown-sugar': 'Signature Taiwanese brown sugar series.',
+      'milk-tea': 'Black tea and roasted oolong with milk.',
+      matcha: 'Matcha with fresh milk and cream foam.',
+      'sweet-potato': 'Purple sweet potato, naturally creamy.',
+      'fruit-tea': 'Green tea shaken with fresh fruit.',
+    } as Record<string, string>,
+    storyEyebrow: 'Our story',
+    storyTitle: 'Rooted in tea. Made with love.',
+    quick: { menu: 'Menu', stores: 'Stores', story: 'Our story', contact: 'Contact' },
+  },
 };
 
 export type Dict = typeof en;
@@ -206,6 +235,35 @@ const km: Dict = {
   },
   footer: { rights: 'An cha Taiwan Milk Tea', tagline: 'តែ គឺជាសេចក្តីស្រឡាញ់។' },
   nav2: { order: 'កុម្ម៉ង់' },
+  look: {
+    location: 'ភ្នំពេញ កម្ពុជា',
+    orderNow: 'កុម្ម៉ង់ឥឡូវ',
+    brandFull: 'An cha Taiwan Milk Tea · 安茶',
+    heroTitle: 'ស្ករតិច។\nស្រឡាញ់ច្រើន។',
+    heroSub: 'ផ្អែមបន្តិច។ សុភមង្គលមួយភ្លែត។',
+    explore: 'មើលម៉ឺនុយ',
+    values: [
+      { t: 'ស្ករតិច', d: 'កម្រិតផ្អែមតាមចិត្ត' },
+      { t: 'តែតៃវ៉ាន់', d: 'ឆុងស្រស់រៀងរាល់ថ្ងៃ' },
+      { t: 'ទឹកដោះគោស្រស់', d: 'ក្នុងភេសជ្ជៈទឹកដោះគោ' },
+      { t: 'គ្រឿងផ្សំពិត', d: 'ដំឡូងជ្វា ម៉ាចា ផ្លែឈើ' },
+      { t: 'ភេសជ្ជៈពិសេស', d: 'មានតែនៅ An cha' },
+    ],
+    signatureTitle: 'ភេសជ្ជៈពិសេសរបស់យើង',
+    bestTab: 'លក់ដាច់',
+    chooseOptions: 'ជ្រើសជម្រើសសម្រាប់',
+    discoverTitle: 'ស្វែងយល់ពីតែរបស់យើង',
+    catBlurb: {
+      'brown-sugar': 'ស៊េរីស្ករត្នោតតៃវ៉ាន់។',
+      'milk-tea': 'តែខ្មៅ និងអ៊ូឡុងដុត ជាមួយទឹកដោះគោ។',
+      matcha: 'ម៉ាចា ជាមួយទឹកដោះគោស្រស់ និងពពុះក្រែម។',
+      'sweet-potato': 'ដំឡូងជ្វាពណ៌ស្វាយ ក្រែមធម្មជាតិ។',
+      'fruit-tea': 'តែបៃតង ជាមួយផ្លែឈើស្រស់។',
+    },
+    storyEyebrow: 'រឿងរ៉ាវយើង',
+    storyTitle: 'ចាក់ឫសពីតែ។ ធ្វើដោយក្តីស្រឡាញ់។',
+    quick: { menu: 'ម៉ឺនុយ', stores: 'ហាង', story: 'រឿងរ៉ាវ', contact: 'ទំនាក់ទំនង' },
+  },
 };
 
 const dicts: Record<Locale, Dict> = { en, km };
