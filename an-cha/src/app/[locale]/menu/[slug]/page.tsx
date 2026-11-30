@@ -37,7 +37,7 @@ export default function ProductPage({ params }: Params) {
       '@type': 'Offer',
       priceCurrency: 'USD',
       price: p.price.toFixed(2),
-      url: `https://${site.domain}/${locale}/menu/${p.slug}/`,
+      url: `${site.baseUrl}/${locale}/menu/${p.slug}/`,
     },
   };
 

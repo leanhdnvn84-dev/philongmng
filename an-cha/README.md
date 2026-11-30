@@ -24,7 +24,7 @@ npm run build      # static export → out/
 
 ## Before launch
 - [x] Real menu and prices entered (from the printed Summer menu)
-- [ ] Brand confirms opening hours → set `demoNotice: false` (also removes `noindex`)
+- [x] Brand confirmed menu, prices, opening hours and riel rate; demo banner off, indexing on → set `demoNotice: false` (also removes `noindex`)
 - [ ] Native Khmer speaker reviews every Khmer string
 - [x] Original logo installed (emblem, wordmark, favicons)
 - [ ] Add real social links; point the domain to Cloudflare
