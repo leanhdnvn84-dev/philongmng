@@ -1,0 +1,78 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --font-display: 'Cormorant Garamond', 'Noto Serif Khmer', 'Noto Serif TC', Georgia, serif;
+  --font-body: 'Inter', 'Noto Sans Khmer', 'PingFang TC', 'Microsoft JhengHei', system-ui, sans-serif;
+  --font-zh: 'Noto Serif TC', 'PingFang TC', serif;
+  color-scheme: light;
+}
+
+html { background: #FAF7EF; }
+body {
+  background: #FAF7EF;
+  color: #35271F;
+  font-family: var(--font-body);
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+/* Khmer script needs more vertical room for stacked vowels and subscripts */
+html[lang='km'] body { line-height: 1.85; }
+html[lang='km'] h1, html[lang='km'] h2, html[lang='km'] h3 { line-height: 1.45 !important; }
+html[lang='km'] .hero-title { font-size: clamp(2.4rem, 6.4vw, 4.6rem); }
+
+.hero-title { line-height: 0.95; letter-spacing: -0.01em; }
+
+:focus-visible { outline: 2px solid #B58B32; outline-offset: 3px; border-radius: 6px; }
+
+.hero-grid {
+  display: grid;
+  grid-template-columns: 44% 1fr;
+  grid-template-areas: 'title title' 'cup sugar' 'cta cta';
+  column-gap: 1.25rem;
+  row-gap: 1.5rem;
+  align-items: center;
+}
+@media (min-width: 768px) {
+  .hero-grid {
+    grid-template-columns: 1.1fr 1fr;
+    grid-template-rows: auto auto auto;
+    grid-template-areas: 'title cup' 'sugar cup' 'cta cup';
+    column-gap: 2.5rem;
+    row-gap: 1.75rem;
+    align-content: center;
+  }
+}
+
+@layer components {
+  .chip {
+    @apply rounded-full border border-bark/20 bg-white/60 px-4 py-2 text-[15px] text-bark transition-colors hover:border-forest;
+  }
+  .peer:focus-visible + .chip, .peer:focus-visible + .opt { outline: 2px solid #B58B32; outline-offset: 3px; }
+  .opt {
+    @apply flex items-center justify-between rounded-2xl border border-bark/20 bg-white/60 px-4 py-3 transition-colors;
+  }
+  .peer:checked + .opt { @apply border-forest bg-forest text-cream; }
+  .opt-legend { @apply mb-3 text-[15px] font-semibold text-forest; }
+  .btn-primary {
+    @apply inline-flex items-center rounded-full bg-forest px-7 py-3.5 text-[16px] text-cream transition hover:bg-[#1c3029];
+  }
+  .btn-ghost {
+    @apply inline-flex items-center rounded-full border border-forest/30 px-7 py-3.5 text-[16px] text-forest transition hover:border-forest;
+  }
+  .btn-gold {
+    @apply inline-flex items-center rounded-full bg-gold px-6 py-3.5 text-[16px] font-medium text-white transition hover:bg-[#9f7a2b];
+  }
+  .btn-outline-light {
+    @apply inline-flex items-center rounded-full border border-cream/40 px-6 py-3.5 text-[16px] text-cream transition hover:border-cream;
+  }
+  .qty-btn { @apply grid h-11 w-11 place-items-center text-xl text-forest; }
+  .tag { @apply rounded-full bg-gold px-2.5 py-0.5 text-[12px] text-white; }
+  .tag-new { @apply bg-forest; }
+  .section-title { @apply font-display text-[clamp(2rem,4.5vw,3rem)] font-semibold leading-tight text-forest; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
