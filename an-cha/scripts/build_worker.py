@@ -49,7 +49,7 @@ function serve(path, status = 200) {
   // hashed build files never change; pages must revalidate so a deploy shows at once
   headers.set('Cache-Control', path.startsWith('/_next/static/')
     ? 'public, max-age=31536000, immutable'
-    : /\.(html|txt|xml)$/.test(path) ? 'no-cache' : 'public, max-age=3600');
+    : /[.](html|txt|xml)$/.test(path) ? 'no-cache' : 'public, max-age=3600');
   return new Response(f[1] ? b64(f[2]) : f[2], { status, headers });
 }
 
