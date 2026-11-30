@@ -7,10 +7,12 @@ export default function Logo({ slogan }: { slogan: string }) {
   return (
     <span className="flex items-center gap-3 md:gap-4">
       <img
-        src="/brand/logo-mark.webp"
+        src="/brand/logo-mark-253.webp"
+        srcSet="/brand/logo-mark-127.webp 127w, /brand/logo-mark-253.webp 253w, /brand/logo-mark-380.webp 380w"
+        sizes="(min-width: 768px) 62px, 48px"
         alt="An cha 安茶"
-        width={253}
-        height={360}
+        width={380}
+        height={540}
         className="h-[68px] w-auto bg-white md:h-[88px]"
       />
       <span className="flex flex-col border-l border-gold/40 pl-3 md:pl-4">

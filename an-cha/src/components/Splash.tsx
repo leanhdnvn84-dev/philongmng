@@ -22,10 +22,12 @@ export default function Splash() {
       <div className="splash-inner">
         <img
           className="splash-logo"
-          src="/brand/logo-original.webp"
+          src="/brand/logo-original-960.webp"
+          srcSet="/brand/logo-original-480.webp 480w, /brand/logo-original-960.webp 960w, /brand/logo-original-1200.webp 1200w"
+          sizes="300px"
           alt="An cha 安茶 — Healthy Milk Tea. Eat less sugar! You're sweet enough already ♥"
-          width={640}
-          height={895}
+          width={1200}
+          height={1680}
         />
         <span className="splash-bar" aria-hidden />
       </div>
