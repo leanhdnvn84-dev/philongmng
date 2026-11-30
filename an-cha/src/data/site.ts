@@ -11,7 +11,7 @@ export const site = {
   email: 'weiweiwu6868@gmail.com',
   // Leave empty to hide the button. Fill in with the brand's real links.
   social: {
-    facebook: '',
+    facebook: 'https://www.facebook.com/AnchaPhnompenh/',
     telegram: '',
     instagram: '',
     tiktok: '',
