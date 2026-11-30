@@ -5,7 +5,6 @@ import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import BottomNav from '@/components/BottomNav';
 import Splash from '@/components/Splash';
-import { splashGuard } from '@/components/splashGuard';
 import { isLocale, localeMeta, locales } from '@/i18n/config';
 import { getDict } from '@/i18n/dict';
 import { site } from '@/data/site';
@@ -38,7 +37,6 @@ export default function LocaleLayout({ children, params }: { children: React.Rea
   return (
     <html lang={localeMeta[locale].htmlLang} suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: splashGuard }} />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
         <link

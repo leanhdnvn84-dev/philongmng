@@ -2,22 +2,15 @@
 
 import { useEffect, useState } from 'react';
 
-import { SPLASH_KEY as KEY } from './splashGuard';
-
 /**
- * Opening screen built from the original An cha logo pieces.
- * Timing lives in CSS (globals.css, .splash*) so it also finishes without JS.
- * Shown once per browser session; tap to skip; skipped for reduced motion.
+ * Opening screen: the complete original An cha logo, shown on every full page
+ * load/reload. Timing lives in CSS (globals.css, .splash*) so it also ends
+ * without JS. Tap to skip.
  */
 export default function Splash() {
   const [gone, setGone] = useState(false);
 
   useEffect(() => {
-    try {
-      sessionStorage.setItem(KEY, '1');
-    } catch {
-      /* storage blocked: splash still ends on its own timer */
-    }
     const t = setTimeout(() => setGone(true), 3000);
     return () => clearTimeout(t);
   }, []);
@@ -39,4 +32,3 @@ export default function Splash() {
     </div>
   );
 }
-
