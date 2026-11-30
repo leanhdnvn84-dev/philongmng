@@ -23,7 +23,7 @@ export default function Hero({ locale, t }: { locale: Locale; t: Dict }) {
       <div className="relative mx-auto grid max-w-6xl items-center gap-6 px-4 pb-10 pt-6 md:grid-cols-[1fr_1.15fr] md:gap-4 md:px-6 md:pb-14 md:pt-10">
         {/* cups */}
         <div className="order-1 md:order-2">
-          <div className="relative mx-auto flex max-w-[520px] items-end justify-center">
+          <div className="relative mx-auto flex max-w-[600px] items-end justify-center">
             {drinks.map((d, i) => (
               <Link
                 key={d.slug}
