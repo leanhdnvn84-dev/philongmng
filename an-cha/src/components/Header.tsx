@@ -67,7 +67,7 @@ export default function Header({ locale, t }: { locale: Locale; t: Dict }) {
       </div>
 
       <header className="sticky top-0 z-40 border-b border-bark/10 bg-cream/95 backdrop-blur">
-        <div className="mx-auto flex h-[72px] max-w-6xl items-center justify-between gap-4 px-4 md:h-20 md:px-6">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-2 md:px-6">
           <Link href={`/${locale}/`} aria-label="An cha" onClick={() => setOpen(false)}>
             <Logo line={t.brandLine} />
           </Link>
