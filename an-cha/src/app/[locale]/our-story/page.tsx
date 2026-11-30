@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import LogoFull from '@/components/LogoFull';
-import { drinkPhoto, getProduct } from '@/data/menu';
+import { drinkPhoto, getCategory, getProduct } from '@/data/menu';
 import { getDict } from '@/i18n/dict';
 import type { Locale } from '@/i18n/config';
 
@@ -29,7 +29,7 @@ export default function StoryPage({ params }: { params: { locale: Locale } }) {
           const p = getProduct(looks[i])!;
           return (
             <section key={b.t} className={`flex flex-col items-center gap-8 md:flex-row ${i % 2 ? 'md:flex-row-reverse' : ''}`}>
-              <div className="flex w-40 shrink-0 justify-center rounded-[28px] bg-[#F1EBDD] p-6 md:w-56">
+              <div className="flex w-40 shrink-0 justify-center rounded-[28px] px-5 pt-5 md:w-56" style={{ background: getCategory(p.category).tint }}>
                 <img src={drinkPhoto(p)} alt={p.name.en} width={360} height={480} loading="lazy" className="aspect-[3/4] w-full object-contain drop-shadow-[0_12px_14px_rgba(53,39,31,0.2)]" />
               </div>
               <div>
@@ -41,8 +41,7 @@ export default function StoryPage({ params }: { params: { locale: Locale } }) {
         })}
       </div>
 
-      <p className="mt-16 rounded-2xl border border-dashed border-gold/50 p-5 text-bark/70">{t.story.pending}</p>
-      <Link href={`/${locale}/menu/`} className="btn-primary mt-10">{t.hero.cta}</Link>
+      <Link href={`/${locale}/menu/`} className="btn-primary mt-16">{t.hero.cta}</Link>
     </div>
   );
 }
