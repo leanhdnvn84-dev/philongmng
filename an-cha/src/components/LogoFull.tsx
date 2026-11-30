@@ -6,7 +6,7 @@ export default function LogoFull({ className = '' }: { className?: string }) {
       alt="An cha 安茶 — Healthy Milk Tea. Eat less sugar! You're sweet enough already ♥"
       width={640}
       height={895}
-      className={`h-auto bg-white ${className}`}
+      className={`bg-white ${className}`}
     />
   );
 }

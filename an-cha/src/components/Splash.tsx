@@ -27,14 +27,12 @@ export default function Splash() {
   return (
     <div className="splash" role="presentation" onClick={() => setGone(true)}>
       <div className="splash-inner">
-        <img className="splash-emblem" src="/brand/emblem.webp" alt="" width={256} height={256} />
-        <img className="splash-wordmark" src="/brand/wordmark.webp" alt="An cha 安茶" width={324} height={160} />
         <img
-          className="splash-lines"
-          src="/brand/lines.webp"
-          alt="Healthy Milk Tea. Eat less sugar! You're sweet enough already ♥"
-          width={900}
-          height={162}
+          className="splash-logo"
+          src="/brand/logo-original.webp"
+          alt="An cha 安茶 — Healthy Milk Tea. Eat less sugar! You're sweet enough already ♥"
+          width={640}
+          height={895}
         />
         <span className="splash-bar" aria-hidden />
       </div>

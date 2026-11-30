@@ -19,7 +19,7 @@ export default function Footer({ locale, t }: { locale: Locale; t: Dict }) {
       <div className="mx-auto grid max-w-6xl gap-10 px-4 sm:grid-cols-2 md:grid-cols-[1.3fr_0.8fr_1.4fr_0.8fr] md:px-6">
         <div>
           <span className="inline-block rounded-2xl bg-white p-3 shadow-lg">
-            <LogoFull className="w-52" />
+            <LogoFull className="h-auto w-52" />
           </span>
           <p className="mt-3 font-display text-2xl italic text-cream">{t.footer.tagline}</p>
         </div>

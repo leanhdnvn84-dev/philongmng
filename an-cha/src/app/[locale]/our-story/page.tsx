@@ -19,7 +19,7 @@ export default function StoryPage({ params }: { params: { locale: Locale } }) {
     <div className="mx-auto max-w-4xl px-4 pt-14 md:px-6">
       <div className="mb-12 flex justify-center">
         <span className="rounded-[28px] bg-white p-6 shadow-[0_10px_30px_rgba(53,39,31,0.08)]">
-          <LogoFull className="w-[min(70vw,300px)]" />
+          <LogoFull className="h-auto w-[min(70vw,300px)]" />
         </span>
       </div>
       <h1 className="font-display text-[clamp(2.6rem,6vw,4.2rem)] font-semibold leading-none text-forest">{t.story.title}</h1>

@@ -66,8 +66,8 @@ export default function Header({ locale, t }: { locale: Locale; t: Dict }) {
         </div>
       </div>
 
-      <header className="sticky top-0 z-40 border-b border-bark/10 bg-cream/95 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-2 md:px-6">
+      <header className="sticky top-0 z-40 border-b border-bark/10 bg-white">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-1.5 md:px-6">
           <Link href={`/${locale}/`} aria-label="An cha" onClick={() => setOpen(false)}>
             <Logo line={t.brandLine} />
           </Link>
@@ -108,7 +108,7 @@ export default function Header({ locale, t }: { locale: Locale; t: Dict }) {
         </div>
 
         {open ? (
-          <div id="mobile-nav" className="border-t border-bark/10 bg-cream px-4 pb-5 lg:hidden">
+          <div id="mobile-nav" className="border-t border-bark/10 bg-white px-4 pb-5 lg:hidden">
             <nav className="flex flex-col" aria-label="Mobile">
               {links.map((l) => (
                 <Link key={l.href} href={l.href} onClick={() => setOpen(false)} className="border-b border-bark/10 py-3.5 text-lg text-forest">
