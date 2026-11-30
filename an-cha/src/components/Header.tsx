@@ -61,7 +61,6 @@ export default function Header({ locale, t }: { locale: Locale; t: Dict }) {
             <span className="flex items-center gap-1.5"><Pin /> {t.look.location}</span>
             <a href={site.phoneHref} className="flex items-center gap-1.5 hover:text-cream"><Phone /> {site.phone}</a>
           </div>
-          <span className="hidden text-champagne lg:block">{t.slogan}</span>
           <LangSwitch dark />
         </div>
       </div>
@@ -69,7 +68,7 @@ export default function Header({ locale, t }: { locale: Locale; t: Dict }) {
       <header className="sticky top-0 z-40 border-b border-bark/10 bg-white">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-1.5 md:px-6">
           <Link href={`/${locale}/`} aria-label="An cha" onClick={() => setOpen(false)}>
-            <Logo line={t.brandLine} />
+            <Logo slogan={t.slogan} />
           </Link>
 
           <nav className="hidden items-center gap-6 lg:flex" aria-label="Main">
