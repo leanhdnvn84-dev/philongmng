@@ -14,15 +14,16 @@ export default function ProductCard({ p, locale, t }: { p: Product; locale: Loca
         <span className="ribbon" style={{ background: '#263E35' }}>{t.menu.new}</span>
       ) : null}
       <Link href={`/${locale}/menu/${p.slug}/`} className="group block">
-        <div className="overflow-hidden rounded-2xl p-1.5" style={{ background: c.tint }}>
+        <div className="relative overflow-hidden rounded-2xl px-3 pt-3" style={{ background: c.tint }}>
+          <span aria-hidden className="absolute bottom-[6%] left-1/2 h-[10%] w-[70%] -translate-x-1/2 rounded-[50%] bg-bark/15 blur-md" />
           <img
             src={drinkPhoto(p)}
             alt={p.name.en}
-            width={240}
-            height={320}
+            width={360}
+            height={480}
             loading="lazy"
             decoding="async"
-            className="aspect-[3/4] w-full rounded-xl object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+            className="relative aspect-[3/4] w-full object-contain transition-transform duration-300 group-hover:-translate-y-1"
           />
         </div>
         <h3 className="mt-3 font-display text-[20px] font-semibold leading-snug text-forest">{p.name[locale]}</h3>

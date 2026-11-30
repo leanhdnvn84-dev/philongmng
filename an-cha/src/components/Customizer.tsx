@@ -95,9 +95,9 @@ export default function Customizer({ p, locale, t }: { p: Product; locale: Local
           <img
             src={drinkPhoto(p)}
             alt={p.name.en}
-            width={240}
-            height={320}
-            className="aspect-[3/4] w-[min(52vw,230px)] rounded-2xl object-cover shadow-[0_12px_30px_rgba(53,39,31,0.15)]"
+            width={360}
+            height={480}
+            className="aspect-[3/4] w-[min(46vw,210px)] object-contain drop-shadow-[0_14px_18px_rgba(53,39,31,0.22)]"
           />
         </div>
       </div>

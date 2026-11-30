@@ -80,7 +80,7 @@ export default function Home({ params }: { params: { locale: Locale } }) {
                 className="group flex items-center gap-4 rounded-2xl p-4 pr-5 transition hover:-translate-y-0.5"
                 style={{ background: c.tint }}
               >
-                <img src={drinkPhoto(sample)} alt="" width={240} height={320} loading="lazy" className="h-28 w-[84px] shrink-0 rounded-xl object-cover" />
+                <img src={drinkPhoto(sample)} alt="" width={360} height={480} loading="lazy" className="h-28 w-[84px] shrink-0 object-contain drop-shadow-[0_8px_10px_rgba(53,39,31,0.18)]" />
                 <span className="flex-1">
                   <span className="block font-display text-2xl font-semibold" style={{ color: c.ink }}>{c.name[locale]}</span>
                   <span className="mt-1 block text-[14px] text-bark/80">{t.look.catBlurb[id]}</span>

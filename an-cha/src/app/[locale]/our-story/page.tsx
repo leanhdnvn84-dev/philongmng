@@ -30,7 +30,7 @@ export default function StoryPage({ params }: { params: { locale: Locale } }) {
           return (
             <section key={b.t} className={`flex flex-col items-center gap-8 md:flex-row ${i % 2 ? 'md:flex-row-reverse' : ''}`}>
               <div className="flex w-40 shrink-0 justify-center rounded-[28px] bg-[#F1EBDD] p-6 md:w-56">
-                <img src={drinkPhoto(p)} alt={p.name.en} width={240} height={320} loading="lazy" className="aspect-[3/4] w-full rounded-2xl object-cover" />
+                <img src={drinkPhoto(p)} alt={p.name.en} width={360} height={480} loading="lazy" className="aspect-[3/4] w-full object-contain drop-shadow-[0_12px_14px_rgba(53,39,31,0.2)]" />
               </div>
               <div>
                 <h2 className="font-display text-[clamp(1.8rem,4vw,2.6rem)] font-semibold leading-tight text-forest">{b.t}</h2>
