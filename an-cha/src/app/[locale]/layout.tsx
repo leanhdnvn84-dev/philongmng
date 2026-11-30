@@ -4,6 +4,8 @@ import '../globals.css';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import BottomNav from '@/components/BottomNav';
+import Splash from '@/components/Splash';
+import { splashGuard } from '@/components/splashGuard';
 import { isLocale, localeMeta, locales } from '@/i18n/config';
 import { getDict } from '@/i18n/dict';
 import { site } from '@/data/site';
@@ -34,8 +36,9 @@ export default function LocaleLayout({ children, params }: { children: React.Rea
   const t = getDict(locale);
 
   return (
-    <html lang={localeMeta[locale].htmlLang}>
+    <html lang={localeMeta[locale].htmlLang} suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: splashGuard }} />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
         <link
@@ -48,6 +51,7 @@ export default function LocaleLayout({ children, params }: { children: React.Rea
         />
       </head>
       <body>
+        <Splash />
         <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-full focus:bg-forest focus:px-4 focus:py-2 focus:text-cream">
           Skip to content
         </a>
