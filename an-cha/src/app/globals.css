@@ -53,7 +53,8 @@ html[lang='km'] .hero-title { font-size: clamp(2.4rem, 6.4vw, 4.6rem); }
   .opt {
     @apply flex items-center justify-between rounded-2xl border border-bark/20 bg-white/60 px-4 py-3 transition-colors;
   }
-  .peer:checked + .opt { @apply border-forest bg-forest text-cream; }
+  .peer:checked + .opt { background: var(--accent, #263E35); border-color: var(--accent, #263E35); color: #fff; }
+  .accent-scope .peer:checked + .chip { background: var(--accent); border-color: var(--accent); color: #fff; }
   .opt-legend { @apply mb-3 text-[15px] font-semibold text-forest; }
   .btn-primary {
     @apply inline-flex items-center rounded-full bg-forest px-7 py-3.5 text-[16px] text-cream transition hover:bg-[#1c3029];
@@ -62,7 +63,7 @@ html[lang='km'] .hero-title { font-size: clamp(2.4rem, 6.4vw, 4.6rem); }
     @apply inline-flex items-center rounded-full border border-forest/30 px-7 py-3.5 text-[16px] text-forest transition hover:border-forest;
   }
   .btn-gold {
-    @apply inline-flex items-center rounded-full bg-gold px-6 py-3.5 text-[16px] font-medium text-white transition hover:bg-[#9f7a2b];
+    @apply inline-flex items-center rounded-full bg-[#FFB81C] px-6 py-3.5 text-[16px] font-semibold text-bark shadow-[0_6px_16px_rgba(255,170,0,0.35)] transition hover:bg-[#FFA800];
   }
   .btn-outline-light {
     @apply inline-flex items-center rounded-full border border-cream/40 px-6 py-3.5 text-[16px] text-cream transition hover:border-cream;
@@ -79,9 +80,10 @@ html[lang='km'] .hero-title { font-size: clamp(2.4rem, 6.4vw, 4.6rem); }
 
 .hero-bg {
   background:
-    radial-gradient(60% 80% at 80% 30%, rgba(226, 197, 123, 0.28), transparent 70%),
-    radial-gradient(50% 70% at 10% 90%, rgba(168, 183, 160, 0.35), transparent 70%),
-    linear-gradient(180deg, #F6F0E2 0%, #FAF7EF 100%);
+    radial-gradient(40% 60% at 85% 20%, rgba(255, 190, 40, 0.6), transparent 70%),
+    radial-gradient(45% 60% at 60% 90%, rgba(255, 120, 165, 0.45), transparent 70%),
+    radial-gradient(45% 70% at 5% 80%, rgba(130, 200, 80, 0.45), transparent 70%),
+    #FFF8EA;
 }
 .ribbon {
   position: absolute; left: -6px; top: 10px; z-index: 1;

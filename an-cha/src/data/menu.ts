@@ -19,7 +19,8 @@ export type CupLook = {
   cubes?: string;
 };
 
-export type Category = { id: string; name: L10n };
+/** color = vivid accent (icons, fills); tint = soft background; ink = readable text on tint */
+export type Category = { id: string; name: L10n; color: string; tint: string; ink: string };
 
 export type Product = {
   slug: string;
@@ -34,11 +35,11 @@ export type Product = {
 };
 
 export const categories: Category[] = [
-  { id: 'brown-sugar', name: { km: 'ស្ករត្នោត', en: 'Brown sugar' } },
-  { id: 'milk-tea', name: { km: 'តែទឹកដោះគោ', en: 'Milk tea' } },
-  { id: 'matcha', name: { km: 'ម៉ាចា', en: 'Matcha' } },
-  { id: 'sweet-potato', name: { km: 'ដំឡូងជ្វា', en: 'Sweet potato' } },
-  { id: 'fruit-tea', name: { km: 'តែផ្លែឈើ', en: 'Fruit tea' } },
+  { id: 'brown-sugar', name: { km: 'ស្ករត្នោត', en: 'Brown sugar' }, color: '#D9822B', tint: '#FFE8CC', ink: '#7A3E0C' },
+  { id: 'milk-tea', name: { km: 'តែទឹកដោះគោ', en: 'Milk tea' }, color: '#E0457B', tint: '#FFE0EA', ink: '#8C1D47' },
+  { id: 'matcha', name: { km: 'ម៉ាចា', en: 'Matcha' }, color: '#5BAA2F', tint: '#E3F5D3', ink: '#2F6614' },
+  { id: 'sweet-potato', name: { km: 'ដំឡូងជ្វា', en: 'Sweet potato' }, color: '#8B55D6', tint: '#EFE2FF', ink: '#4F2394' },
+  { id: 'fruit-tea', name: { km: 'តែផ្លែឈើ', en: 'Fruit tea' }, color: '#F5A300', tint: '#FFF1C2', ink: '#7A4E00' },
 ];
 
 export const products: Product[] = [
@@ -194,4 +195,5 @@ export const toppings: Topping[] = [
 ];
 
 export const getProduct = (slug: string) => products.find((p) => p.slug === slug);
+export const getCategory = (id: string) => categories.find((c) => c.id === id)!;
 export const formatUSD = (n: number) => `$${n.toFixed(2)}`;

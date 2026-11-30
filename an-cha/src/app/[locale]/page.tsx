@@ -5,7 +5,7 @@ import ValueIcon from '@/components/ValueIcon';
 import TeaHills from '@/components/TeaHills';
 import Cup from '@/components/Cup';
 import StoreCard from '@/components/StoreCard';
-import { categories, products } from '@/data/menu';
+import { categories, getCategory, products } from '@/data/menu';
 import { stores } from '@/data/site';
 import { getDict } from '@/i18n/dict';
 import type { Locale } from '@/i18n/config';
@@ -34,10 +34,10 @@ export default function Home({ params }: { params: { locale: Locale } }) {
 
       {/* mobile quick access (mockup: Menu / Promotions / Stores / Member) */}
       <ul className="mx-auto grid max-w-md grid-cols-4 gap-2 px-4 pt-6 md:hidden">
-        {quick.map((q) => (
+        {quick.map((q, qi) => (
           <li key={q.k}>
             <Link href={q.href} className="flex flex-col items-center gap-1.5 text-[13px] text-bark">
-              <span className="grid h-14 w-14 place-items-center rounded-full bg-champagne/30 text-gold ring-1 ring-champagne/60">
+              <span className="grid h-14 w-14 place-items-center rounded-full" style={{ background: categories[[1, 2, 3, 0][qi]].tint, color: categories[[1, 2, 3, 0][qi]].ink }}>
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden>
                   <path d={quickIcons[q.k]} />
                 </svg>
@@ -70,20 +70,21 @@ export default function Home({ params }: { params: { locale: Locale } }) {
         </h2>
         <div className="mt-8 grid gap-4 md:grid-cols-3">
           {featuredCats.map((id) => {
-            const c = categories.find((x) => x.id === id)!;
+            const c = getCategory(id);
             const sample = products.find((p) => p.category === id)!;
             return (
               <Link
                 key={id}
                 href={`/${locale}/menu/#${id}`}
-                className="group flex items-center gap-4 rounded-2xl bg-white/80 p-4 pr-5 shadow-[0_6px_22px_rgba(53,39,31,0.06)] ring-1 ring-bark/[0.05] hover:ring-gold/40"
+                className="group flex items-center gap-4 rounded-2xl p-4 pr-5 transition hover:-translate-y-0.5"
+                style={{ background: c.tint }}
               >
                 <Cup uid={`disc-${id}`} look={sample.look} className="h-28 w-auto shrink-0" />
                 <span className="flex-1">
-                  <span className="block font-display text-2xl font-semibold text-forest">{c.name[locale]}</span>
-                  <span className="mt-1 block text-[14px] text-bark/70">{t.look.catBlurb[id]}</span>
+                  <span className="block font-display text-2xl font-semibold" style={{ color: c.ink }}>{c.name[locale]}</span>
+                  <span className="mt-1 block text-[14px] text-bark/80">{t.look.catBlurb[id]}</span>
                 </span>
-                <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-gold text-gold transition group-hover:bg-gold group-hover:text-white">
+                <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-white" style={{ background: c.ink }}>
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
                 </span>
               </Link>

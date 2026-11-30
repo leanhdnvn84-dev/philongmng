@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import Cup from './Cup';
-import { formatUSD, iceLevels, sugarLevels, toppings, type Product } from '@/data/menu';
+import { formatUSD, getCategory, iceLevels, sugarLevels, toppings, type Product } from '@/data/menu';
 import { site } from '@/data/site';
 import type { Locale } from '@/i18n/config';
 import type { Dict } from '@/i18n/dict';
@@ -52,10 +52,14 @@ export default function Customizer({ p, locale, t }: { p: Product; locale: Local
     setPicked((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
 
   return (
-    <div className="grid gap-8 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] md:gap-14">
+    <div
+      className="accent-scope grid gap-8 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] md:gap-14"
+      style={{ ['--accent' as string]: getCategory(p.category).ink }}
+    >
       <div className="md:sticky md:top-24 md:self-start">
-        <div className="flex justify-center rounded-[28px] bg-[#F1EBDD] px-8 pb-6 pt-10">
-          <Cup uid={`detail-${p.slug}`} look={p.look} sugar={sugar} ice={ice} className="w-[min(56vw,300px)]" title={p.name[locale]} />
+        <div className="relative flex justify-center overflow-hidden rounded-[28px] px-8 pb-6 pt-10" style={{ background: getCategory(p.category).tint }}>
+          <span aria-hidden className="absolute left-1/2 top-[14%] aspect-square w-[70%] -translate-x-1/2 rounded-full opacity-30" style={{ background: getCategory(p.category).color }} />
+          <Cup uid={`detail-${p.slug}`} look={p.look} sugar={sugar} ice={ice} className="relative w-[min(56vw,300px)]" title={p.name[locale]} />
         </div>
       </div>
 
@@ -88,7 +92,7 @@ export default function Customizer({ p, locale, t }: { p: Product; locale: Local
               {sugarLevels.map((lvl) => (
                 <label key={lvl} className="cursor-pointer">
                   <input type="radio" name="sugar" className="peer sr-only" checked={sugar === lvl} onChange={() => setSugar(lvl)} />
-                  <span className="chip block min-w-[60px] text-center peer-checked:border-forest peer-checked:bg-forest peer-checked:text-cream">
+                  <span className="chip block min-w-[60px] text-center">
                     {lvl}%
                   </span>
                 </label>
@@ -102,7 +106,7 @@ export default function Customizer({ p, locale, t }: { p: Product; locale: Local
               {iceLevels.map((lvl) => (
                 <label key={lvl} className="cursor-pointer">
                   <input type="radio" name="ice" className="peer sr-only" checked={ice === lvl} onChange={() => setIce(lvl)} />
-                  <span className="chip block text-center peer-checked:border-forest peer-checked:bg-forest peer-checked:text-cream">
+                  <span className="chip block text-center">
                     {t.product.iceNames[lvl]}
                   </span>
                 </label>
@@ -122,7 +126,7 @@ export default function Customizer({ p, locale, t }: { p: Product; locale: Local
                       type="checkbox"
                       checked={picked.includes(x.id)}
                       onChange={() => toggle(x.id)}
-                      className="h-5 w-5 rounded accent-forest"
+                      className="h-5 w-5 rounded" style={{ accentColor: getCategory(p.category).ink }}
                     />
                     {x.name[locale]}
                   </span>
@@ -146,7 +150,7 @@ export default function Customizer({ p, locale, t }: { p: Product; locale: Local
           </div>
         </div>
 
-        <div className="mt-8 rounded-[22px] bg-forest p-5 text-cream">
+        <div className="mt-8 rounded-[22px] p-5 text-cream" style={{ background: getCategory(p.category).ink }}>
           <p className="text-sm text-leaf">{t.product.yourOrder}</p>
           <pre className="mt-2 whitespace-pre-wrap font-body text-[15px] leading-relaxed text-cream/90">{summary}</pre>
           <div className="mt-4 flex items-baseline justify-between border-t border-cream/15 pt-4">

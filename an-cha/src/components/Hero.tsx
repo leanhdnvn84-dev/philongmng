@@ -4,7 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import Cup from './Cup';
 import Leaves, { leftCluster, rightCluster } from './Leaves';
-import { getProduct, sugarLevels } from '@/data/menu';
+import { getCategory, getProduct, sugarLevels } from '@/data/menu';
 import type { Locale } from '@/i18n/config';
 import type { Dict } from '@/i18n/dict';
 
@@ -31,7 +31,12 @@ export default function Hero({ locale, t }: { locale: Locale; t: Dict }) {
                 className={`relative -mx-[2%] block w-[34%] transition-transform hover:-translate-y-1 ${i === 1 ? 'z-10 -translate-y-[6%] w-[36%]' : ''}`}
                 aria-label={d.name[locale]}
               >
-                <Cup uid={`hero-${i}`} look={d.look} sugar={sugar} ice={50} className="w-full drop-shadow-[0_14px_18px_rgba(53,39,31,0.18)]" />
+                <span
+                  aria-hidden
+                  className="absolute left-1/2 top-[18%] aspect-square w-[92%] -translate-x-1/2 rounded-full"
+                  style={{ background: getCategory(d.category).color, opacity: 0.55 }}
+                />
+                <Cup uid={`hero-${i}`} look={d.look} sugar={sugar} ice={50} className="relative w-full drop-shadow-[0_14px_18px_rgba(53,39,31,0.18)]" />
               </Link>
             ))}
             <div aria-hidden className="absolute -bottom-1 left-[6%] right-[6%] h-6 rounded-[50%] bg-bark/15 blur-md" />
@@ -52,13 +57,13 @@ export default function Hero({ locale, t }: { locale: Locale; t: Dict }) {
               {sugarLevels.map((lvl) => (
                 <label key={lvl} className="cursor-pointer">
                   <input type="radio" name="hero-sugar" className="peer sr-only" checked={sugar === lvl} onChange={() => setSugar(lvl)} />
-                  <span className="chip block px-3 py-1.5 text-[14px] peer-checked:border-forest peer-checked:bg-forest peer-checked:text-cream">
+                  <span className="chip block bg-white px-3 py-1.5 text-[14px] peer-checked:border-[#C92F66] peer-checked:bg-[#C92F66] peer-checked:text-white">
                     {lvl}%
                   </span>
                 </label>
               ))}
             </div>
-            <p className="mt-2 min-h-[1.6em] text-[14px] text-gold" aria-live="polite">{t.hero.sugarHint[sugar]}</p>
+            <p className="mt-2 min-h-[1.6em] text-[14px] font-medium text-[#B0285A]" aria-live="polite">{t.hero.sugarHint[sugar]}</p>
           </fieldset>
 
           <Link href={`/${locale}/menu/`} className="btn-gold mt-5">
