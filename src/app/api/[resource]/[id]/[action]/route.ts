@@ -2,10 +2,11 @@ import { NextRequest } from 'next/server'
 import { guard, ok, fail, dbError, validId } from '@/lib/http'
 import { runAction, ActionError } from '@/lib/actions'
 
-type Ctx = { params: { resource: string; id: string; action: string } }
+type Ctx = { params: Promise<{ resource: string; id: string; action: string }> }
 
 // POST /api/<resource>/<id>/<action>   (id "_" for toolbar/page actions)
-export async function POST(req: NextRequest, { params }: Ctx) {
+export async function POST(req: NextRequest, ctx: Ctx) {
+  const params = await ctx.params
   const pre = await guard(params.resource, 'view')
   if (pre instanceof Response) return pre
   const action = pre.res.actions?.find((a) => a.key === params.action)

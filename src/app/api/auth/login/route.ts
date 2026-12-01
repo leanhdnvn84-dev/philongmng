@@ -54,9 +54,9 @@ export async function POST(req: Request) {
     }
   }
 
-  const { error } = await supabaseServer({ remember }).auth.signInWithPassword({ email: user.email, password })
+  const { error } = await (await supabaseServer({ remember })).auth.signInWithPassword({ email: user.email, password })
   if (error) return miss()
-  cookies().set(REMEMBER_COOKIE, remember ? '1' : '0', { maxAge: maxAgeFor(remember), path: '/', sameSite: 'lax', secure: process.env.NODE_ENV === 'production' })
+  ;(await cookies()).set(REMEMBER_COOKIE, remember ? '1' : '0', { maxAge: maxAgeFor(remember), path: '/', sameSite: 'lax', secure: process.env.NODE_ENV === 'production' })
   await admin.from('dang_nhap_sai').delete().eq('ident', ident).then(() => {}, () => {})
   // login history (V191 LICH_SU_DANG_NHAP): never blocks the sign-in
   try {

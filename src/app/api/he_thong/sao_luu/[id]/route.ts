@@ -9,7 +9,8 @@ export const maxDuration = 60
 const ID = /^[A-Za-z0-9_-]{1,32}$/
 
 /** Download the backup as a .json.gz file */
-export async function GET(_: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(_: NextRequest, ctx: { params: Promise<{ id: string }> }) {
+  const params = await ctx.params
   const a = await sysGuard(true); if (a instanceof NextResponse) return a
   if (!ID.test(params.id)) return NextResponse.json({ success: false, error: 'Mã không hợp lệ' }, { status: 400 })
   const b = await loadBackup(params.id)
@@ -20,7 +21,8 @@ export async function GET(_: NextRequest, { params }: { params: { id: string } }
 }
 
 /** Restore (all tables or the listed ones); a safety backup is taken first. */
-export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
+export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
+  const params = await ctx.params
   const a = await sysGuard(true); if (a instanceof NextResponse) return a
   if (!ID.test(params.id)) return NextResponse.json({ success: false, error: 'Mã không hợp lệ' }, { status: 400 })
   const body = await req.json().catch(() => ({}))
@@ -36,7 +38,8 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
   }
 }
 
-export async function DELETE(_: NextRequest, { params }: { params: { id: string } }) {
+export async function DELETE(_: NextRequest, ctx: { params: Promise<{ id: string }> }) {
+  const params = await ctx.params
   const a = await sysGuard(true); if (a instanceof NextResponse) return a
   if (!ID.test(params.id)) return NextResponse.json({ success: false, error: 'Mã không hợp lệ' }, { status: 400 })
   const { error } = await supabaseAdmin().from('sao_luu').delete().eq('id', params.id)

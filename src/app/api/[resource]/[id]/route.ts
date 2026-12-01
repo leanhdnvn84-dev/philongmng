@@ -3,9 +3,10 @@ import { supabaseAdmin } from '@/lib/supabase/admin'
 import { guard, ok, fail, dbError, validId } from '@/lib/http'
 import { sanitize, validate, validateDelete, audit } from '@/lib/crud'
 
-type Ctx = { params: { resource: string; id: string } }
+type Ctx = { params: Promise<{ resource: string; id: string }> }
 
-export async function GET(_req: NextRequest, { params }: Ctx) {
+export async function GET(_req: NextRequest, ctx: Ctx) {
+  const params = await ctx.params
   const g = await guard(params.resource, 'view')
   if (g instanceof Response) return g
   const { res } = g
@@ -15,7 +16,8 @@ export async function GET(_req: NextRequest, { params }: Ctx) {
   return data ? ok({ data }) : fail('Không tìm thấy', 404)
 }
 
-export async function PATCH(req: NextRequest, { params }: Ctx) {
+export async function PATCH(req: NextRequest, ctx: Ctx) {
+  const params = await ctx.params
   const g = await guard(params.resource, 'edit')
   if (g instanceof Response) return g
   const { res, auth } = g
@@ -58,7 +60,8 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
   return ok({ data: rows[0] })
 }
 
-export async function DELETE(_req: NextRequest, { params }: Ctx) {
+export async function DELETE(_req: NextRequest, ctx: Ctx) {
+  const params = await ctx.params
   const g = await guard(params.resource, 'delete')
   if (g instanceof Response) return g
   const { res, auth } = g

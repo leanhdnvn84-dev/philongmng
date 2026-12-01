@@ -4,8 +4,8 @@ import { cookies } from 'next/headers'
 import { REMEMBER_COOKIE, maxAgeFor } from '@/lib/session'
 
 /** Supabase client bound to the current request's session cookies. */
-export function supabaseServer(opts: { remember?: boolean } = {}) {
-  const cookieStore = cookies()
+export async function supabaseServer(opts: { remember?: boolean } = {}) {
+  const cookieStore = await cookies()
   const remember = opts.remember ?? cookieStore.get(REMEMBER_COOKIE)?.value === '1'
   return createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,

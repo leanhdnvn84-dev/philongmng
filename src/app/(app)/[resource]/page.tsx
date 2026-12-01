@@ -8,9 +8,11 @@ import { getResource, NAV, PROPOSAL_KINDS } from '@/lib/resources'
 
 export const dynamic = 'force-dynamic'
 
-export default async function ResourcePage({ params, searchParams }: {
-  params: { resource: string }; searchParams: Record<string, string | string[] | undefined>
+export default async function ResourcePage({ params: paramsP, searchParams: searchParamsP }: {
+  params: Promise<{ resource: string }>; searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
+  const params = await paramsP
+  const searchParams = await searchParamsP
   const res = getResource(params.resource)
   if (!res || res.key === 'de_xuat_chi_tiet') notFound()
   const auth = await getAuth()

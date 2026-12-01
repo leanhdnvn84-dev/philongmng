@@ -26,7 +26,7 @@ export class TransientAuthError extends Error {}
 
 export const getAuth = cache(async (): Promise<AuthContext | null> => {
   // the session token is checked here, with the project's public signing key (ES256), instead of asking the auth server on every request
-  const { data, error: authErr } = await supabaseServer().auth.getClaims()
+  const { data, error: authErr } = await (await supabaseServer()).auth.getClaims()
   const userId = typeof data?.claims?.sub === 'string' ? data.claims.sub : null
   if (!userId) {
     // a network / 5xx failure is not "logged out": surface it as retryable instead of bouncing the user to /login

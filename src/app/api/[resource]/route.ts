@@ -3,7 +3,7 @@ import { supabaseAdmin } from '@/lib/supabase/admin'
 import { guard, ok, fail, dbError } from '@/lib/http'
 import { sanitize, validate, audit } from '@/lib/crud'
 
-type Ctx = { params: { resource: string } }
+type Ctx = { params: Promise<{ resource: string }> }
 
 /** PostgREST returns at most 1000 rows per request: read larger ranges in pages so counts and long lists are never silently cut. */
 async function rangeAll(q: any, from: number, to: number) {
@@ -19,7 +19,8 @@ async function rangeAll(q: any, from: number, to: number) {
   return { data: out, error: null, count }
 }
 
-export async function GET(req: NextRequest, { params }: Ctx) {
+export async function GET(req: NextRequest, ctx: Ctx) {
+  const params = await ctx.params
   const url = new URL(req.url)
   const optionsMode = url.searchParams.get('options') === '1'
   // dropdown labels are available to every active user; full lists need 'view'
@@ -104,7 +105,8 @@ export async function GET(req: NextRequest, { params }: Ctx) {
   return ok({ data, total: count ?? 0, page, pageSize })
 }
 
-export async function POST(req: NextRequest, { params }: Ctx) {
+export async function POST(req: NextRequest, ctx: Ctx) {
+  const params = await ctx.params
   const g = await guard(params.resource, 'create')
   if (g instanceof Response) return g
   const { res, auth } = g
