@@ -4,6 +4,7 @@ import '../globals.css';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import BottomNav from '@/components/BottomNav';
+import FloatingContact from '@/components/FloatingContact';
 import Splash from '@/components/Splash';
 import { alternatesFor, isLocale, localeMeta, locales } from '@/i18n/config';
 import { getDict } from '@/i18n/dict';
@@ -68,6 +69,7 @@ export default function LocaleLayout({ children, params }: { children: React.Rea
         <main id="main">{children}</main>
         <Footer locale={locale} t={t} />
         <BottomNav locale={locale} t={t} />
+        <FloatingContact t={t} />
         {site.analyticsToken ? (
           <script
             defer

@@ -18,6 +18,8 @@ export const site = {
   // Leave empty to hide the button. Fill in with the brand's real links.
   social: {
     facebook: 'https://www.facebook.com/AnchaPhnompenh/',
+    /** Messenger chat with the Facebook page (page username AnchaPhnompenh) */
+    messenger: 'https://m.me/AnchaPhnompenh',
     telegram: '',
     instagram: '',
     tiktok: '',
@@ -80,5 +82,5 @@ export const storeJsonLd = () =>
         closes: s.closes,
       },
     ],
-    sameAs: Object.values(site.social).filter(Boolean),
+    sameAs: [site.social.facebook, site.social.instagram, site.social.tiktok].filter(Boolean),
   }));

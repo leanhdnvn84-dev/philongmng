@@ -9,6 +9,7 @@ const socialIcon: Record<string, string> = {
   instagram: 'M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4zm5 5a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm5.5-1.5h.01',
   tiktok: 'M14 3v11.5a3.5 3.5 0 1 1-3.5-3.5M14 3c.5 2.5 2.5 4.5 5 4.5',
   telegram: 'M21 4L3 11l6 2 2 6 3-4 5 4z',
+  messenger: 'M12 3C7 3 3 6.7 3 11.4c0 2.6 1.2 4.9 3.2 6.4V21l3-1.6c.9.2 1.8.4 2.8.4 5 0 9-3.7 9-8.4S17 3 12 3zm-4 10 3-3.2 2.2 2.2L16 10l-3 3.2-2.2-2.2z',
 };
 
 export default function Footer({ locale, t }: { locale: Locale; t: Dict }) {
