@@ -1,6 +1,0 @@
-{
-  "crons": [
-    { "path": "/api/cron/sao_luu", "schedule": "0 18 * * *" },
-    { "path": "/api/cron/canh_bao", "schedule": "0 1 * * *" }
-  ]
-}

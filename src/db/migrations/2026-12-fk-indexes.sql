@@ -1,0 +1,36 @@
+-- CHƯA ÁP DỤNG. Chỉ mục cho 31 khóa ngoại chưa có index (kết quả rà soát DB-01).
+-- Chạy trong giờ ít dùng; CREATE INDEX IF NOT EXISTS không xóa dữ liệu.
+BEGIN;
+CREATE INDEX IF NOT EXISTS ix_cong_viec_id_nguoi_giao ON public.cong_viec (id_nguoi_giao);
+CREATE INDEX IF NOT EXISTS ix_cong_viec_id_nguoi_thuc_hien ON public.cong_viec (id_nguoi_thuc_hien);
+CREATE INDEX IF NOT EXISTS ix_cong_viec_id_nha_thau ON public.cong_viec (id_nha_thau);
+CREATE INDEX IF NOT EXISTS ix_cong_viec_hang_ngay_id_nguoi_giao ON public.cong_viec_hang_ngay (id_nguoi_giao);
+CREATE INDEX IF NOT EXISTS ix_cong_viec_hang_ngay_id_nguoi_thuc_hien ON public.cong_viec_hang_ngay (id_nguoi_thuc_hien);
+CREATE INDEX IF NOT EXISTS ix_cong_viec_hang_ngay_id_nha_thau ON public.cong_viec_hang_ngay (id_nha_thau);
+CREATE INDEX IF NOT EXISTS ix_de_xuat_id_nguoi_de_xuat ON public.de_xuat (id_nguoi_de_xuat);
+CREATE INDEX IF NOT EXISTS ix_de_xuat_chi_tiet_id_thiet_bi ON public.de_xuat_chi_tiet (id_thiet_bi);
+CREATE INDEX IF NOT EXISTS ix_de_xuat_chi_tiet_id_vat_tu ON public.de_xuat_chi_tiet (id_vat_tu);
+CREATE INDEX IF NOT EXISTS ix_khach_hang_tiem_nang_id_khu_vuc_quan_tam ON public.khach_hang_tiem_nang (id_khu_vuc_quan_tam);
+CREATE INDEX IF NOT EXISTS ix_khach_hang_tiem_nang_id_nguoi_phu_trach ON public.khach_hang_tiem_nang (id_nguoi_phu_trach);
+CREATE INDEX IF NOT EXISTS ix_khach_thue_id_tang ON public.khach_thue (id_tang);
+CREATE INDEX IF NOT EXISTS ix_lich_bao_tri_id_hang_muc ON public.lich_bao_tri (id_hang_muc);
+CREATE INDEX IF NOT EXISTS ix_lich_bao_tri_id_nguoi_phu_trach ON public.lich_bao_tri (id_nguoi_phu_trach);
+CREATE INDEX IF NOT EXISTS ix_lich_su_chuyen_thiet_bi_id_nguoi_thuc_hien ON public.lich_su_chuyen_thiet_bi (id_nguoi_thuc_hien);
+CREATE INDEX IF NOT EXISTS ix_nhap_xuat_kho_id_nguoi_thuc_hien ON public.nhap_xuat_kho (id_nguoi_thuc_hien);
+CREATE INDEX IF NOT EXISTS ix_nhat_ky_bao_tri_id_hang_muc ON public.nhat_ky_bao_tri (id_hang_muc);
+CREATE INDEX IF NOT EXISTS ix_nhat_ky_bao_tri_id_lich ON public.nhat_ky_bao_tri (id_lich);
+CREATE INDEX IF NOT EXISTS ix_nhat_ky_bao_tri_id_nguoi_thuc_hien ON public.nhat_ky_bao_tri (id_nguoi_thuc_hien);
+CREATE INDEX IF NOT EXISTS ix_nhat_ky_bao_tri_id_nha_thau ON public.nhat_ky_bao_tri (id_nha_thau);
+CREATE INDEX IF NOT EXISTS ix_tang_id_toa_nha ON public.tang (id_toa_nha);
+CREATE INDEX IF NOT EXISTS ix_thiet_bi_id_khu_vuc ON public.thiet_bi (id_khu_vuc);
+CREATE INDEX IF NOT EXISTS ix_thiet_bi_id_nguoi_quan_ly ON public.thiet_bi (id_nguoi_quan_ly);
+CREATE INDEX IF NOT EXISTS ix_thiet_bi_id_nguoi_su_dung ON public.thiet_bi (id_nguoi_su_dung);
+CREATE INDEX IF NOT EXISTS ix_thu_hoi_id_khu_vuc_sau_thu_hoi ON public.thu_hoi (id_khu_vuc_sau_thu_hoi);
+CREATE INDEX IF NOT EXISTS ix_thu_hoi_id_nguoi_nhan_thu_hoi ON public.thu_hoi (id_nguoi_nhan_thu_hoi);
+CREATE INDEX IF NOT EXISTS ix_thu_hoi_id_nguoi_tra ON public.thu_hoi (id_nguoi_tra);
+CREATE INDEX IF NOT EXISTS ix_tien_dien_id_khach_thue ON public.tien_dien (id_khach_thue);
+CREATE INDEX IF NOT EXISTS ix_tien_dien_id_tang ON public.tien_dien (id_tang);
+CREATE INDEX IF NOT EXISTS ix_users_id_nhan_vien ON public.users (id_nhan_vien);
+CREATE INDEX IF NOT EXISTS ix_users_id_vai_tro ON public.users (id_vai_tro);
+COMMIT;
+ANALYZE;
