@@ -97,12 +97,11 @@ export default function MenuBoard({ locale, t }: { locale: Locale; t: Dict }) {
       </aside>
 
       {/* category strip: sticky on phones */}
-      <div className="sticky top-[81px] z-30 -mx-4 border-b border-bark/10 bg-cream/95 px-4 py-2.5 backdrop-blur md:hidden">
-        <div ref={stripRef} className="flex gap-2 overflow-x-auto" role="list" aria-label={t.menu.categories}>
+      <nav aria-label={t.menu.categories} className="sticky top-[81px] z-30 -mx-4 border-b border-bark/10 bg-cream/95 px-4 py-2.5 backdrop-blur md:hidden">
+        <div ref={stripRef} className="flex gap-2 overflow-x-auto">
           {sections.map((s) => (
             <a
               key={s.id}
-              role="listitem"
               data-id={s.id}
               href={`#${s.id}`}
               className="flex min-h-[40px] shrink-0 items-center gap-2 whitespace-nowrap rounded-full border px-3.5 text-[14px]"
@@ -117,12 +116,12 @@ export default function MenuBoard({ locale, t }: { locale: Locale; t: Dict }) {
             </a>
           ))}
         </div>
-      </div>
+      </nav>
 
       {/* sections */}
       <div>
         {categories.map((c) => (
-          <section key={c.id} id={c.id} className="scroll-mt-[140px] pt-8 first:pt-6 md:scroll-mt-[120px] md:pt-12 md:first:pt-0">
+          <section key={c.id} id={c.id} className="mt-6 scroll-mt-[140px] rounded-[28px] px-4 py-7 first:mt-4 md:mt-8 md:scroll-mt-[120px] md:px-8 md:py-9 md:first:mt-0" style={{ background: c.tint }}>
             <h2 className="font-display text-[clamp(1.9rem,4vw,2.6rem)] font-semibold leading-tight" style={{ color: c.ink }}>
               {c.name[locale]}
             </h2>
@@ -139,7 +138,7 @@ export default function MenuBoard({ locale, t }: { locale: Locale; t: Dict }) {
           </section>
         ))}
 
-        <section id={TOPPINGS} className="scroll-mt-[140px] pt-12 md:scroll-mt-[120px]">
+        <section id={TOPPINGS} className="mt-8 scroll-mt-[140px] rounded-[28px] bg-white px-4 py-7 md:scroll-mt-[120px] md:px-8 md:py-9">
           <h2 className="font-display text-[clamp(1.9rem,4vw,2.6rem)] font-semibold leading-tight text-[#7A5B1E]">
             {t.menu.toppingsTitle}
           </h2>

@@ -49,7 +49,7 @@ export default function Home({ params }: { params: { locale: Locale } }) {
       </ul>
 
       {/* brand values */}
-      <section className="hidden border-b border-bark/10 md:block">
+      <section className="hidden bg-white md:block">
         <ul className="mx-auto grid max-w-6xl grid-cols-5 divide-x divide-gold/25 px-6 py-7">
           {t.look.values.map((v, i) => (
             <li key={v.t} className="flex items-center gap-3 px-4">
@@ -96,7 +96,7 @@ export default function Home({ params }: { params: { locale: Locale } }) {
       </section>
 
       {/* our story */}
-      <section className="mt-20 grid bg-[#F3EDDF] md:grid-cols-[1.05fr_1fr]">
+      <section className="mt-20 grid bg-[#FFF4CC] md:grid-cols-[1.05fr_1fr]">
         <TeaHills className="h-60 w-full md:h-full md:min-h-[340px]" />
         <div className="px-4 py-10 md:px-12 md:py-14">
           <p className="text-[15px] text-gold">{t.look.storyEyebrow}</p>

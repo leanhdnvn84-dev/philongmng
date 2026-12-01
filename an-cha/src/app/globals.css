@@ -85,9 +85,10 @@ html[lang='km'] .hero-title { font-size: clamp(2.4rem, 6.4vw, 4.6rem); }
 
 .hero-bg {
   background:
-    radial-gradient(45% 65% at 78% 35%, rgba(255, 226, 160, 0.55), transparent 70%),
-    radial-gradient(40% 60% at 8% 90%, rgba(168, 183, 160, 0.35), transparent 70%),
-    linear-gradient(180deg, #F6EEDC 0%, #FAF7EF 100%);
+    radial-gradient(42% 60% at 82% 30%, rgba(255, 194, 51, 0.75), transparent 70%),
+    radial-gradient(40% 55% at 55% 95%, rgba(255, 92, 138, 0.45), transparent 70%),
+    radial-gradient(40% 70% at 4% 70%, rgba(46, 196, 182, 0.45), transparent 70%),
+    #FFF6E2;
 }
 .ribbon {
   position: absolute; left: -6px; top: 10px; z-index: 1;

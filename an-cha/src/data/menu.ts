@@ -34,12 +34,12 @@ export type Product = {
 };
 
 export const categories: Category[] = [
-  { id: 'milk-tea', name: { km: 'តែទឹកដោះគោ', en: 'Milk tea' }, color: '#E0457B', tint: '#FFE0EA', ink: '#8C1D47' },
-  { id: 'macchiato', name: { km: 'ម៉ាគីយ៉ាតូ', en: 'Macchiato' }, color: '#2F8F9D', tint: '#DDF2F4', ink: '#145761' },
-  { id: 'brown-sugar', name: { km: 'គុជស្ករត្នោត', en: 'Brown sugar pearl' }, color: '#D9822B', tint: '#FFE8CC', ink: '#7A3E0C' },
-  { id: 'tea', name: { km: 'តែ An Cha', en: 'An Cha tea' }, color: '#5BAA2F', tint: '#E3F5D3', ink: '#2F6614' },
-  { id: 'summer', name: { km: 'ភេសជ្ជៈរដូវក្តៅ', en: 'Summer specials' }, color: '#F5A300', tint: '#FFF1C2', ink: '#7A4E00' },
-  { id: 'new', name: { km: 'មុខថ្មី', en: 'New arrivals' }, color: '#8B55D6', tint: '#EFE2FF', ink: '#4F2394' },
+  { id: 'milk-tea', name: { km: 'តែទឹកដោះគោ', en: 'Milk tea' }, color: '#FF5C8A', tint: '#FFE3EC', ink: '#A3164A' },
+  { id: 'macchiato', name: { km: 'ម៉ាគីយ៉ាតូ', en: 'Macchiato' }, color: '#2EC4B6', tint: '#DDF7F4', ink: '#0E6B63' },
+  { id: 'brown-sugar', name: { km: 'គុជស្ករត្នោត', en: 'Brown sugar pearl' }, color: '#FF8A3D', tint: '#FFEAD9', ink: '#8A3C00' },
+  { id: 'tea', name: { km: 'តែ An Cha', en: 'An Cha tea' }, color: '#7BC043', tint: '#E8F6DA', ink: '#3A6B12' },
+  { id: 'summer', name: { km: 'ភេសជ្ជៈរដូវក្តៅ', en: 'Summer specials' }, color: '#FFC233', tint: '#FFF4CC', ink: '#7A5200' },
+  { id: 'new', name: { km: 'មុខថ្មី', en: 'New arrivals' }, color: '#9B5DE5', tint: '#F0E6FF', ink: '#5321A0' },
 ];
 
 const en = (s: string): L10n => ({ km: s, en: s });
