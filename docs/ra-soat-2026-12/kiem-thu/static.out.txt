@@ -1,0 +1,65 @@
+script blocks 2 js chars 949054
+client syntax: 0 
+Code.gs syntax: 0 
+client functions 591 duplicate names: {'driveImageId': 2}
+server functions 174 dup: {}
+  server fn never referenced: archiveSystemLogsNow
+  server fn never referenced: cancelInterview
+  server fn never referenced: changeLocalPassword
+  server fn never referenced: cleanupLocalSessions
+  server fn never referenced: decideRecruitmentNeed
+  server fn never referenced: doGet
+  server fn never referenced: evaluateInterview
+  server fn never referenced: getEmployeeByKey
+  server fn never referenced: getEmployeePhotoData
+  server fn never referenced: getFormFreeHtml
+  server fn never referenced: getLaborRegister
+  server fn never referenced: getLocalAuthStatus
+  server fn never referenced: getSessionContext
+  server fn never referenced: getSystemData
+  server fn never referenced: hashLocalPasswords
+  server fn never referenced: hireCandidate
+  server fn never referenced: importEmployees
+  server fn never referenced: issueHrDocuments
+  server fn never referenced: loginLocal
+  server fn never referenced: logoutLocal
+  server fn never referenced: migrateLaborRegisterToEmployees
+  server fn never referenced: moveCandidateStage
+  server fn never referenced: resetSystemAccountPassword
+  server fn never referenced: respondOffer
+  server fn never referenced: saveCandidate
+  server fn never referenced: saveEmployee
+  server fn never referenced: saveFormPdf
+  server fn never referenced: saveFormRequest
+  server fn never referenced: saveInterview
+  server fn never referenced: saveLaborRegister
+  server fn never referenced: saveLeaveRequest
+  server fn never referenced: saveOffer
+  server fn never referenced: saveRecruitmentNeed
+  server fn never referenced: saveSystemAccount
+  server fn never referenced: saveSystemPermissions
+  server fn never referenced: saveSystemRole
+  server fn never referenced: saveTransferProposal
+  server fn never referenced: setupAttendanceData
+  server fn never referenced: setupFormCatalog
+  server fn never referenced: setupOrganizationHierarchy
+  server fn never referenced: testConnection
+  server fn never referenced: updateEmployee
+  server fn never referenced: updateFormRequestStatus
+  server fn never referenced: updateLeaveRequestStatus
+  server fn never referenced: updateSystemAccount
+client fns defined but never referenced: 5 ['bindClickOnlyDropdowns', 'formPrintLegalHtml', 'formTabLabel', 'hierarchySelectField', 'setFormsTab']
+static ids 134 dup ids: {}
+css chars 137648 style blocks 20
+css rules 1460 selectors repeated >=3: 24 top: [('html,body', 6), ('body', 6), ('.links', 5), ('.nav-button', 5), ('.nav', 4), ('.dropdown', 4), ('.employee-matrix', 4), ('#employees.view.active>.panel .scroll', 4)]
+!important count 82
+z-index values [200000, 205100, 205150, 205200, 205250, 205300, 210000, 220000, 500000, 590000, 600000, 600001]
+inline style attrs in markup 0
+console.log in client 0
+alert(/confirm( in client 0 0
+setTimeout/setInterval 32 1
+img without alt 0
+button without type in markup 41
+inputs w/o label/aria (approx) 9
+largest single lines [(20011, 4306), (21975, 1398), (23882, 4308), (25308, 1906), (25605, 1784)]
+data: URI bytes 69462

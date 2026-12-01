@@ -1,0 +1,2 @@
+Vai trò tự tạo ROLE-NHAN-VIEN-VAN-PHONG (NV003) thấy đơn nghỉ: NV001 Bệnh riêng tư ; thấy NV: 3
+ROLE-USER không gắn mã NV thấy 3 nhân viên, 1 đơn nghỉ
