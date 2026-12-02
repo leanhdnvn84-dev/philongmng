@@ -3,3 +3,4 @@ worker/tests/api.mjs
 deploy/*.local.json
 *.pem
 .env*
+e2e/*.png

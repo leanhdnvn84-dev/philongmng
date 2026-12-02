@@ -8,4 +8,4 @@
   {"type": "ratelimit", "name": "RL_ORDER", "namespace_id": "7102", "simple": {"limit": 20, "period": 60}},
   {"type": "ratelimit", "name": "RL_LOGIN", "namespace_id": "7103", "simple": {"limit": 10, "period": 60}},
   {"type": "ratelimit", "name": "RL_GEO", "namespace_id": "7104", "simple": {"limit": 30, "period": 60}},
-  {"type": "ratelimit", "name": "RL_PROBE", "namespace_id": "7105", "simple": {"limit": 30, "period": 60}}], "keep_bindings": ["secret_text"]}
+  {"type": "ratelimit", "name": "RL_PROBE", "namespace_id": "7105", "simple": {"limit": 30, "period": 60}}], "keep_bindings": ["secret_text"], "observability": {"enabled": true, "head_sampling_rate": 1}}

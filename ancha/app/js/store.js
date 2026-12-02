@@ -1,12 +1,12 @@
 // Counter screen for baristas. Sign-in is done by Cloudflare Access before this page loads.
 import { money, tr, esc, timeOf, friendlyError, loadShop, soldFor, storeMe, storeOrders, storeStats, storePause, storeSetStatus, storeSoldOut,
-  storeRiders, storeAssign, storeConfirmDelivered, storeShifts, storeConfirmShift } from './api.js';
+  storeRiders, storeAssign, storeConfirmDelivered, storeShifts, storeConfirmShift, storeDayClose, kmBetween } from './api.js';
 import { MERCHANT_SLUG } from './config.js';
 
 const $app = document.getElementById('app');
 const $layer = document.getElementById('layer');
 const S = { me: null, branch: null, shop: null, orders: [], stats: null, sold: new Set(), soldOpt: new Set(), sound: false, seen: new Set(), loaded: false, drawer: false, confirm: null,
-  riders: [], shifts: [], reassign: null };
+  riders: [], shifts: [], reassign: null, day: null, wake: null };
 const COLS = [['New', 'var(--danger)', ['placed']], ['Making', 'var(--warn)', ['accepted', 'preparing']], ['Ready', 'var(--ok)', ['ready']], ['On the way', 'var(--gold)', ['out_for_delivery', 'delivery_failed']]];
 const FAIL = { not_answering: 'customer not answering', wrong_address: 'wrong address', customer_cancelled: 'customer cancelled', damaged: 'drinks damaged', other: 'other problem' };
 const NEXT = { placed: ['Accept', 'accepted'], accepted: ['Start making', 'preparing'], preparing: ['Mark ready', 'ready'], ready: ['Picked up', 'completed'] };
@@ -38,16 +38,26 @@ setInterval(async () => { if (!S.branch) return; try { await loadOrders(); if (!
 setInterval(() => { if (S.branch && S.orders.some((o) => o.status === 'placed')) beep(); }, 15000);
 setInterval(() => { const c = document.getElementById('clock'); if (c) c.textContent = timeOf(new Date().toISOString()); }, 20000);
 
+// Suggested rider: fewest orders in hand, then closest to the shop (position from the last 10 minutes).
+function rankRiders() {
+  const b = S.shop && S.shop.branches.find((x) => x.id === S.branch.id);
+  const shop = b && b.delivery && b.delivery.lat != null ? b.delivery : null;
+  return S.riders.filter((r) => r.on_shift).map((r) => {
+    const fresh = r.lat != null && r.seen_at && Date.now() - Date.parse(r.seen_at) < 600000;
+    return { ...r, km: shop && fresh ? Math.round(kmBetween(shop, r) * 10) / 10 : null };
+  }).sort((a, c) => a.active - c.active || (a.km ?? 99) - (c.km ?? 99));
+}
 function riderPicker(o) {
-  const on = S.riders.filter((r) => r.on_shift);
+  const on = rankRiders();
   if (!on.length) return '<div class="knote">No rider on shift. Ask a rider to start a shift in the rider app.</div>';
-  return `<div class="riders"><span class="muted small">Give to rider</span>${on.map((r) => `<button class="btn line sm" data-assign="${esc(o.id)}" data-rider="${esc(r.id)}"><b>${esc(r.name)}</b><span class="muted small">${r.active ? r.active + ' order(s)' : 'free'}</span></button>`).join('')}</div>`;
+  return `<div class="riders"><span class="muted small">Give to rider</span>${on.map((r, i) => `<button class="btn line sm" data-assign="${esc(o.id)}" data-rider="${esc(r.id)}"><b>${esc(r.name)}${i === 0 ? ' <span class="pill ok">suggested</span>' : ''}</b><span class="muted small">${r.active ? r.active + ' order(s)' : 'free'}${r.km != null ? ' · ' + r.km + ' km away' : ''}</span></button>`).join('')}</div>`;
 }
 function deliveryBits(o) {
   const ask = S.confirm === o.id;
   const head = `<div class="dl"><b>${esc(o.delivery_address || '')}</b>${o.delivery_note ? `<span class="muted small">“${esc(o.delivery_note)}”</span>` : ''}</div>`;
   if (['accepted', 'preparing', 'ready'].includes(o.status)) {
-    if (o.rider_id && S.reassign !== o.id) return head + `<div class="spread"><span class="pill gold">${esc(o.rider_name)} · ${o.status === 'ready' ? 'coming to pick up' : 'assigned'}</span><button class="btn ghost sm" data-reassign="${esc(o.id)}">Change</button></div>`;
+    if (o.rider_id && S.reassign !== o.id) return head + `<div class="spread"><span class="pill gold">${esc(o.rider_name)} · ${o.status === 'ready' ? 'coming to pick up' : 'assigned'}</span><button class="btn ghost sm" data-reassign="${esc(o.id)}">Change</button></div>
+      <span class="small ${o.rider_seen_at ? 'muted' : 'seen-no'}">${o.rider_seen_at ? '✓ Rider has seen it' : 'Rider has not opened it yet' + (minutes(o.assigned_at) >= 2 ? ' · call ' + esc(o.rider_phone || '') : '')}</span>`;
     return head + riderPicker(o);
   }
   if (o.status === 'out_for_delivery') {
@@ -79,6 +89,7 @@ function ticket(o) {
     ${o.note ? `<div class="knote">Note: ${esc(o.note)}</div>` : ''}
     <span class="muted small">${esc(o.contact_name)} · <span class="num">${esc(o.contact_phone)}</span></span>
     ${del ? deliveryBits(o) : ''}
+    ${['accepted', 'preparing', 'ready'].includes(o.status) ? `<button class="btn ghost sm" data-print="${esc(o.id)}">Print cup labels</button>` : ''}
     <div class="row">${['placed', 'accepted'].includes(o.status) ? `<button class="btn danger sm" data-rej="${esc(o.id)}">${askReject ? 'Tap again to reject' : 'Reject'}</button>` : ''}${label ? `<button class="btn sm grow" data-mv="${esc(o.id)}" data-to="${next}">${label}</button>` : ''}</div>
   </article>`;
 }
@@ -102,6 +113,32 @@ function renderBoard() {
     <div class="board">${COLS.map(([title, color, sts]) => { const list = S.orders.filter((o) => sts.includes(o.status)); return `<section class="k-col"><h2><span class="sw" style="background:${color}"></span>${title}<span class="n num">${list.length}</span></h2>${list.length ? list.map(ticket).join('') : '<p class="empty" style="padding:18px 0">Nothing here</p>'}</section>`; }).join('')}</div></div>`;
   $layer.innerHTML = S.drawer === 'riders' ? ridersDrawer() : S.drawer ? drawer() : '';
 }
+// One label per cup: order code, name, drink, options, note. Sized for 58 mm thermal paper (see @media print).
+function printLabels(o) {
+  const cups = [];
+  for (const it of o.order_items || []) for (let i = 0; i < it.qty; i++) cups.push(it);
+  const opt = (it) => (it.options_snapshot || []).map((x) => (x.option && x.option.code ? `${tr(x.group)} ${x.option.code}` : tr(x.option))).join(' · ');
+  document.getElementById('print').innerHTML = cups.map((it, i) => `<section class="label"><div class="lh"><b>${esc(o.code.slice(-4))}</b><span>${i + 1}/${cups.length}</span></div>
+    <b class="ln">${esc(tr(it.name_snapshot))}</b><div>${esc(opt(it))}</div>${it.note ? `<div>“${esc(it.note)}”</div>` : ''}
+    <div class="lf">${esc(o.contact_name)} · ${o.mode === 'delivery' ? 'DELIVERY' : 'PICK UP ' + esc(o.pickup_code)}</div></section>`).join('');
+  window.print();
+}
+// The counter tablet stays awake while this page is open (browsers allow it after a tap).
+async function keepAwake() { try { if ('wakeLock' in navigator && !S.wake && document.visibilityState === 'visible') { S.wake = await navigator.wakeLock.request('screen'); S.wake.addEventListener('release', () => { S.wake = null; }); } } catch (e) { /* not allowed */ } }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.sound) keepAwake(); });
+function dayCloseHtml() {
+  const d = S.day; if (!d) return '<p class="muted">Loading today…</p>';
+  if (d.closed) { const diff = d.closed.counted_cents - d.closed.expected_cents; return `<div class="card" style="padding:12px"><b>Today is closed</b><span class="small">Expected ${money(d.closed.expected_cents)} · counted ${money(d.closed.counted_cents)} · <span class="pill ${diff ? 'red' : 'ok'}">${diff ? (diff > 0 ? '+' : '−') + money(Math.abs(diff)) : 'exact'}</span></span><span class="muted small">by ${esc(d.closed.closed_by)} at ${esc(timeOf(d.closed.closed_at))}</span></div>`; }
+  return `<form class="card stack" id="dayclose" style="padding:12px">
+    <div class="spread small"><span>Pick-up orders paid in cash (${d.pickup_orders})</span><b class="num">${money(d.pickup_cash_cents)}</b></div>
+    <div class="spread small"><span>Cash handed in by riders (${d.rider_shifts} shift${d.rider_shifts === 1 ? '' : 's'})</span><b class="num">${money(d.rider_cash_cents)}</b></div>
+    <div class="spread small"><span>Refunds paid out</span><b class="num">−${money(d.refunds_cents)}</b></div>
+    <div class="spread"><b>Should be in the drawer</b><b class="num">${money(d.expected_cents)}</b></div>
+    ${d.riders_not_handed_in ? `<div class="knote">${d.riders_not_handed_in} rider shift(s) not handed in yet. Check them above first.</div>` : ''}
+    <label class="field">Cash counted ($)<input class="inp num" name="counted" inputmode="decimal" required></label>
+    <label class="field">Note (if different)<input class="inp" name="note" maxlength="200"></label>
+    <button class="btn">Close the day</button><span class="muted small">Online orders only. Walk-in sales on the till are not included.</span></form>`;
+}
 function ridersDrawer() {
   const pending = S.shifts.filter((x) => !x.confirmed_at), done = S.shifts.filter((x) => x.confirmed_at);
   return `<div class="drawer" data-close><aside aria-label="Riders and cash"><div class="spread"><h2 style="margin:0">Riders & cash</h2><button class="iconbtn" data-act="stock-close" aria-label="Close">✕</button></div>
@@ -111,6 +148,7 @@ function ridersDrawer() {
       <div class="spread"><span>Should hand in</span><b class="num">${money(s.cash_expected_cents)}</b></div>
       <label class="field">Cash received ($)<input class="inp num" name="got" inputmode="decimal" required value="${(s.cash_expected_cents / 100).toFixed(2)}"></label>
       <label class="field">Note (if different)<input class="inp" name="note" maxlength="200"></label><button class="btn">Confirm cash received</button></form>`).join('') : '<p class="muted">Nothing to check. Riders hand in cash when they end their shift.</p>'}
+    <b>End of day</b>${dayCloseHtml()}
     ${done.length ? `<b>Checked today</b>${done.map((s) => { const diff = (s.cash_received_cents || 0) - (s.cash_expected_cents || 0); return `<div class="spread small"><span>${esc(s.rider_name)} · ${money(s.cash_received_cents)}</span><span class="${diff ? 'pill red' : 'pill ok'} num">${diff ? (diff > 0 ? '+' : '−') + money(Math.abs(diff)) : 'exact'}</span></div>`; }).join('')}` : ''}
   </aside></div>`;
 }
@@ -127,7 +165,7 @@ function drawer() {
 function renderSignIn() {
   $app.innerHTML = `<div class="card signin"><img class="mark" src="/icons/logo-mark.webp" alt="" style="width:56px;height:56px"><h1 style="margin:0;font-family:var(--font-display)">Sign in to the counter</h1>
     <p class="muted" style="margin:0">Sign in with your staff email once, then come back to this page.</p>
-    <a class="btn block" href="/api/store/me">Sign in</a><button class="btn ghost block" onclick="location.reload()">I have signed in, reload</button></div>`;
+    <a class="btn block" href="/api/store/me">Sign in</a><button class="btn ghost block" data-reload>I have signed in, reload</button></div>`;
 }
 
 document.addEventListener('click', async (e) => {
@@ -145,20 +183,29 @@ document.addEventListener('click', async (e) => {
     if (d.assign) { t.disabled = true; await storeAssign(d.assign, d.rider); S.reassign = null; await loadOrders(); toast('Given to rider'); return renderBoard(); }
     if (d.reassign) { S.reassign = d.reassign; return renderBoard(); }
     if (d.confirmdel) { if (!twoTap(d.confirmdel)) return; await storeConfirmDelivered(d.confirmdel, 'confirmed at the counter'); await loadOrders(); toast('Marked delivered'); return renderBoard(); }
-    if (d.act === 'riders') { S.shifts = await storeShifts(S.branch.id); S.riders = await storeRiders(S.branch.id); S.drawer = 'riders'; return renderBoard(); }
+    if (d.act === 'riders') { S.shifts = await storeShifts(S.branch.id); S.riders = await storeRiders(S.branch.id); S.day = await storeDayClose(S.branch.id).catch(() => null); S.drawer = 'riders'; return renderBoard(); }
+    if (d.print) { const o = S.orders.find((x) => x.id === d.print); if (o) printLabels(o); return; }
     if (d.kind) {
       const set = d.kind === 'product' ? S.sold : S.soldOpt; const on = !set.has(d.id);
       await storeSoldOut({ branch_id: S.branch.id, sold_out: on, [d.kind === 'product' ? 'product_id' : 'option_id']: d.id });
       if (on) set.add(d.id); else set.delete(d.id);
       return renderBoard();
     }
-    if (d.act === 'sound') { S.sound = !S.sound; beep(); return renderBoard(); }
+    if (d.act === 'sound') { S.sound = !S.sound; beep(); if (S.sound) keepAwake(); return renderBoard(); }
     if (d.act === 'stock') { await loadStock(); S.drawer = true; return renderBoard(); }
     if (d.act === 'stock-close') { S.drawer = false; return renderBoard(); }
     if (d.act === 'pause') { const accepting = S.stats && S.stats.accepting === false; await storePause(S.branch.id, accepting); await loadOrders(); toast(accepting ? 'Taking orders again' : 'New orders paused'); return renderBoard(); }
   } catch (err) { if (err.key === 'access_redirect') return renderSignIn(); toast(friendlyError(err)); try { await loadOrders(); renderBoard(); } catch (e2) { /* keep board */ } }
 });
 document.addEventListener('submit', async (e) => {
+  if (e.target.id === 'dayclose') {
+    e.preventDefault();
+    const counted = Math.round(Number(String(e.target.elements.counted.value).replace(',', '.')) * 100);
+    if (!Number.isFinite(counted) || counted < 0) { toast('Enter the counted cash in dollars, e.g. 120.50'); return; }
+    try { const r = await storeDayClose(S.branch.id, { counted_cents: counted, note: e.target.elements.note.value.trim() || null }); toast(r.difference_cents ? `Day closed. Difference ${r.difference_cents > 0 ? '+' : '−'}${money(Math.abs(r.difference_cents))}` : 'Day closed. Cash is exact.'); S.day = await storeDayClose(S.branch.id); renderBoard(); }
+    catch (err) { toast(friendlyError(err)); }
+    return;
+  }
   const f = e.target.closest('form[data-shift]'); if (!f) return;
   e.preventDefault();
   const got = Math.round(Number(String(f.elements.got.value).replace(',', '.')) * 100);
@@ -184,6 +231,9 @@ async function boot() {
 setInterval(async () => { if (S.branch) { try { S.shifts = await storeShifts(S.branch.id); } catch (e) { /* later */ } } }, 60000);
 boot().catch((err) => {
   if (err.key === 'access_redirect' || err instanceof TypeError) return renderSignIn();
-  $app.innerHTML = `<div class="card signin"><b>Could not load.</b><p class="muted">${esc(friendlyError(err))}</p><button class="btn" onclick="location.reload()">Try again</button></div>`;
+  $app.innerHTML = `<div class="card signin"><b>Could not load.</b><p class="muted">${esc(friendlyError(err))}</p><button class="btn" data-reload>Try again</button></div>`;
 });
 if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+
+// buttons that reload the page (no inline handlers: the page's CSP forbids them)
+document.addEventListener('click', (e) => { if (e.target.closest('[data-reload]')) location.reload(); });

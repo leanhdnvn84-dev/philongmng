@@ -25,7 +25,7 @@ const rule = (key) => { throw new RuleError(key); };
 
 function dbError(err) {
   if (err instanceof RuleError) {
-    const st = { forbidden: 403, not_found: 404, not_staff: 403, branch_required: 400, server_error: 500 }[err.key] || 400;
+    const st = { forbidden: 403, not_found: 404, not_staff: 403, branch_required: 400, server_error: 500, already_closed: 409, already_rated: 409, already_resolved: 409 }[err.key] || 400;
     return fail(st, err.key);
   }
   if (/UNIQUE/i.test(String(err && err.message))) return fail(409, 'duplicate');
@@ -285,6 +285,7 @@ async function placeOrder(request, env) {
       if (!riders || !riders.n) rule('no_riders');
       quote = deliveryQuote(branch, body.lat, body.lng);
       if (!quote.ok) rule(quote.reason);
+      if (await isBlocked(env, branch.merchant_id, phone)) rule('phone_blocked');
     }
     const hours = J(branch.open_hours) || {};
     // a scheduled pickup must fall inside opening hours; an ASAP order must be placed inside them
@@ -353,9 +354,11 @@ async function orderSummary(env, id) {
 async function trackOrder(env, code, url) {
   const o = await orderByToken(env, code, url.searchParams.get('t'));
   if (!o) return fail(404, 'not_found');
-  const [items, events] = await readAll(env, [
+  const [items, events, ratingRows, tickets] = await readAll(env, [
     [`select name_snapshot, unit_price_cents, qty from order_items where order_id = ?`, o.id],
-    [`select status, created_at from order_events where order_id = ? order by created_at`, o.id]
+    [`select status, created_at from order_events where order_id = ? order by created_at`, o.id],
+    [`select stars, rider_stars, comment from ratings where order_id = ?`, o.id],
+    [`select kind, message, status, reply, refund_cents, created_at from tickets where order_id = ? order by created_at`, o.id]
   ]);
   let delivery = null;
   if (o.mode === 'delivery') {
@@ -376,7 +379,8 @@ async function trackOrder(env, code, url) {
   }
   return json({ code: o.code, status: o.status, mode: o.mode, total_cents: o.total_cents, discount_cents: o.discount_cents,
     subtotal_cents: o.subtotal_cents, pickup_code: o.pickup_code, scheduled_at: o.scheduled_at, cancel_reason: o.cancel_reason,
-    order_items: items.map((i) => ({ ...i, name_snapshot: J(i.name_snapshot) })), order_events: events, delivery, server_time: now() });
+    order_items: items.map((i) => ({ ...i, name_snapshot: J(i.name_snapshot) })), order_events: events, delivery,
+    rating: ratingRows[0] || null, tickets, server_time: now() });
 }
 async function reorderItems(env, code, url) {
   const o = await orderByToken(env, code, url.searchParams.get('t'));
@@ -432,7 +436,8 @@ export function deliverySettings(branch) {
   const tiers = (Array.isArray(d.tiers) ? d.tiers : [[2, 50], [4, 100]])
     .filter((t) => Array.isArray(t) && t.length === 2).map(([k, c]) => [Number(k), Number(c)]).sort((a, b) => a[0] - b[0]);
   return { radius_km: Number(d.radius_km) || 4, tiers, min_cents: Number.isInteger(d.min_cents) ? d.min_cents : 500,
-    cutoff_min: Number.isInteger(d.cutoff_min) ? d.cutoff_min : 30 };
+    cutoff_min: Number.isInteger(d.cutoff_min) ? d.cutoff_min : 30,
+    rider_pay_cents: Number.isInteger(d.rider_pay_cents) ? d.rider_pay_cents : 0, rider_pay_per_km_cents: Number.isInteger(d.rider_pay_per_km_cents) ? d.rider_pay_per_km_cents : 0 };
 }
 const okCoord = (lat, lng) => typeof lat === 'number' && typeof lng === 'number' && Number.isFinite(lat) && Number.isFinite(lng)
   && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180;
@@ -550,7 +555,7 @@ async function riderLogin(request, env) {
 async function openShift(env, riderId) { return one(env, `select * from rider_shifts where rider_id = ? and ended_at is null`, riderId); }
 const itemsBrief = async (env, orderId) => (await many(env, `select name_snapshot, options_snapshot, qty, note from order_items where order_id = ?`, orderId))
   .map((i) => ({ name: J(i.name_snapshot), qty: i.qty, note: i.note, options: (J(i.options_snapshot) || []).map((o) => o.option) }));
-const RIDER_ORDER_COLS = `id, code, status, contact_name, contact_phone, total_cents, payment_method, delivery_address, delivery_note,
+const RIDER_ORDER_COLS = `id, code, status, rider_seen_at, contact_name, contact_phone, total_cents, payment_method, delivery_address, delivery_note,
   delivery_lat, delivery_lng, delivery_km, delivery_fee_cents, assigned_at, picked_up_at, delivered_at, fail_reason, cash_collected_cents, delivery_code_attempts`;
 
 // one transition for rider and counter: guarded on the current status, event and ledger only if the row changed
@@ -594,7 +599,10 @@ async function riderRoute(request, env, url, parts) {
         where rider_id = ? and status in ('completed','delivery_failed','cancelled') and updated_at >= ? order by updated_at desc limit 30`, r.id, since);
       const held = shift ? (await one(env, `select coalesce(sum(cash_collected_cents), 0) c, count(*) n from orders where shift_id = ? and status = 'completed'`, shift.id)) : { c: 0, n: 0 };
       const pending = await one(env, `select id, started_at, ended_at, cash_expected_cents from rider_shifts where rider_id = ? and ended_at is not null and confirmed_at is null order by ended_at desc limit 1`, r.id);
+      const pay = await one(env, `select coalesce(sum(case when delivered_at >= ? then rider_pay_cents else 0 end), 0) today,
+          coalesce(sum(case when shift_id = ? then rider_pay_cents else 0 end), 0) shift from orders where rider_id = ? and status = 'completed'`, since, shift ? shift.id : '', r.id);
       return json({ rider: { id: r.id, name: r.name, phone: r.phone }, branch, shift, cash_held_cents: held.c, delivered_in_shift: held.n,
+        earnings_today_cents: pay.today, earnings_shift_cents: pay.shift,
         pending_handover: pending || null, orders: active, done_today: done, server_time: now() });
     }
     if (m === 'POST' && what === 'shift' && parts[2] === 'start') {
@@ -643,6 +651,15 @@ async function riderRoute(request, env, url, parts) {
       if (!o || o.rider_id !== r.id || o.mode !== 'delivery') return fail(404, 'not_found');
       const b = (await readJson(request)) || {};
       const act = parts[3];
+      if (act === 'seen') {
+        if (o.rider_seen_at) return json({ id: o.id, seen: true });
+        const ts = now();
+        await env.DB.batch([
+          env.DB.prepare(`update orders set rider_seen_at = ? where id = ? and rider_id = ? and rider_seen_at is null`).bind(ts, o.id, r.id),
+          env.DB.prepare(`insert into order_events (order_id, status, actor, created_at) select ?, 'seen', ?, ? where changes() = 1`).bind(o.id, actor, ts)
+        ]);
+        return json({ id: o.id, seen: true });
+      }
       if (act === 'pickup') {
         if (o.status !== 'ready') rule('not_ready');
         const shift = await openShift(env, r.id);
@@ -662,7 +679,8 @@ async function riderRoute(request, env, url, parts) {
         }
         const cash = o.payment_method === 'cash' ? o.total_cents : 0;
         const where = okCoord(b.lat, b.lng) ? `at ${b.lat.toFixed(5)},${b.lng.toFixed(5)}` : null;
-        await moveOrder(env, o, 'completed', actor, where, ', delivered_at = ?, cash_collected_cents = ?', [now(), cash]);
+        const br = await one(env, `select * from branches where id = ?`, o.branch_id);
+        await moveOrder(env, o, 'completed', actor, where, ', delivered_at = ?, cash_collected_cents = ?, rider_pay_cents = ?', [now(), cash, riderPay(br, o)]);
         return json({ id: o.id, status: 'completed', cash_collected_cents: cash });
       }
       if (act === 'fail') {
@@ -671,6 +689,7 @@ async function riderRoute(request, env, url, parts) {
         if (!reason) return fail(400, 'bad_input');
         const note = b.note ? String(b.note).slice(0, 200) : null;
         await moveOrder(env, o, 'delivery_failed', actor, reason + (note ? ': ' + note : ''), ', fail_reason = ?', [reason]);
+        if (reason === 'not_answering') await autoBlock(env, o);
         return json({ id: o.id, status: 'delivery_failed' });
       }
     }
@@ -680,10 +699,10 @@ async function riderRoute(request, env, url, parts) {
 
 // ---------- counter: riders, assigning, override, cash hand-over ----------
 async function storeRiders(env, merchantId, branchId) {
-  const rows = await many(env, `select r.id, r.name, r.phone, r.branch_id, s.id shift_id, s.started_at,
+  const rows = await many(env, `select r.id, r.name, r.phone, r.branch_id, s.id shift_id, s.started_at, l.lat, l.lng, l.at seen_at,
       (select count(*) from orders o where o.rider_id = r.id and o.status in ('accepted','preparing','ready','out_for_delivery')) active,
       (select coalesce(sum(o.cash_collected_cents), 0) from orders o where s.id is not null and o.shift_id = s.id and o.status = 'completed') cash_held_cents
-    from riders r left join rider_shifts s on s.rider_id = r.id and s.ended_at is null
+    from riders r left join rider_shifts s on s.rider_id = r.id and s.ended_at is null left join rider_locations l on l.rider_id = r.id
     where r.merchant_id = ? and r.is_active = 1 and (r.branch_id is null or r.branch_id = ?) order by s.id is null, r.name`, merchantId, branchId);
   return rows.map((x) => ({ ...x, on_shift: !!x.shift_id }));
 }
@@ -714,7 +733,7 @@ async function storeRoute(request, env, url, parts) {
     const orders = await many(env,
       `select o.id, o.code, o.status, o.mode, o.payment_method, o.pickup_code, o.total_cents, o.delivery_fee_cents, o.note, o.created_at, o.scheduled_at,
          o.branch_id, o.contact_name, o.contact_phone, o.delivery_address, o.delivery_note, o.delivery_km, o.rider_id, o.assigned_at, o.picked_up_at,
-         o.fail_reason, o.delivery_code_attempts, r.name rider_name, r.phone rider_phone, l.at rider_seen_at
+         o.fail_reason, o.delivery_code_attempts, o.rider_seen_at, r.name rider_name, r.phone rider_phone, l.at loc_at
        from orders o left join riders r on r.id = o.rider_id left join rider_locations l on l.rider_id = o.rider_id
        where o.branch_id = ? and o.status in ('placed','accepted','preparing','ready','out_for_delivery','delivery_failed') order by o.created_at`, branch);
     const nowMs = Date.now();
@@ -723,11 +742,11 @@ async function storeRoute(request, env, url, parts) {
       o.order_items = allItems.filter((i) => i.order_id === o.id)
         .map((i) => ({ name_snapshot: J(i.name_snapshot), options_snapshot: J(i.options_snapshot) || [], qty: i.qty, note: i.note }));
       if (o.status === 'out_for_delivery') {
-        const last = Math.max(o.rider_seen_at ? Date.parse(o.rider_seen_at) : 0, Date.parse(o.picked_up_at));
+        const last = Math.max(o.loc_at ? Date.parse(o.loc_at) : 0, Date.parse(o.picked_up_at));
         const s = Math.round((nowMs - last) / 1000);
         o.signal_lost_s = s > LOST_SIGNAL_S ? s : 0;
       }
-      delete o.rider_seen_at;
+      delete o.loc_at;
     }
     return json(orders);
   }
@@ -813,12 +832,29 @@ async function storeRoute(request, env, url, parts) {
       }
       const res = await env.DB.batch(stmts);
       if (res[0].meta && res[0].meta.changes === 0) rule('bad_transition:concurrent');
+      if (next === 'cancelled') { await exec(env, `update orders set cancelled_by = 'shop' where id = ?`, o.id); await releasePromo(env, o); }
       return json(await one(env, `select id, code, status from orders where id = ?`, o.id));
     } catch (err) { return dbError(err); }
   }
 
   const branchOk = async (id) => { const b = id && await one(env, `select merchant_id from branches where id = ?`, String(id)); return b && b.merchant_id === staff.merchant_id; };
   try {
+    if (parts[1] === 'day-close') {
+      const branch = staff.branch_id || url.searchParams.get('branch_id');
+      if (!(await branchOk(branch))) return fail(403, 'forbidden');
+      if (request.method === 'GET') return json(await daySummary(env, branch));
+      if (request.method === 'POST') {
+        const b = await readJson(request);
+        if (!b || cents(b.counted_cents) === null) return fail(400, 'bad_input');
+        const s = await daySummary(env, branch);
+        if (s.closed) rule('already_closed');
+        await exec(env, `insert into cash_closes (id, branch_id, day, pickup_cash_cents, rider_cash_cents, refunds_cents, expected_cents, counted_cents, note, closed_by, closed_at)
+          values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, crypto.randomUUID(), branch, s.day, s.pickup_cash_cents, s.rider_cash_cents, s.refunds_cents, s.expected_cents,
+          b.counted_cents, b.note ? String(b.note).slice(0, 200) : null, email, now());
+        await audit(env, staff.merchant_id, email, 'close day', s.day, JSON.stringify({ expected: s.expected_cents, counted: b.counted_cents }));
+        return json({ day: s.day, difference_cents: b.counted_cents - s.expected_cents });
+      }
+    }
     if (request.method === 'GET' && parts[1] === 'riders') {
       const branch = staff.branch_id || url.searchParams.get('branch_id');
       if (!(await branchOk(branch))) return fail(403, 'forbidden');
@@ -836,7 +872,7 @@ async function storeRoute(request, env, url, parts) {
         if (!r) rule('rider_not_on_shift');
         const ts = now();
         const res = await env.DB.batch([
-          env.DB.prepare(`update orders set rider_id = ?, assigned_at = ?, updated_at = ? where id = ? and status = ?`).bind(r.id, ts, ts, o.id, o.status),
+          env.DB.prepare(`update orders set rider_id = ?, assigned_at = ?, rider_seen_at = null, updated_at = ? where id = ? and status = ?`).bind(r.id, ts, ts, o.id, o.status),
           env.DB.prepare(`insert into order_events (order_id, status, actor, note, created_at) select ?, 'assigned', ?, ?, ? where changes() = 1`).bind(o.id, email, r.name, ts)
         ]);
         if (res[0].meta && res[0].meta.changes === 0) rule('bad_transition:concurrent');
@@ -961,14 +997,27 @@ async function report(env, merchantId, range) {
     const p = t.product_id && await one(env, `select image_key from products where id = ?`, t.product_id);
     t.image = p && p.image_key ? '/media/' + p.image_key : null;
   }
-  return { range, from: iso(start), current: sum(cur), previous: sum(prev), points: pts.points, points_customers: pts.customers, series: buckets, top };
+  const [[ref], [rat]] = await readAll(env, [
+    [`select coalesce(sum(t.refund_cents), 0) c, count(*) n from tickets t join orders o on o.id = t.order_id where o.merchant_id = ? and t.status = 'resolved' and t.resolved_at >= ?`, merchantId, iso(start)],
+    [`select count(*) n, round(avg(g.stars), 2) avg from ratings g join orders o on o.id = g.order_id where o.merchant_id = ? and g.created_at >= ?`, merchantId, iso(start)]
+  ]);
+  return { range, from: iso(start), current: sum(cur), previous: sum(prev), points: pts.points, points_customers: pts.customers, series: buckets, top,
+    refunds_cents: ref.c, refunds: ref.n, rating: rat };
 }
 
+// Every change made in admin is written to the audit log (who, what, the request body).
 async function adminRoute(request, env, url, parts) {
   const email = await accessEmail(request, env);
   const staff = await staffFor(env, email);
   if (!staff) return fail(403, 'not_staff');
   if (!ADMIN_ROLES.includes(staff.role)) return fail(403, 'forbidden');
+  const change = request.method !== 'GET';
+  const detail = change && parts[1] !== 'upload' ? await request.clone().text().catch(() => '') : null;
+  const res = await adminInner(request, env, url, parts, staff);
+  if (change && res.status < 300) await audit(env, staff.merchant_id, staff.email, request.method + ' ' + parts.slice(1, 2).join('/'), parts[2] ? decodeURIComponent(parts[2]) : null, detail);
+  return res;
+}
+async function adminInner(request, env, url, parts, staff) {
   const mid = staff.merchant_id;
   const m = request.method, what = parts[1], id = parts[2];
   try {
@@ -1154,6 +1203,75 @@ async function adminRoute(request, env, url, parts) {
       return json(await shiftRows(env, `r.merchant_id = ? and s.started_at >= ?`, mid, from));
     }
 
+    if (what === 'audit' && m === 'GET') {
+      const days = Math.min(90, Math.max(1, Number(url.searchParams.get('days')) || 30));
+      return json(await many(env, `select actor, action, target, detail, created_at from audit_log where merchant_id = ? and created_at >= ? order by id desc limit 300`,
+        mid, isoAt(Date.now() - days * 86400000)));
+    }
+    if (what === 'backups' && m === 'GET') return json(await many(env, `select * from backups order by created_at desc limit 30`));
+    if (what === 'backups' && m === 'POST') { if (staff.role !== 'owner') return fail(403, 'forbidden'); return json(await backupNow(env), 201); }
+    if (what === 'blocked') {
+      if (m === 'GET') return json(await many(env, `select phone, reason, created_by, created_at from blocked_phones where merchant_id = ? order by created_at desc`, mid));
+      if (m === 'POST') {
+        const b = await readJson(request); const phone = normalisePhone(b && b.phone);
+        if (!phone) return fail(400, 'bad_phone');
+        await exec(env, `insert or replace into blocked_phones (phone, merchant_id, reason, created_by) values (?, ?, ?, ?)`, phone, mid, String((b && b.reason) || 'blocked by the shop').slice(0, 200), staff.email);
+        return json({ phone }, 201);
+      }
+      if (m === 'DELETE' && id) { await exec(env, `delete from blocked_phones where merchant_id = ? and phone = ?`, mid, decodeURIComponent(id)); return json({ ok: true }); }
+    }
+    if (what === 'tickets') {
+      if (m === 'GET') {
+        const st = url.searchParams.get('status');
+        return json(await many(env, `select t.*, o.code, o.contact_name, o.contact_phone, o.total_cents, o.status order_status, o.mode, r.name rider_name
+          from tickets t join orders o on o.id = t.order_id left join riders r on r.id = o.rider_id
+          where o.merchant_id = ? ${st === 'open' ? "and t.status = 'open'" : ''} order by t.status = 'open' desc, t.created_at desc limit 200`, mid));
+      }
+      if (m === 'PATCH' && isUuidish(id)) {
+        const t2 = await one(env, `select t.*, o.total_cents, o.status order_status from tickets t join orders o on o.id = t.order_id where t.id = ? and o.merchant_id = ?`, id, mid);
+        if (!t2) return fail(404, 'not_found');
+        if (t2.status !== 'open') rule('already_resolved');
+        const b = await readJson(request); if (!b) return fail(400, 'bad_json');
+        if (!['resolved', 'rejected'].includes(b.status)) return fail(400, 'bad_input');
+        const refund = b.status === 'resolved' ? (b.refund_cents ?? 0) : 0;
+        if (cents(refund) === null || refund > t2.total_cents || (refund > 0 && t2.order_status !== 'completed')) return fail(400, 'bad_input');
+        await exec(env, `update tickets set status = ?, reply = ?, refund_cents = ?, resolved_by = ?, resolved_at = ? where id = ? and status = 'open'`,
+          b.status, b.reply ? String(b.reply).slice(0, 500) : null, refund, staff.email, now(), id);
+        return json({ id, status: b.status, refund_cents: refund });
+      }
+    }
+    if (what === 'ratings' && m === 'GET') {
+      const [[sum], recent] = await readAll(env, [
+        [`select count(*) n, round(avg(g.stars), 2) avg, round(avg(g.rider_stars), 2) rider_avg from ratings g join orders o on o.id = g.order_id where o.merchant_id = ?`, mid],
+        [`select g.*, o.code, o.mode, r.name rider_name from ratings g join orders o on o.id = g.order_id left join riders r on r.id = o.rider_id
+          where o.merchant_id = ? order by g.created_at desc limit 50`, mid]
+      ]);
+      return json({ summary: sum, recent });
+    }
+    if (what === 'day-closes' && m === 'GET') {
+      return json(await many(env, `select c.*, b.name branch_name from cash_closes c join branches b on b.id = c.branch_id where b.merchant_id = ? order by c.day desc limit 60`, mid));
+    }
+    if (what === 'channels') {
+      if (m === 'GET') {
+        const days = url.searchParams.get('range') === 'month' ? 30 : 7;
+        const from = ppDay(Date.now() - (days - 1) * 86400000);
+        const rows = await many(env, `select * from channel_days where merchant_id = ? and day >= ? order by day desc, channel`, mid, from);
+        const own = await one(env, `select count(*) n, coalesce(sum(total_cents), 0) gross, coalesce(sum(delivery_fee_cents), 0) fees,
+            coalesce(sum(rider_pay_cents), 0) rider_pay from orders where merchant_id = ? and status = 'completed' and created_at >= ?`,
+          mid, dayStartUtc(Date.now() - (days - 1) * 86400000).toISOString());
+        return json({ from, rows, own_app: own });
+      }
+      if (m === 'PUT') {
+        const b = await readJson(request); if (!b) return fail(400, 'bad_json');
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(String(b.day)) || !['grab', 'foodpanda', 'walk_in', 'other'].includes(b.channel)) return fail(400, 'bad_input');
+        if (!(Number.isInteger(b.orders) && b.orders >= 0) || cents(b.gross_cents) === null || cents(b.net_cents) === null) return fail(400, 'bad_input');
+        await exec(env, `insert into channel_days (merchant_id, day, channel, orders, gross_cents, net_cents, updated_by) values (?, ?, ?, ?, ?, ?, ?)
+          on conflict(merchant_id, day, channel) do update set orders = excluded.orders, gross_cents = excluded.gross_cents, net_cents = excluded.net_cents, updated_by = excluded.updated_by`,
+          mid, b.day, b.channel, b.orders, b.gross_cents, b.net_cents, staff.email);
+        return json({ ok: true });
+      }
+    }
+
     if (what === 'report' && m === 'GET') {
       const range = ['today', 'week', 'month'].includes(url.searchParams.get('range')) ? url.searchParams.get('range') : 'today';
       return json(await report(env, mid, range));
@@ -1212,7 +1330,10 @@ async function adminRoute(request, env, url, parts) {
             last = Number(tr[0]);
           }
           if (cents(d.min_cents) === null || !Number.isInteger(d.cutoff_min) || d.cutoff_min < 0 || d.cutoff_min > 120) return fail(400, 'bad_input');
-          f.delivery_settings = JSON.stringify({ radius_km: radius, tiers: d.tiers.map(([k, c]) => [Number(k), c]), min_cents: d.min_cents, cutoff_min: d.cutoff_min });
+          const pay = d.rider_pay_cents ?? 0, perKm = d.rider_pay_per_km_cents ?? 0;
+          if (cents(pay) === null || cents(perKm) === null) return fail(400, 'bad_input');
+          f.delivery_settings = JSON.stringify({ radius_km: radius, tiers: d.tiers.map(([k, c]) => [Number(k), c]), min_cents: d.min_cents, cutoff_min: d.cutoff_min,
+            rider_pay_cents: pay, rider_pay_per_km_cents: perKm });
         }
         if (b.open_hours !== undefined) {
           const days = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
@@ -1259,6 +1380,161 @@ async function adminRoute(request, env, url, parts) {
   } catch (err) { return dbError(err); }
 }
 
+// ---------- operations: helpers ----------
+const ppDay = (ms = Date.now()) => new Date(ms + 7 * 3600000).toISOString().slice(0, 10);   // Phnom Penh calendar day
+const isoAt = (ms) => new Date(ms).toISOString();
+const AUTO_CANCEL_MIN = 10;          // an order nobody accepted in 10 minutes is cancelled and the customer told
+const TICKET_KINDS = ['wrong_item', 'missing_item', 'late', 'damaged', 'rider', 'other'];
+async function audit(env, merchantId, actor, action, target, detail) {
+  try {
+    await exec(env, `insert into audit_log (merchant_id, actor, action, target, detail) values (?, ?, ?, ?, ?)`,
+      merchantId, actor, action, target ?? null, detail ? String(detail).slice(0, 2000) : null);
+  } catch (e) { console.error('audit failed', e && e.message); }
+}
+// A cancelled order gives its promo code back to the customer.
+async function releasePromo(env, o) {
+  if (!o.promo_code) return;
+  await env.DB.batch([
+    env.DB.prepare(`delete from promo_uses where order_id = ?`).bind(o.id),
+    env.DB.prepare(`update promo_codes set used_count = max(used_count - 1, 0) where merchant_id = ? and upper(code) = upper(?) and changes() = 1`).bind(o.merchant_id, o.promo_code)
+  ]);
+}
+async function isBlocked(env, merchantId, phone) {
+  return !!(await one(env, `select 1 x from blocked_phones where merchant_id = ? and phone = ?`, merchantId, phone));
+}
+// Two "not answering" failed deliveries in 30 days block the number from delivery (the owner can unblock).
+async function autoBlock(env, o) {
+  const r = await one(env, `select count(*) n from order_events e join orders o on o.id = e.order_id
+    where o.contact_phone = ? and o.merchant_id = ? and e.status = 'delivery_failed' and e.note like 'not_answering%' and e.created_at >= ?`,
+    o.contact_phone, o.merchant_id, isoAt(Date.now() - 30 * 86400000));
+  if (r.n >= 2) {
+    await exec(env, `insert or ignore into blocked_phones (phone, merchant_id, reason, created_by) values (?, ?, ?, 'system')`,
+      o.contact_phone, o.merchant_id, '2 failed deliveries (not answering) in 30 days');
+    await audit(env, o.merchant_id, 'system', 'auto-block phone', o.contact_phone, 'after order ' + o.code);
+  }
+}
+function riderPay(branch, o) {
+  const s = deliverySettings(branch);
+  return s.rider_pay_cents + Math.round((o.delivery_km || 0) * s.rider_pay_per_km_cents);
+}
+
+// ---------- customer actions on their own order (token) ----------
+async function customerAction(request, env, url, code, act) {
+  const o = await orderByToken(env, code, url.searchParams.get('t'));
+  if (!o) return fail(404, 'not_found');
+  const b = (await readJson(request)) || {};
+  try {
+    if (act === 'cancel') {
+      if (o.status !== 'placed') rule('not_cancellable');
+      const reason = b.reason ? String(b.reason).trim().slice(0, 200) : 'Cancelled by the customer';
+      await moveOrder(env, o, 'cancelled', 'customer', reason, ', cancel_reason = ?, cancelled_by = ?', [reason, 'customer']);
+      await releasePromo(env, o);
+      return json({ status: 'cancelled' });
+    }
+    if (act === 'rating') {
+      if (o.status !== 'completed') rule('not_completed');
+      const stars = Number(b.stars), rs = b.rider_stars == null ? null : Number(b.rider_stars);
+      if (!Number.isInteger(stars) || stars < 1 || stars > 5) return fail(400, 'bad_input');
+      if (rs !== null && (o.mode !== 'delivery' || !Number.isInteger(rs) || rs < 1 || rs > 5)) return fail(400, 'bad_input');
+      try {
+        await exec(env, `insert into ratings (order_id, stars, rider_stars, comment) values (?, ?, ?, ?)`, o.id, stars, rs, b.comment ? String(b.comment).trim().slice(0, 300) : null);
+      } catch (e) { if (/UNIQUE|PRIMARY/i.test(String(e && e.message))) rule('already_rated'); throw e; }
+      return json({ ok: true }, 201);
+    }
+    if (act === 'ticket') {
+      if (o.status === 'placed') rule('cancel_instead');
+      const kind = TICKET_KINDS.includes(b.kind) ? b.kind : null, message = String(b.message || '').trim().slice(0, 500);
+      if (!kind || message.length < 5) return fail(400, 'bad_input');
+      const open = await one(env, `select count(*) n from tickets where order_id = ? and status = 'open'`, o.id);
+      if (open.n >= 3) rule('too_many_tickets');
+      const id = crypto.randomUUID();
+      await exec(env, `insert into tickets (id, order_id, kind, message) values (?, ?, ?, ?)`, id, o.id, kind, message);
+      return json({ id }, 201);
+    }
+    return fail(404, 'no_route');
+  } catch (err) { return dbError(err); }
+}
+
+// ---------- counter: end of day cash ----------
+async function daySummary(env, branchId) {
+  const start = dayStartUtc(Date.now()).toISOString();
+  const [[pick], [rid], [ref], [close]] = await readAll(env, [
+    [`select coalesce(sum(o.total_cents), 0) c, count(*) n from orders o join order_events e on e.order_id = o.id and e.status = 'completed'
+      where o.branch_id = ? and o.mode = 'pickup' and o.payment_method = 'cash' and e.created_at >= ?`, branchId, start],
+    [`select coalesce(sum(cash_received_cents), 0) c, count(*) n from rider_shifts where branch_id = ? and confirmed_at >= ?`, branchId, start],
+    [`select coalesce(sum(t.refund_cents), 0) c from tickets t join orders o on o.id = t.order_id where o.branch_id = ? and t.status = 'resolved' and t.resolved_at >= ?`, branchId, start],
+    [`select * from cash_closes where branch_id = ? and day = ?`, branchId, ppDay()]
+  ]);
+  const open = await one(env, `select count(*) n from rider_shifts where branch_id = ? and (ended_at is null or confirmed_at is null)`, branchId);
+  return { day: ppDay(), pickup_cash_cents: pick.c, pickup_orders: pick.n, rider_cash_cents: rid.c, rider_shifts: rid.n, refunds_cents: ref.c,
+    expected_cents: pick.c + rid.c - ref.c, riders_not_handed_in: open.n, closed: close || null };
+}
+
+// ---------- scheduled jobs (Cron Triggers) ----------
+function closingMs(hours, nowMs) {
+  const local = new Date(nowMs + 7 * 3600000);
+  const day = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][local.getUTCDay()];
+  const r = (hours && hours[day]) || [];
+  if (!r.length) return null;
+  const [h, m] = r[r.length - 1][1].split(':').map(Number);
+  return dayStartUtc(nowMs).getTime() + (h * 60 + m) * 60000;
+}
+export async function runCron(env, cron) {
+  const out = { cancelled: 0, shifts_closed: 0 };
+  if (cron === '0 20 * * *') { out.backup = await backupNow(env); return out; }
+  const nowMs = Date.now();
+  // 1. orders nobody accepted
+  const stale = await many(env, `select * from orders where status = 'placed' and
+    ((scheduled_at is null and created_at < ?) or (scheduled_at is not null and scheduled_at < ?))`,
+    isoAt(nowMs - AUTO_CANCEL_MIN * 60000), isoAt(nowMs + AUTO_CANCEL_MIN * 60000));
+  for (const o of stale) {
+    try {
+      await moveOrder(env, o, 'cancelled', 'system', 'not accepted in time', ', cancel_reason = ?, cancelled_by = ?', ['The shop could not accept your order in time. Nothing to pay.', 'system']);
+      await releasePromo(env, o);
+      out.cancelled++;
+    } catch (e) { /* someone accepted it meanwhile */ }
+  }
+  // 2. shifts left open an hour after closing (or from an earlier day), when the rider carries nothing
+  const shifts = await many(env, `select s.*, b.open_hours from rider_shifts s join branches b on b.id = s.branch_id where s.ended_at is null`);
+  for (const s of shifts) {
+    const close = closingMs(J(s.open_hours) || {}, nowMs);
+    const old = s.started_at < dayStartUtc(nowMs).toISOString();
+    if (!old && !(close && nowMs > close + 3600000)) continue;
+    const busy = await one(env, `select count(*) n from orders where rider_id = ? and status = 'out_for_delivery'`, s.rider_id);
+    if (busy.n) continue;
+    const exp = await one(env, `select coalesce(sum(cash_collected_cents), 0) c from orders where shift_id = ? and status = 'completed'`, s.id);
+    await env.DB.batch([
+      env.DB.prepare(`update rider_shifts set ended_at = ?, cash_expected_cents = ?, note = 'ended automatically after closing' where id = ? and ended_at is null`).bind(now(), exp.c, s.id),
+      env.DB.prepare(`update orders set rider_id = null, assigned_at = null where rider_id = ? and status in ('accepted','preparing','ready')`).bind(s.rider_id)
+    ]);
+    out.shifts_closed++;
+  }
+  // 3. housekeeping
+  await env.DB.batch([
+    env.DB.prepare(`delete from rider_sessions where expires_at < ?`).bind(now()),
+    env.DB.prepare(`delete from rider_locations where at < ?`).bind(isoAt(nowMs - 7 * 86400000))
+  ]);
+  return out;
+}
+// Daily copy of every table to R2 (private prefix backups/, never served), 30 kept.
+const BACKUP_TABLES = ['merchants', 'branches', 'staff', 'categories', 'products', 'option_groups', 'options', 'product_option_groups', 'branch_sold_out',
+  'customers', 'counters', 'riders', 'rider_shifts', 'orders', 'order_items', 'order_events', 'promo_codes', 'promo_uses', 'loyalty_ledger',
+  'ratings', 'tickets', 'cash_closes', 'audit_log', 'blocked_phones', 'channel_days'];
+export async function backupNow(env) {
+  if (!env.MEDIA) return { error: 'no_bucket' };
+  const data = {}; let rows = 0;
+  const res = await readAll(env, BACKUP_TABLES.map((t) => [`select * from ${t}`]));
+  BACKUP_TABLES.forEach((t, i) => { data[t] = res[i]; rows += res[i].length; });
+  const body = JSON.stringify({ version: 4, created_at: now(), tables: data });
+  const key = `backups/ancha-${ppDay()}.json`;
+  await env.MEDIA.put(key, body, { httpMetadata: { contentType: 'application/json' } });
+  const list = await env.MEDIA.list({ prefix: 'backups/' });
+  const old = list.objects.map((o) => o.key).sort().slice(0, -30);
+  for (const k of old) await env.MEDIA.delete(k);
+  await exec(env, `insert or replace into backups (key, created_at, bytes, rows_count) values (?, ?, ?, ?)`, key, now(), body.length, rows);
+  return { key, bytes: body.length, rows };
+}
+
 // ---------- router ----------
 export async function handleApi(request, env) {
   const url = new URL(request.url);
@@ -1269,6 +1545,16 @@ export async function handleApi(request, env) {
     // Many customers in Cambodia share one mobile IP (carrier NAT), so normal use is not counted.
     // Counted: guessable endpoints (promo codes, quotes) and failed order lookups (someone probing codes or tokens).
     if (m === 'GET' && ['promo', 'delivery'].includes(parts[0]) && await limited(env.RL_PUBLIC, 'pub:' + ip)) return slowDown();
+    if (m === 'GET' && parts[0] === 'health') {
+      const t0 = Date.now(); await one(env, `select 1 x`);
+      // colo = Cloudflare data centre that ran this request (helps explain latency to the database)
+      return json({ ok: true, db_ms: Date.now() - t0, colo: (request.cf && request.cf.colo) || null, time: now() });
+    }
+    if (m === 'POST' && parts[0] === 'orders' && parts.length === 3) {
+      const res = await customerAction(request, env, url, parts[1], parts[2]);
+      if (res.status === 404 && await limited(env.RL_PROBE, 'probe:' + ip)) return slowDown();
+      return res;
+    }
     const isOrderRead = (m === 'GET' && (parts[0] === 'orders' || parts[0] === 'points')) || (m === 'POST' && parts[0] === 'me');
     if (isOrderRead) {
       const res = parts[0] === 'points' ? await myPoints(env, url) : parts[0] === 'me' ? await myOrders(request, env)

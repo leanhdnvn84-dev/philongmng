@@ -74,7 +74,15 @@ const ERRORS = {
   locked: 'Too many wrong PINs. Wait 15 minutes, or ask the shop to reset your PIN.',
   not_signed_in: 'Please sign in again.',
   shift_open: 'The rider has not ended the shift yet.',
-  already_confirmed: 'This hand-over was already confirmed.'
+  already_confirmed: 'This hand-over was already confirmed.',
+  not_cancellable: 'The shop has already started this order, so it cannot be cancelled here. Please call the shop.',
+  not_completed: 'You can rate the order once it is finished.',
+  already_rated: 'You already rated this order. Thank you!',
+  cancel_instead: 'This order has not started yet: cancel it instead.',
+  too_many_tickets: 'This order already has open reports. The shop will reply soon.',
+  phone_blocked: 'Delivery is not available for this phone number. Please choose Pick up or call the shop.',
+  already_closed: 'Today is already closed.',
+  already_resolved: 'This report was already handled.'
 };
 export function friendlyError(err) {
   if (err instanceof TypeError) return ERRORS.network;
@@ -117,6 +125,7 @@ export const placeOrder = (payload) => api('/orders', { method: 'POST', body: pa
 export const trackOrder = (code, t) => api(`/orders/${encodeURIComponent(code)}?t=${encodeURIComponent(t)}`);
 export const myOrders = (list) => api('/me/orders', { method: 'POST', body: { orders: list } });
 export const myPoints = (code, t) => api(`/points?code=${encodeURIComponent(code)}&t=${encodeURIComponent(t)}`);
+export const orderAction = (code, t, action, body = {}) => api(`/orders/${encodeURIComponent(code)}/${action}?t=${encodeURIComponent(t)}`, { method: 'POST', body });
 export const reorderItems = (code, t) => api(`/orders/${encodeURIComponent(code)}/reorder?t=${encodeURIComponent(t)}`);
 export const checkPromo = (code) => api(`/promo?code=${encodeURIComponent(code)}`);
 export const reverseGeo = (lat, lng) => api(`/geo/reverse?lat=${lat}&lng=${lng}`);
@@ -133,6 +142,7 @@ export const storeRiders = (branchId) => api(`/store/riders?branch_id=${encodeUR
 export const storeAssign = (id, riderId) => api(`/store/orders/${encodeURIComponent(id)}/assign`, { method: 'POST', body: { rider_id: riderId } });
 export const storeConfirmDelivered = (id, note) => api(`/store/orders/${encodeURIComponent(id)}/confirm-delivered`, { method: 'POST', body: { note } });
 export const storeShifts = (branchId) => api(`/store/shifts?branch_id=${encodeURIComponent(branchId)}`);
+export const storeDayClose = (branchId, body) => api(`/store/day-close?branch_id=${encodeURIComponent(branchId)}`, body ? { method: 'POST', body } : {});
 export const storeConfirmShift = (id, received, note) => api(`/store/shifts/${encodeURIComponent(id)}/confirm`, { method: 'POST', body: { received_cents: received, note } });
 
 // ---------- rider (phone + PIN, session cookie) ----------
@@ -168,6 +178,18 @@ export const adminUpdateRider = (id, b) => api(`/admin/riders/${id}`, { method: 
 export const adminCustomers = (params) => api('/admin/customers?' + new URLSearchParams(params));
 export const adminCustomer = (id) => api(`/admin/customers/${id}`);
 export const adminShifts = (range) => api(`/admin/shifts?range=${range}`);
+export const adminAudit = (days = 30) => api(`/admin/audit?days=${days}`);
+export const adminBackups = () => api('/admin/backups');
+export const adminBackupNow = () => api('/admin/backups', { method: 'POST' });
+export const adminBlocked = () => api('/admin/blocked');
+export const adminBlock = (phone, reason) => api('/admin/blocked', { method: 'POST', body: { phone, reason } });
+export const adminUnblock = (phone) => api(`/admin/blocked/${encodeURIComponent(phone)}`, { method: 'DELETE' });
+export const adminTickets = (status) => api('/admin/tickets' + (status ? `?status=${status}` : ''));
+export const adminResolveTicket = (id, body) => api(`/admin/tickets/${id}`, { method: 'PATCH', body });
+export const adminRatings = () => api('/admin/ratings');
+export const adminDayCloses = () => api('/admin/day-closes');
+export const adminChannels = (range) => api(`/admin/channels?range=${range}`);
+export const adminSaveChannel = (body) => api('/admin/channels', { method: 'PUT', body });
 
 // ---------- maps (Leaflet + OpenStreetMap tiles; change MAP_TILES in config.js to switch provider) ----------
 export function kmBetween(a, b) {

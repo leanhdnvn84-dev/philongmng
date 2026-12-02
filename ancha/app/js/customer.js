@@ -1,5 +1,5 @@
 import { money, fmtRiel, tr, esc, timeOf, dateTimeOf, store, friendlyError, loadShop, soldFor, placeOrder, trackOrder,
-  myOrders, myPoints, reorderItems, checkPromo, isOpenNow, closingToday, kmBetween, reverseGeo } from './api.js';
+  myOrders, myPoints, reorderItems, checkPromo, isOpenNow, closingToday, kmBetween, reverseGeo, orderAction } from './api.js';
 import { MERCHANT_SLUG, TURNSTILE_SITEKEY } from './config.js';
 import { makeMap, icons, fit } from './map.js';
 
@@ -15,7 +15,7 @@ const S = {
   profile: store('ancha_profile'), points: null, code: null, order: null, orders: null,
   busy: false, error: '', poll: null, tsId: null,
   mode: 'pickup', dest: store('ancha_dest'), address: (store('ancha_addr') || {}).address || '', dnote: (store('ancha_addr') || {}).note || '',
-  tokens: store('ancha_tokens') || {},
+  tokens: store('ancha_tokens') || {}, confirmCancel: false, rate: { stars: 0, rider: 0 }, showTicket: false,
   orderAt: 0, tick: null, addrAuto: (store('ancha_addr') || {}).auto || '', addrLooking: false,
 };
 // Khmer: only words published on the brand website are used; the rest stays in English until a native speaker translates it.
@@ -358,12 +358,15 @@ async function submitOrder() {
 // ---------------- tracking ----------------
 const STEPS = [['placed', 'Order placed'], ['accepted', 'Shop accepted'], ['preparing', 'Making your drinks'], ['ready', 'Ready at the counter'], ['completed', 'Picked up']];
 function stopPolling() { if (S.poll) { clearInterval(S.poll); S.poll = null; } if (S.tick) { clearInterval(S.tick); S.tick = null; } }
-async function refreshOrder() {
+async function refreshOrder(force = false) {
   if (!S.code) return;
   const t = S.tokens[S.code];
   if (!t) { S.error = 'This order was placed on another phone. Open it on that phone, or call the shop.'; if (S.view === 'track') { $app.innerHTML = trackView(); } return; }
   try { S.order = await trackOrder(S.code, t); S.orderAt = Date.now(); S.error = ''; } catch (err) { S.error = friendlyError(err); }
-  if (S.view === 'track') { $app.innerHTML = trackView(); afterTrack(); }
+  // keep a half-typed rating or report: skip the redraw while the customer is typing in it
+  const a = document.activeElement;
+  const typing = !force && a && a.matches && a.matches('#rateform input, #ticketform textarea, #ticketform select');
+  if (S.view === 'track' && !typing) { $app.innerHTML = trackView(); afterTrack(); }
 }
 const D_STEPS = [['placed', 'Order placed'], ['accepted', 'Shop accepted'], ['preparing', 'Making your drinks'], ['out_for_delivery', 'On the way'], ['completed', 'Delivered']];
 const D_TITLE = { placed: 'Order placed', accepted: 'Shop accepted your order', preparing: 'Making your drinks', ready: 'Ready, the rider is picking it up',
@@ -436,6 +439,7 @@ function deliveryTrackView(o, top) {
       ${o.discount_cents ? `<div class="spread" style="color:var(--green-ink)"><span>Promo</span><span class="num">−${money(o.discount_cents)}</span></div>` : ''}
       <div class="spread"><span>Delivery${dl.km ? ' · ' + dl.km + ' km' : ''}</span><span class="num">${money(dl.fee_cents)}</span></div>
       <div class="spread"><b>${o.status === 'completed' ? 'Paid to the rider' : 'Pay the rider in cash'}</b><b class="num">${money(o.total_cents)}</b></div><div class="riel" style="text-align:right">${fmtRiel(o.total_cents)}</div></div>
+    ${orderExtras(o)}
     ${S.branch.phone ? `<div class="card"><b>Need help?</b><span class="muted">Call the shop: <b class="num">${esc(S.branch.phone)}</b></span></div>` : ''}
   </div>`;
 }
@@ -459,8 +463,37 @@ function trackView() {
     <div class="card">${(o.order_items || []).map((it) => `<div class="spread"><span>${it.qty}× ${esc(tr(it.name_snapshot))}</span><span class="num">${money(it.unit_price_cents * it.qty)}</span></div>`).join('')}
       ${o.discount_cents ? `<div class="spread" style="color:var(--green-ink)"><span>Promo</span><span class="num">−${money(o.discount_cents)}</span></div>` : ''}
       <div class="spread"><b>Total · pay at the counter</b><b class="num">${money(o.total_cents)}</b></div><div class="riel" style="text-align:right">${fmtRiel(o.total_cents)}</div></div>
+    ${orderExtras(o)}
     ${S.branch.phone ? `<div class="card"><b>Need help?</b><span class="muted">Call the shop: <b class="num">${esc(S.branch.phone)}</b></span></div>` : ''}
   </div>`;
+}
+
+// ---------------- cancel, rate, report a problem ----------------
+const KINDS = [['wrong_item', 'Wrong drink or options'], ['missing_item', 'Something missing'], ['late', 'Very late'], ['damaged', 'Spilled or damaged'], ['rider', 'Problem with the rider'], ['other', 'Something else']];
+function starRow(name, val, label) {
+  return `<div class="stars" role="group" aria-label="${esc(label)}"><span class="small muted">${esc(label)}</span>${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-${name}="${n}" aria-pressed="${val >= n}" aria-label="${n} star${n > 1 ? 's' : ''}">★</button>`).join('')}</div>`;
+}
+function orderExtras(o) {
+  const parts = [];
+  if (o.status === 'placed') parts.push(`<button class="btn danger block" data-cancelorder>${S.confirmCancel ? 'Tap again to cancel this order' : 'Cancel order'}</button><span class="muted small">You can cancel until the shop accepts the order.</span>`);
+  if (o.status === 'completed') {
+    parts.push(o.rating ? `<div class="card"><b>Thank you for your rating</b><span class="stars-done">${'★'.repeat(o.rating.stars)}${'☆'.repeat(5 - o.rating.stars)}</span>${o.rating.comment ? `<span class="muted small">“${esc(o.rating.comment)}”</span>` : ''}</div>`
+      : `<form class="card" id="rateform"><b>How was your order?</b>${starRow('star', S.rate.stars, 'Drinks')}${o.mode === 'delivery' ? starRow('rstar', S.rate.rider, 'Rider') : ''}
+        <label class="field">Anything to tell us? (optional)<input class="inp" id="ratecomment" maxlength="300"></label><button class="btn" ${S.rate.stars ? '' : 'disabled'}>Send rating</button></form>`);
+  }
+  if (o.status !== 'placed') {
+    const tk = o.tickets || [];
+    if (tk.length) parts.push(`<div class="card"><b>Your reports</b>${tk.map((x) => `<div class="tk-row"><div class="spread"><span>${esc((KINDS.find(([k]) => k === x.kind) || [, x.kind])[1])}</span><span class="pill ${x.status === 'open' ? 'warn' : x.status === 'resolved' ? 'ok' : 'grey'}">${x.status === 'open' ? 'waiting for the shop' : x.status}</span></div><span class="muted small">“${esc(x.message)}”</span>${x.reply ? `<span class="small"><b>Shop:</b> ${esc(x.reply)}</span>` : ''}${x.refund_cents ? `<span class="small"><b>Refund:</b> ${money(x.refund_cents)}, paid back in cash at the shop or by the rider.</span>` : ''}</div>`).join('')}</div>`);
+    parts.push(S.showTicket ? `<form class="card" id="ticketform"><b>Report a problem</b><label class="field">What went wrong?<select class="inp" id="tkind">${KINDS.map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></label>
+      <label class="field">Tell us more<textarea class="inp" id="tmsg" rows="3" maxlength="500" required minlength="5"></textarea></label><div class="row"><button class="btn grow">Send to the shop</button><button type="button" class="btn ghost" data-tickettoggle>Close</button></div></form>`
+      : `<button class="btn ghost" data-tickettoggle>Report a problem with this order</button>`);
+  }
+  return parts.join('');
+}
+async function orderDo(action, body) {
+  const t = S.tokens[S.code]; if (!t) return;
+  try { await orderAction(S.code, t, action, body); S.confirmCancel = false; S.showTicket = false; S.rate = { stars: 0, rider: 0 }; await refreshOrder(true); toast(action === 'cancel' ? 'Order cancelled' : action === 'rating' ? 'Thank you!' : 'Sent to the shop'); }
+  catch (err) { toast(friendlyError(err)); await refreshOrder(true); }
 }
 
 // ---------------- orders, rewards, account ----------------
@@ -527,8 +560,16 @@ document.addEventListener('click', async (e) => {
   if (el.hasAttribute('data-promo')) return applyPromo();
   if (d.mode) { keepContact(); S.mode = d.mode; S.error = ''; if (d.mode === 'pickup') dropMap('pin'); return render(); }
   if (el.hasAttribute('data-locate')) return locateMe();
+  if (el.hasAttribute('data-cancelorder')) {
+    if (!S.confirmCancel) { S.confirmCancel = true; $app.innerHTML = trackView(); afterTrack(); setTimeout(() => { if (S.confirmCancel) { S.confirmCancel = false; if (S.view === 'track') { $app.innerHTML = trackView(); afterTrack(); } } }, 4000); return; }
+    return orderDo('cancel', { reason: 'Cancelled by the customer' });
+  }
+  if (d.star || d.rstar) { if (d.star) S.rate.stars = Number(d.star); else S.rate.rider = Number(d.rstar); const c = document.getElementById('ratecomment'); const keep = c ? c.value : ''; $app.innerHTML = trackView(); afterTrack(); const c2 = document.getElementById('ratecomment'); if (c2) c2.value = keep; return; }
+  if (el.hasAttribute('data-tickettoggle')) { S.showTicket = !S.showTicket; $app.innerHTML = trackView(); afterTrack(); return; }
 });
 document.addEventListener('submit', (e) => {
+  if (e.target.id === 'rateform') { e.preventDefault(); if (!S.rate.stars) return; return orderDo('rating', { stars: S.rate.stars, ...(S.rate.rider ? { rider_stars: S.rate.rider } : {}), comment: document.getElementById('ratecomment').value.trim() || null }); }
+  if (e.target.id === 'ticketform') { e.preventDefault(); return orderDo('ticket', { kind: document.getElementById('tkind').value, message: document.getElementById('tmsg').value.trim() }); }
   const f = e.target.closest('form[data-profile]'); if (!f) return;
   e.preventDefault();
   const name = f.n.value.trim(), phone = localDigits(f.p.value);
@@ -577,7 +618,10 @@ async function reorder(code) {
     render();
     loadPoints();
   } catch (err) {
-    $app.innerHTML = `<div class="empty"><img class="mark" src="/icons/logo-mark.webp" alt="" style="width:64px;height:64px"><p><b>Could not load the menu.</b></p><p>${esc(friendlyError(err))}</p><button class="btn" onclick="location.reload()">Try again</button></div>`;
+    $app.innerHTML = `<div class="empty"><img class="mark" src="/icons/logo-mark.webp" alt="" style="width:64px;height:64px"><p><b>Could not load the menu.</b></p><p>${esc(friendlyError(err))}</p><button class="btn" data-reload>Try again</button></div>`;
   }
 })();
 if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+
+// buttons that reload the page (no inline handlers: the page's CSP forbids them)
+document.addEventListener('click', (e) => { if (e.target.closest('[data-reload]')) location.reload(); });

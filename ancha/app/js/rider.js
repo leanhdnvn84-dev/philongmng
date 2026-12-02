@@ -39,6 +39,9 @@ async function load() {
   if (S.open && !order()) { S.open = null; S.view = 'home'; }
   syncTracking();
 }
+// an order given to this rider rings every 20 s until the rider taps "Got it" (or opens it)
+setInterval(() => { if (S.me && S.me.orders.some((o) => !o.rider_seen_at && o.status !== 'out_for_delivery')) beep(); }, 20000);
+async function markSeen(id) { const o = S.me && S.me.orders.find((x) => x.id === id); if (!o || o.rider_seen_at) return; try { await riderAct(id, 'seen'); o.rider_seen_at = new Date().toISOString(); } catch (e) { /* try again on next open */ } }
 setInterval(async () => { if (!S.me || S.busy || ['keypad', 'fail'].includes(S.view)) return; try { await load(); render(); } catch (e) { if (e.key === 'not_signed_in') { S.me = null; render(); } } }, 15000);
 
 // ---------------- location: only while carrying an order and the app is open ----------------
@@ -121,11 +124,13 @@ function homeView() {
     ${m.pending_handover && !sh ? `<div class="card hand"><b>Hand ${money(m.pending_handover.cash_expected_cents)} to the counter</b><span class="muted small">Shift ${esc(timeOf(m.pending_handover.started_at))}–${esc(timeOf(m.pending_handover.ended_at))}. The counter confirms the cash.</span></div>` : ''}
     ${sh ? `<div class="card"><div class="spread"><span class="muted small">On shift since</span><b class="num">${esc(timeOf(sh.started_at))}</b></div>
       <div class="spread"><span class="muted small">Cash you hold</span><b class="num big">${money(m.cash_held_cents)}</b></div>
-      <div class="spread"><span class="muted small">Delivered this shift</span><b class="num">${m.delivered_in_shift}</b></div></div>`
+      <div class="spread"><span class="muted small">Delivered this shift</span><b class="num">${m.delivered_in_shift}</b></div>
+      <div class="spread"><span class="muted small">Your pay this shift · today</span><b class="num">${money(m.earnings_shift_cents || 0)} · ${money(m.earnings_today_cents || 0)}</b></div></div>`
       : `<div class="card"><b>Start your shift to get orders</b><span class="muted small">The counter can only give orders to riders on shift.</span><button class="btn block" data-act="start">Start shift</button></div>`}
     <h2 class="r-h">Your orders</h2>
     ${active.length ? active.map((o) => { const [lab, cls] = STATUS[o.status] || [o.status, '']; return `<button class="card r-order" data-open="${esc(o.id)}"><div class="spread"><b class="num">${esc(o.code)}</b><span class="pill ${cls}">${lab}</span></div>
-      <span class="small"><b>${esc(o.delivery_address || '')}</b> · ${o.delivery_km ?? '?'} km</span><span class="muted small">Collect ${money(o.total_cents)} cash</span></button>`; }).join('')
+      <span class="small"><b>${esc(o.delivery_address || '')}</b> · ${o.delivery_km ?? '?'} km</span><span class="muted small">Collect ${money(o.total_cents)} cash</span>
+      ${o.rider_seen_at ? '' : '<span class="pill red">New · tap to open</span>'}</button>`; }).join('')
       : `<p class="muted">${sh ? 'No orders right now. You will hear a sound when the counter gives you one. Keep this app open.' : 'No orders.'}</p>`}
     ${m.done_today.length ? `<h2 class="r-h">Today</h2>${m.done_today.map((o) => `<div class="spread small r-done"><span class="num">${esc(o.code)} · ${esc(timeOf(o.delivered_at || o.updated_at))}</span><span class="pill ${o.status === 'completed' ? 'ok' : 'red'}">${o.status === 'completed' ? money(o.cash_collected_cents || 0) + ' cash' : 'not delivered'}</span></div>`).join('')}` : ''}
     ${sh ? `<button class="btn ghost block" data-act="end">${S.confirmEnd ? `Tap again: end shift and hand in ${money(m.cash_held_cents)}` : 'End shift'}</button>` : ''}
@@ -195,7 +200,7 @@ document.addEventListener('click', async (e) => {
   const b = e.target.closest('button'); if (!b) return;
   const d = b.dataset;
   try {
-    if (d.open) { S.open = d.open; S.view = 'order'; S.err = ''; return render(); }
+    if (d.open) { S.open = d.open; S.view = 'order'; S.err = ''; markSeen(d.open); return render(); }
     if (d.act === 'back') { S.view = 'home'; S.open = null; return render(); }
     if (d.act === 'open') { S.view = 'order'; S.err = ''; return render(); }
     if (d.act === 'okback') { S.backNote = false; return render(); }

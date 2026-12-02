@@ -162,7 +162,7 @@ const STORE = { latitude: 11.5440, longitude: 104.9165 }, HOME = { latitude: 11.
   ok(det.includes('Sokha E2E') && det.includes('mất tín hiệu'), 'admin: order detail with rider and signal gaps', det.slice(0, 300));
   await SHOT(a, 'admin-orders');
   await a.click('button[data-sec="cash"]'); await a.waitForSelector('text=e2e short', { timeout: 10000 });
-  ok((await a.locator('table').innerText()).includes('−$0.50'), 'admin: cash page shows −$0.50');
+  ok((await a.locator('table').first().innerText()).includes('−$0.50'), 'admin: cash page shows −$0.50');
   await SHOT(a, 'admin-cash');
 
   ok(errs.length === 0, 'no page errors', errs.join(' | '));

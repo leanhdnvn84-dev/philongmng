@@ -369,3 +369,25 @@ tr.click:hover td, tr.click:focus td { background: var(--surface-2); }
 .legal article ul { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
 .legal article p { margin: 0; }
 .legal .topbar a { text-decoration: none; color: inherit; display: grid; place-items: center; }
+
+/* ---------- phase 1/2: ratings, reports, labels ---------- */
+.stars { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.stars .small { min-width: 54px; }
+.stars button { border: 0; background: none; font-size: 30px; line-height: 1; color: var(--line); cursor: pointer; padding: 2px; min-width: 44px; min-height: 44px; }
+.stars button[aria-pressed="true"] { color: var(--gold); }
+.stars-done { color: var(--gold); font-size: 22px; letter-spacing: 2px; }
+.tk-row { display: grid; gap: 3px; padding: 8px 0; border-top: 1px solid var(--line); }
+.tk-row:first-of-type { border-top: 0; }
+.seen-no { color: var(--warn); font-weight: 600; }
+#print { display: none; }
+@media print {
+  @page { size: 58mm auto; margin: 2mm; }
+  body > *:not(#print) { display: none !important; }
+  #print { display: block; color: #000; font: 11pt/1.25 var(--font-body); }
+  #print .label { page-break-after: always; break-after: page; padding: 1mm 0; }
+  #print .lh { display: flex; justify-content: space-between; font-size: 14pt; }
+  #print .ln { display: block; font-size: 12pt; margin: 1mm 0; }
+  #print .lf { margin-top: 1mm; font-size: 9pt; border-top: 1px dashed #000; padding-top: 1mm; }
+}
+code.logd { font-size: 11px; word-break: break-all; white-space: normal; color: var(--muted); }
+.panel > .btn.sm, .panel > form.row { justify-self: start; }

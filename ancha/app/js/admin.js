@@ -1,22 +1,27 @@
 // Owner app (Vietnamese). Sign-in is done by Cloudflare Access before this page loads.
 import { money, fmtRiel, tr, esc, friendlyError, adminMe, adminMenu, adminCreateProduct, adminUpdateProduct, adminDeleteProduct,
   adminUpdateOption, adminUpload, adminReport, adminPromos, adminCreatePromo, adminUpdatePromo, adminStore, adminUpdateStore,
-  adminStaff, adminAddStaff, adminUpdateStaff, adminOrders, adminOrder, adminRiders, adminAddRider, adminUpdateRider, adminShifts, adminCustomers, adminCustomer, timeOf, dateTimeOf } from './api.js';
+  adminStaff, adminAddStaff, adminUpdateStaff, adminOrders, adminOrder, adminRiders, adminAddRider, adminUpdateRider, adminShifts, adminCustomers, adminCustomer, timeOf, dateTimeOf,
+  adminAudit, adminBackups, adminBackupNow, adminBlocked, adminBlock, adminUnblock, adminTickets, adminResolveTicket, adminRatings, adminDayCloses, adminChannels, adminSaveChannel } from './api.js';
 import { makeMap, icons } from './map.js';
 
 const $app = document.getElementById('app');
 const $layer = document.getElementById('layer');
 const S = { me: null, sec: location.hash.replace('#', '') || 'overview', range: 'today', menu: null, report: null, promos: null, store: null, staff: null, cat: 'all', q: '', edit: null, confirmDel: false, newPromo: false, newStaff: false,
-  of: { range: 'today', mode: '', status: '', q: '' }, odetail: null, cf: { q: '', sort: 'recent' }, cdetail: null, clist: [], newRider: false, newPin: null, confirmPin: null, cashRange: 'week', storePin: null };
+  of: { range: 'today', mode: '', status: '', q: '' }, olist: [], chRange: 'week', odetail: null, cf: { q: '', sort: 'recent' }, cdetail: null, clist: [], newRider: false, newPin: null, confirmPin: null, cashRange: 'week', storePin: null };
 const SECS = [['overview', 'Tổng quan'], ['orders', 'Đơn hàng'], ['customers', 'Khách hàng'], ['menu', 'Menu đồ uống'], ['options', 'Topping & tuỳ chọn'], ['promos', 'Mã khuyến mãi'],
-  ['riders', 'Người giao'], ['cash', 'Đối soát tiền'], ['delivery', 'Cài đặt giao hàng'], ['staff', 'Nhân viên'], ['store', 'Cửa hàng & giờ mở']];
+  ['riders', 'Người giao'], ['cash', 'Đối soát tiền'], ['delivery', 'Cài đặt giao hàng'], ['feedback', 'Khiếu nại & đánh giá'], ['channels', 'Kênh bán'],
+  ['staff', 'Nhân viên'], ['store', 'Cửa hàng & giờ mở'], ['system', 'Nhật ký & sao lưu']];
+const KIND_VI = { wrong_item: 'Sai món/tuỳ chọn', missing_item: 'Thiếu món', late: 'Giao/làm quá chậm', damaged: 'Đổ, hỏng', rider: 'Về người giao', other: 'Khác' };
+const CH_VI = { grab: 'GrabFood', foodpanda: 'foodpanda', walk_in: 'Bán tại quầy', other: 'Khác' };
+const ppToday = () => new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
 const ST_VI = { placed: ['Mới đặt', 'warn'], accepted: ['Đã nhận', 'warn'], preparing: ['Đang làm', 'warn'], ready: ['Xong, chờ lấy', 'gold'], out_for_delivery: ['Đang giao', 'gold'],
   delivery_failed: ['Giao thất bại', 'red'], completed: ['Hoàn tất', 'ok'], cancelled: ['Huỷ', 'grey'], assigned: ['Giao cho người giao', 'gold'] };
 const FAIL_VI = { not_answering: 'không nghe máy', wrong_address: 'sai địa chỉ', customer_cancelled: 'khách huỷ', damaged: 'hỏng đồ', other: 'lý do khác' };
 const stPill = (s) => { const [l, c] = ST_VI[s] || [s, 'grey']; return `<span class="pill ${c}">${l}</span>`; };
 const DAYS = [['mon', 'Thứ 2'], ['tue', 'Thứ 3'], ['wed', 'Thứ 4'], ['thu', 'Thứ 5'], ['fri', 'Thứ 6'], ['sat', 'Thứ 7'], ['sun', 'Chủ nhật']];
 const ROLES = { owner: 'Chủ quán', manager: 'Quản lý', barista: 'Barista' };
-const VI_ERR = { shift_open: 'Người giao chưa kết thúc ca.', already_confirmed: 'Ca này đã được xác nhận.', bad_input: 'Thông tin chưa hợp lệ, kiểm tra lại các ô.', duplicate: 'Đã tồn tại, hãy dùng tên hoặc mã khác.', forbidden: 'Tài khoản này không có quyền làm việc này.', bad_file_type: 'Chỉ nhận ảnh JPG, PNG hoặc WebP.', file_too_large: 'Ảnh lớn hơn 2 MB.', cannot_change_self: 'Bạn không thể tự gỡ quyền chủ quán của mình.', network: 'Mất kết nối mạng, thử lại.', not_staff: 'Email này chưa được thêm làm nhân viên.' };
+const VI_ERR = { already_resolved: 'Khiếu nại này đã được xử lý.', already_closed: 'Hôm nay đã chốt két.', shift_open: 'Người giao chưa kết thúc ca.', already_confirmed: 'Ca này đã được xác nhận.', bad_input: 'Thông tin chưa hợp lệ, kiểm tra lại các ô.', duplicate: 'Đã tồn tại, hãy dùng tên hoặc mã khác.', forbidden: 'Tài khoản này không có quyền làm việc này.', bad_file_type: 'Chỉ nhận ảnh JPG, PNG hoặc WebP.', file_too_large: 'Ảnh lớn hơn 2 MB.', cannot_change_self: 'Bạn không thể tự gỡ quyền chủ quán của mình.', network: 'Mất kết nối mạng, thử lại.', not_staff: 'Email này chưa được thêm làm nhân viên.' };
 const viErr = (err) => VI_ERR[err && err.key] || friendlyError(err);
 const dollars = (c) => (c / 100).toFixed(2);
 const toCents = (v) => { const n = Number(String(v).replace(',', '.')); return Number.isFinite(n) ? Math.round(n * 100) : NaN; };
@@ -30,7 +35,7 @@ function shell(inner) {
 }
 async function render() {
   location.hash = S.sec;
-  const views = { overview, orders, customers, menu, options, promos, riders, cash, delivery, staff, store };
+  const views = { overview, orders, customers, feedback, channels, system, menu, options, promos, riders, cash, delivery, staff, store };
   try { $app.innerHTML = shell(await (views[S.sec] || overview)()); if (S.sec === 'delivery') mountStoreMap(); }
   catch (err) { if (err.key === 'access_redirect') return signIn(); $app.innerHTML = shell(`<div class="err">${esc(viErr(err))}</div>`); }
   $layer.innerHTML = S.edit ? editor() : '';
@@ -66,15 +71,16 @@ async function overview() {
     </div>
     <div class="grid2"><div class="panel"><h2>Số đơn ${S.range === 'today' ? 'theo giờ (7h–22h)' : 'theo ngày'}<span class="muted small" style="font-weight:500">cột vàng = cao nhất</span></h2>${chart(r.series)}</div>
       <div class="panel"><h2>Món bán chạy</h2>${r.top.length ? `<div class="top5">${r.top.map((t) => `<div><img src="${esc(t.image || '/icons/logo-mark.webp')}" alt=""><div style="min-width:0"><b class="small">${esc(tr(t.name))}</b><div class="hbar"><span style="width:${(t.qty / maxTop * 100).toFixed(0)}%"></span></div></div><b class="num">${t.qty}</b></div>`).join('')}</div>` : '<p class="muted">Chưa có đơn trong khoảng này.</p>'}</div></div>
-    <p class="muted small">Doanh thu chỉ tính đơn khách đã nhận (Picked up). Giờ theo giờ Phnom Penh.</p>`;
+    <p class="small">${r.refunds ? `Hoàn tiền: <b class="num">${money(r.refunds_cents)}</b> (${r.refunds} lần) · ` : ''}${r.rating && r.rating.n ? `Đánh giá: <b class="num">${r.rating.avg}★</b> từ ${r.rating.n} đơn` : 'Chưa có đánh giá'} · <a href="#feedback">xem chi tiết</a></p>
+    <p class="muted small">Doanh thu chỉ tính đơn khách đã nhận (Picked up), chưa trừ hoàn tiền. Giờ theo giờ Phnom Penh.</p>`;
 }
 
 // ---------- orders ----------
 async function orders() {
   const f = S.of;
   const r = await adminOrders({ range: f.range, ...(f.mode ? { mode: f.mode } : {}), ...(f.status ? { status: f.status } : {}), ...(f.q ? { q: f.q } : {}) });
-  const tt = r.totals;
-  return `<div class="mhead"><h1>Đơn hàng</h1><div class="filters">${[['today', 'Hôm nay'], ['yesterday', 'Hôm qua'], ['week', '7 ngày'], ['month', '30 ngày']].map(([k, l]) => `<button class="chip" data-orange="${k}" aria-pressed="${f.range === k}">${l}</button>`).join('')}</div></div>
+  const tt = r.totals; S.olist = r.orders;
+  return `<div class="mhead"><h1>Đơn hàng</h1><button class="btn line" data-ocsv>Tải CSV</button><div class="filters">${[['today', 'Hôm nay'], ['yesterday', 'Hôm qua'], ['week', '7 ngày'], ['month', '30 ngày']].map(([k, l]) => `<button class="chip" data-orange="${k}" aria-pressed="${f.range === k}">${l}</button>`).join('')}</div></div>
     <form id="ofilter" class="filters"><input class="inp" name="q" placeholder="Mã đơn hoặc số điện thoại" value="${esc(f.q)}" aria-label="Tìm đơn" style="max-width:240px">
       <select class="inp" name="mode" aria-label="Kiểu" style="width:auto"><option value="">Tự lấy + Giao</option><option value="pickup" ${f.mode === 'pickup' ? 'selected' : ''}>Tự lấy</option><option value="delivery" ${f.mode === 'delivery' ? 'selected' : ''}>Giao</option></select>
       <select class="inp" name="status" aria-label="Trạng thái" style="width:auto"><option value="">Mọi trạng thái</option>${[['open', 'Đang xử lý'], ['done', 'Hoàn tất'], ['failed', 'Giao thất bại'], ['cancelled', 'Huỷ']].map(([k, l]) => `<option value="${k}" ${f.status === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
@@ -152,6 +158,65 @@ function downloadCsv() {
   document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }
 
+// ---------- complaints and ratings ----------
+async function feedback() {
+  const [tickets, rt] = await Promise.all([adminTickets(), adminRatings()]);
+  const open = tickets.filter((x) => x.status === 'open'), done = tickets.filter((x) => x.status !== 'open');
+  const s = rt.summary || {};
+  return `<div class="mhead"><h1>Khiếu nại & đánh giá</h1></div>
+    <div class="kpis"><div class="kpi"><small>Khiếu nại đang chờ</small><strong class="num">${open.length}</strong><em>${open.length ? 'trả lời trong ngày' : 'không có'}</em></div>
+      <div class="kpi"><small>Điểm món</small><strong class="num">${s.avg ?? '—'}${s.avg ? '★' : ''}</strong><em>${s.n || 0} đánh giá</em></div>
+      <div class="kpi"><small>Điểm người giao</small><strong class="num">${s.rider_avg ?? '—'}${s.rider_avg ? '★' : ''}</strong><em>đơn giao</em></div></div>
+    <h2>Đang chờ xử lý</h2>
+    ${open.map((x) => `<form class="panel" data-ticket="${esc(x.id)}"><div class="spread"><b class="num">${esc(x.code)} · ${esc(KIND_VI[x.kind] || x.kind)}</b><span class="muted small">${esc(dateTimeOf(x.created_at))}</span></div>
+      <span>“${esc(x.message)}”</span><span class="muted small">${esc(x.contact_name)} · <span class="num">${esc(x.contact_phone)}</span> · đơn ${money(x.total_cents)}${x.rider_name ? ' · người giao ' + esc(x.rider_name) : ''}</span>
+      <div class="two"><label class="field">Trả lời khách<input class="inp" name="reply" maxlength="500" placeholder="Xin lỗi anh/chị…"></label>
+        <label class="field">Hoàn tiền ($) <small>tối đa ${money(x.total_cents)}${x.order_status !== 'completed' ? ', chỉ cho đơn đã hoàn tất' : ''}</small><input class="inp num" name="refund" inputmode="decimal" value="0"></label></div>
+      <div class="row"><button class="btn" name="st" value="resolved">Giải quyết</button><button class="btn ghost" name="st" value="rejected">Từ chối</button></div></form>`).join('') || '<p class="muted">Không có khiếu nại nào đang chờ.</p>'}
+    ${done.length ? `<h2>Đã xử lý</h2><div class="tablewrap"><table><thead><tr><th>Đơn</th><th>Loại</th><th>Nội dung</th><th>Trả lời</th><th style="text-align:right">Hoàn</th><th>Người xử lý</th></tr></thead><tbody>
+      ${done.map((x) => `<tr><td class="num">${esc(x.code)}</td><td>${esc(KIND_VI[x.kind] || x.kind)}</td><td>${esc(x.message)}</td><td>${esc(x.reply || '')} ${x.status === 'rejected' ? '<span class="pill grey">từ chối</span>' : ''}</td><td class="num" style="text-align:right">${x.refund_cents ? money(x.refund_cents) : '—'}</td><td class="small">${esc(x.resolved_by || '')}</td></tr>`).join('')}</tbody></table></div>` : ''}
+    <h2>Đánh giá gần đây</h2>
+    <div class="tablewrap"><table><thead><tr><th>Đơn</th><th>Món</th><th>Người giao</th><th>Nhận xét</th><th>Lúc</th></tr></thead><tbody>
+      ${(rt.recent || []).map((g) => `<tr><td class="num">${esc(g.code)}</td><td>${'★'.repeat(g.stars)}</td><td>${g.rider_stars ? '★'.repeat(g.rider_stars) + ' ' + esc(g.rider_name || '') : '—'}</td><td>${esc(g.comment || '')}</td><td class="small num">${esc(dateTimeOf(g.created_at))}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">Chưa có đánh giá.</td></tr>'}
+    </tbody></table></div><p class="muted small">Hoàn tiền trả bằng tiền mặt tại quầy (hoặc người giao mang tới); số tiền được trừ khi chốt két cuối ngày.</p>`;
+}
+
+// ---------- sales channels ----------
+async function channels() {
+  const r = await adminChannels(S.chRange);
+  const sums = {}; for (const x of r.rows) { const s = sums[x.channel] = sums[x.channel] || { orders: 0, gross: 0, net: 0 }; s.orders += x.orders; s.gross += x.gross_cents; s.net += x.net_cents; }
+  const own = r.own_app;
+  return `<div class="mhead"><h1>Kênh bán</h1><div class="filters">${[['week', '7 ngày'], ['month', '30 ngày']].map(([k, l]) => `<button class="chip" data-chrange="${k}" aria-pressed="${S.chRange === k}">${l}</button>`).join('')}</div></div>
+    <div class="tablewrap"><table><thead><tr><th>Kênh</th><th style="text-align:right">Đơn</th><th style="text-align:right">Doanh thu</th><th style="text-align:right">Quán thực nhận</th><th style="text-align:right">Thực nhận / đơn</th></tr></thead><tbody>
+      <tr><td><b>App An cha</b> <span class="muted small">tự động</span></td><td class="num" style="text-align:right">${own.n}</td><td class="num" style="text-align:right">${money(own.gross)}</td><td class="num" style="text-align:right">${money(own.gross - own.rider_pay)}</td><td class="num" style="text-align:right">${own.n ? money(Math.round((own.gross - own.rider_pay) / own.n)) : '—'}</td></tr>
+      ${Object.entries(sums).map(([c, s]) => `<tr><td><b>${esc(CH_VI[c] || c)}</b></td><td class="num" style="text-align:right">${s.orders}</td><td class="num" style="text-align:right">${money(s.gross)}</td><td class="num" style="text-align:right">${money(s.net)}</td><td class="num" style="text-align:right">${s.orders ? money(Math.round(s.net / s.orders)) : '—'}</td></tr>`).join('')}
+    </tbody></table></div>
+    <p class="muted small">App An cha: thực nhận = tiền đơn hoàn tất − tiền công người giao (chưa trừ nguyên liệu, lương quầy). Kênh khác: nhập “thực nhận” từ báo cáo của Grab/foodpanda (sau hoa hồng) hoặc sổ quầy.</p>
+    <form id="chform" class="panel"><h2>Nhập số liệu một ngày</h2><div class="two"><label class="field">Ngày<input class="inp" type="date" name="day" required value="${ppToday()}"></label>
+      <label class="field">Kênh<select class="inp" name="channel">${Object.entries(CH_VI).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></label></div>
+      <div class="two"><label class="field">Số đơn<input class="inp num" name="orders" inputmode="numeric" required value="0"></label><label class="field">Doanh thu ($)<input class="inp num" name="gross" inputmode="decimal" required value="0"></label></div>
+      <label class="field">Quán thực nhận ($) <small>sau hoa hồng</small><input class="inp num" name="net" inputmode="decimal" required value="0"></label><button class="btn">Lưu</button></form>
+    <div class="tablewrap"><table><thead><tr><th>Ngày</th><th>Kênh</th><th style="text-align:right">Đơn</th><th style="text-align:right">Doanh thu</th><th style="text-align:right">Thực nhận</th></tr></thead><tbody>
+      ${r.rows.map((x) => `<tr><td class="num">${esc(x.day)}</td><td>${esc(CH_VI[x.channel] || x.channel)}</td><td class="num" style="text-align:right">${x.orders}</td><td class="num" style="text-align:right">${money(x.gross_cents)}</td><td class="num" style="text-align:right">${money(x.net_cents)}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">Chưa nhập ngày nào.</td></tr>'}
+    </tbody></table></div>`;
+}
+
+// ---------- audit, backups, blocked numbers ----------
+async function system() {
+  const [log, backups, blocked] = await Promise.all([adminAudit(30), adminBackups(), adminBlocked()]);
+  return `<div class="mhead"><h1>Nhật ký & sao lưu</h1></div>
+    <div class="grid2"><div class="panel"><h2>Sao lưu dữ liệu</h2><span class="muted small">Tự động 3:00 sáng mỗi ngày (giờ Phnom Penh), giữ 30 bản gần nhất, không ai tải được qua mạng.</span>
+      ${backups.length ? backups.slice(0, 7).map((b) => `<div class="spread small"><span class="num">${esc(dateTimeOf(b.created_at))}</span><span class="num">${b.rows_count} dòng · ${(b.bytes / 1024).toFixed(0)} KB</span></div>`).join('') : '<p class="muted small">Chưa có bản sao lưu nào.</p>'}
+      ${S.me.role === 'owner' ? '<button class="btn line sm" data-backup>Sao lưu ngay</button>' : ''}</div>
+    <div class="panel"><h2>Số bị chặn giao hàng</h2><span class="muted small">Số có 2 lần “không nghe máy” trong 30 ngày tự bị chặn. Khách vẫn đặt tự lấy được.</span>
+      ${blocked.map((b) => `<div class="spread small"><span><b class="num">${esc(b.phone)}</b> · ${esc(b.reason)} <span class="muted">(${esc(b.created_by)})</span></span><button class="btn ghost sm" data-unblock="${esc(b.phone)}">Bỏ chặn</button></div>`).join('') || '<p class="muted small">Không có số nào.</p>'}
+      <form id="blockform" class="row"><input class="inp num" name="phone" placeholder="012 345 678" required aria-label="Số điện thoại"><input class="inp" name="reason" placeholder="Lý do" aria-label="Lý do"><button class="btn sm">Chặn</button></form></div></div>
+    <h2>Nhật ký thao tác (30 ngày)</h2>
+    <div class="tablewrap"><table><thead><tr><th>Lúc</th><th>Ai</th><th>Việc</th><th>Đối tượng</th><th>Chi tiết</th></tr></thead><tbody>
+      ${log.map((x) => `<tr><td class="small num">${esc(dateTimeOf(x.created_at))}</td><td class="small">${esc(x.actor)}</td><td>${esc(x.action)}</td><td class="small num">${esc(x.target || '')}</td><td class="small"><code class="logd">${esc((x.detail || '').slice(0, 160))}</code></td></tr>`).join('') || '<tr><td colspan="5" class="empty">Chưa có thao tác nào.</td></tr>'}
+    </tbody></table></div>`;
+}
+
 // ---------- riders ----------
 async function riders() {
   const list = await adminRiders();
@@ -172,7 +237,7 @@ async function riders() {
 
 // ---------- cash ----------
 async function cash() {
-  const list = await adminShifts(S.cashRange);
+  const [list, closes] = await Promise.all([adminShifts(S.cashRange), adminDayCloses()]);
   const conf = list.filter((s) => s.confirmed_at);
   const short = conf.reduce((a, s) => a + Math.min(0, (s.cash_received_cents || 0) - (s.cash_expected_cents || 0)), 0);
   return `<div class="mhead"><h1>Đối soát tiền mặt</h1><div class="filters">${[['week', '7 ngày'], ['month', '30 ngày']].map(([k, l]) => `<button class="chip" data-cashrange="${k}" aria-pressed="${S.cashRange === k}">${l}</button>`).join('')}</div></div>
@@ -183,7 +248,12 @@ async function cash() {
         <td class="num" style="text-align:right">${s.confirmed_at ? money(s.cash_received_cents) : '<span class="muted">chưa nộp</span>'}</td>
         <td class="num" style="text-align:right">${diff === null ? '—' : diff === 0 ? '<span class="pill ok">khớp</span>' : `<span class="pill red">${diff > 0 ? '+' : '−'}${money(Math.abs(diff))}</span>`}</td>
         <td class="small">${s.confirmed_at ? esc(s.confirmed_by) + ' · ' + esc(timeOf(s.confirmed_at)) + (s.note ? ' · “' + esc(s.note) + '”' : '') : '—'}</td></tr>`; }).join('') || '<tr><td colspan="7" class="empty">Chưa có ca nào.</td></tr>'}
-    </tbody></table></div><p class="muted small">“Phải nộp” do hệ thống tính từ các đơn đã giao thu tiền mặt. Quầy nhập số tiền thực nhận ở mục “Riders & cash” trên màn hình quầy.</p>`;
+    </tbody></table></div><p class="muted small">“Phải nộp” do hệ thống tính từ các đơn đã giao thu tiền mặt. Quầy nhập số tiền thực nhận ở mục “Riders & cash” trên màn hình quầy.</p>
+    <h2 style="margin-top:12px">Chốt két cuối ngày</h2>
+    <div class="tablewrap"><table><thead><tr><th>Ngày</th><th style="text-align:right">Tự lấy (tiền mặt)</th><th style="text-align:right">Người giao nộp</th><th style="text-align:right">Hoàn tiền</th><th style="text-align:right">Phải có</th><th style="text-align:right">Đếm được</th><th style="text-align:right">Chênh</th><th>Người chốt</th></tr></thead><tbody>
+      ${closes.map((c) => { const diff = c.counted_cents - c.expected_cents; return `<tr><td class="num">${esc(c.day)}</td><td class="num" style="text-align:right">${money(c.pickup_cash_cents)}</td><td class="num" style="text-align:right">${money(c.rider_cash_cents)}</td><td class="num" style="text-align:right">${c.refunds_cents ? '−' + money(c.refunds_cents) : '—'}</td>
+        <td class="num" style="text-align:right">${money(c.expected_cents)}</td><td class="num" style="text-align:right">${money(c.counted_cents)}</td><td class="num" style="text-align:right">${diff === 0 ? '<span class="pill ok">khớp</span>' : `<span class="pill red">${diff > 0 ? '+' : '−'}${money(Math.abs(diff))}</span>`}</td><td class="small">${esc(c.closed_by)}${c.note ? ' · “' + esc(c.note) + '”' : ''}</td></tr>`; }).join('') || '<tr><td colspan="8" class="empty">Chưa chốt ngày nào. Quầy chốt ở “Riders & cash” → End of day.</td></tr>'}
+    </tbody></table></div>`;
 }
 
 // ---------- delivery settings ----------
@@ -205,6 +275,8 @@ async function delivery() {
         <div class="two"><label class="field">Bán kính tối đa (km đường đi)<input class="inp num" name="radius" inputmode="decimal" value="${d.radius_km}"></label>
           <label class="field">Đơn tối thiểu ($)<input class="inp num" name="min" inputmode="decimal" value="${dollars(d.min_cents)}"></label></div>
         <label class="field">Ngừng nhận đơn giao trước giờ đóng cửa (phút)<input class="inp num" name="cutoff" inputmode="numeric" value="${d.cutoff_min}"></label>
+        <div class="two"><label class="field">Tiền công người giao mỗi chuyến ($)<input class="inp num" name="rpay" inputmode="decimal" value="${dollars(d.rider_pay_cents || 0)}"></label>
+          <label class="field">Cộng thêm mỗi km ($)<input class="inp num" name="rkm" inputmode="decimal" value="${dollars(d.rider_pay_per_km_cents || 0)}"></label></div>
         <div class="field">Phí giao theo khoảng cách<div class="tiers">${tiers.map(([km, c], i) => `<div class="row small">đến <input class="inp num" name="tk${i}" inputmode="decimal" value="${km}" style="width:70px" aria-label="Đến km"> km · phí $<input class="inp num" name="tc${i}" inputmode="decimal" value="${c === '' ? '' : dollars(c)}" style="width:80px" aria-label="Phí"></div>`).join('')}</div>
           <span class="muted small">Để trống dòng không dùng. Khoảng cách = đường chim bay × 1,3.</span></div></div>
       <div class="panel"><h2>Vị trí cửa hàng</h2><span class="muted small">Đây là điểm tính khoảng cách và phí giao. Hiện đang là vị trí <b>gần đúng</b> (khu chợ Toul Tompoung). Kéo ghim đến đúng cửa quán rồi lưu.</span>
@@ -317,7 +389,7 @@ async function store() {
 
 function signIn() {
   $app.innerHTML = `<div class="card signin"><img class="mark" src="/icons/logo-mark.webp" alt="" style="width:56px;height:56px"><h1 style="margin:0;font-family:var(--font-display)">Đăng nhập trang quản trị</h1>
-    <p class="muted" style="margin:0">Đăng nhập bằng email chủ quán một lần, rồi quay lại trang này.</p><a class="btn block" href="/api/admin/me">Đăng nhập</a><button class="btn ghost block" onclick="location.reload()">Tôi đã đăng nhập, tải lại</button></div>`;
+    <p class="muted" style="margin:0">Đăng nhập bằng email chủ quán một lần, rồi quay lại trang này.</p><a class="btn block" href="/api/admin/me">Đăng nhập</a><button class="btn ghost block" data-reload>Tôi đã đăng nhập, tải lại</button></div>`;
 }
 
 // ---------- events ----------
@@ -361,6 +433,14 @@ document.addEventListener('click', async (e) => {
     }
     if (d.rideract) { const on = t.getAttribute('aria-checked') !== 'true'; await adminUpdateRider(d.rideract, { is_active: on }); t.setAttribute('aria-checked', String(on)); toast(on ? 'Đã bật' : 'Đã tắt, máy người này bị đăng xuất'); return; }
     if (d.cashrange) { S.cashRange = d.cashrange; return render(); }
+    if (d.chrange) { S.chRange = d.chrange; return render(); }
+    if (t.hasAttribute('data-backup')) { t.disabled = true; const r = await adminBackupNow(); toast(`Đã sao lưu ${r.rows} dòng`); return render(); }
+    if (d.unblock) { await adminUnblock(d.unblock); toast('Đã bỏ chặn'); return render(); }
+    if (t.hasAttribute('data-ocsv')) {
+      saveCsv(`ancha-don-hang-${ppToday()}.csv`, [['Ma', 'Luc', 'Khach', 'Dien thoai', 'Kieu', 'Km', 'Nguoi giao', 'Trang thai', 'Ly do that bai', 'Tong USD', 'Phi giao USD'],
+        ...S.olist.map((o) => [o.code, o.created_at, o.contact_name, o.contact_phone, o.mode, o.delivery_km ?? '', o.rider_name || '', o.status, o.fail_reason || '', dollars(o.total_cents), dollars(o.delivery_fee_cents)])]);
+      return;
+    }
     if (d.staffact) { const on = t.getAttribute('aria-checked') !== 'true'; await adminUpdateStaff(d.staffact, { is_active: on }); t.setAttribute('aria-checked', String(on)); toast('Đã lưu'); return; }
   } catch (err) { if (err.key === 'access_redirect') return signIn(); toast(viErr(err), true); }
 });
@@ -398,13 +478,25 @@ document.addEventListener('submit', async (e) => {
         max_uses: F['uses'].value ? Number(F['uses'].value) : null, ends_at: F['ends'].value ? new Date(F['ends'].value + 'T23:59:00+07:00').toISOString() : null };
       await adminCreatePromo(body); S.newPromo = false; toast('Đã tạo mã'); return render();
     }
+    if (f.dataset.ticket) {
+      const st = e.submitter && e.submitter.value; const refund = toCents(F['refund'].value || 0);
+      if (Number.isNaN(refund) || refund < 0) { toast('Số tiền hoàn không hợp lệ', true); return; }
+      await adminResolveTicket(f.dataset.ticket, { status: st, reply: F['reply'].value.trim() || null, refund_cents: st === 'resolved' ? refund : 0 });
+      toast(st === 'resolved' ? 'Đã giải quyết' : 'Đã từ chối'); return render();
+    }
+    if (f.id === 'chform') {
+      await adminSaveChannel({ day: F['day'].value, channel: F['channel'].value, orders: Math.round(Number(F['orders'].value)), gross_cents: toCents(F['gross'].value), net_cents: toCents(F['net'].value) });
+      toast('Đã lưu'); return render();
+    }
+    if (f.id === 'blockform') { await adminBlock(F['phone'].value, F['reason'].value.trim() || 'blocked by the shop'); toast('Đã chặn'); return render(); }
     if (f.id === 'cfilter') { S.cf = { q: F['q'].value.trim(), sort: F['sort'].value }; S.cdetail = null; return render(); }
     if (f.id === 'ofilter') { S.of = { ...S.of, q: F['q'].value.trim(), mode: F['mode'].value, status: F['status'].value }; S.odetail = null; return render(); }
     if (f.id === 'riderform') { const r = await adminAddRider({ name: F['name'].value, phone: F['phone'].value }); S.newRider = false; S.newPin = { name: F['name'].value, pin: r.pin }; toast('Đã thêm người giao'); return render(); }
     if (f.id === 'delform') {
       const tiers = [];
       for (let i = 0; F['tk' + i]; i++) { const km = F['tk' + i].value.trim(), c = F['tc' + i].value.trim(); if (!km && !c) continue; tiers.push([Number(km.replace(',', '.')), toCents(c)]); }
-      const body = { accepts_delivery: F['on'].checked, delivery_settings: { radius_km: Number(String(F['radius'].value).replace(',', '.')), tiers, min_cents: toCents(F['min'].value), cutoff_min: Math.round(Number(F['cutoff'].value)) } };
+      const body = { accepts_delivery: F['on'].checked, delivery_settings: { radius_km: Number(String(F['radius'].value).replace(',', '.')), tiers, min_cents: toCents(F['min'].value), cutoff_min: Math.round(Number(F['cutoff'].value)),
+        rider_pay_cents: toCents(F['rpay'].value || 0), rider_pay_per_km_cents: toCents(F['rkm'].value || 0) } };
       if (S.storePin) { body.lat = S.storePin.lat; body.lng = S.storePin.lng; }
       await adminUpdateStore(body); S.storePin = null; toast('Đã lưu cài đặt giao hàng'); return render();
     }
@@ -423,3 +515,6 @@ window.addEventListener('hashchange', () => { const h = location.hash.replace('#
   try { S.me = await adminMe(); if (!SECS.some(([k]) => k === S.sec)) S.sec = 'overview'; await render(); }
   catch (err) { if (err.key === 'access_redirect' || err instanceof TypeError) return signIn(); $app.innerHTML = `<div class="card signin"><b>Không tải được.</b><p class="muted">${esc(viErr(err))}</p></div>`; }
 })();
+
+// buttons that reload the page (no inline handlers: the page's CSP forbids them)
+document.addEventListener('click', (e) => { if (e.target.closest('[data-reload]')) location.reload(); });
