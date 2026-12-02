@@ -56,6 +56,11 @@ CREATE TABLE IF NOT EXISTS public.users (
   id_vai_tro TEXT REFERENCES public.vai_tro(id),
   trang_thai TEXT NOT NULL DEFAULT 'Hoạt động',
   created_at TIMESTAMPTZ DEFAULT now(), updated_at TIMESTAMPTZ DEFAULT now());
+-- ảnh đại diện (data URL đã thu nhỏ, xem migrations/2026-12-anh-dai-dien.sql)
+ALTER TABLE public.users ADD COLUMN IF NOT EXISTS anh_dai_dien TEXT;
+ALTER TABLE public.users DROP CONSTRAINT IF EXISTS users_anh_dai_dien_ck;
+ALTER TABLE public.users ADD CONSTRAINT users_anh_dai_dien_ck CHECK (
+  anh_dai_dien IS NULL OR (length(anh_dai_dien) <= 200000 AND anh_dai_dien ~ '^data:image/(jpeg|png|webp);base64,'));
 
 CREATE TABLE IF NOT EXISTS public.nha_thau (
   id TEXT PRIMARY KEY DEFAULT public.next_id('NT'),
