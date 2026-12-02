@@ -1,0 +1,5 @@
+worker/dist/
+worker/tests/api.mjs
+deploy/*.local.json
+*.pem
+.env*

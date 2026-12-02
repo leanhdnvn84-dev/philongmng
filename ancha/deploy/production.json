@@ -1,0 +1,11 @@
+{"main_module": "worker.mjs", "compatibility_date": "2026-11-27", "bindings": [
+  {"type": "d1", "name": "DB", "id": "186c00a6-09e4-4419-8fc6-7901a3486d92"},
+  {"type": "r2_bucket", "name": "MEDIA", "bucket_name": "ancha-media"},
+  {"type": "plain_text", "name": "MERCHANT_SLUG", "text": "ancha"},
+  {"type": "plain_text", "name": "ACCESS_TEAM_DOMAIN", "text": "blue-silence-74d6.cloudflareaccess.com"},
+  {"type": "plain_text", "name": "ACCESS_AUD", "text": "8f238970ebc6f1866523d34a54b64c376166837eea961a4cecf3b7e9564aea20,d66c2966dde1dfbbad761d989cfdd7948237b3577d2567437e6ba70423e6f8b7"},
+  {"type": "ratelimit", "name": "RL_PUBLIC", "namespace_id": "7101", "simple": {"limit": 300, "period": 60}},
+  {"type": "ratelimit", "name": "RL_ORDER", "namespace_id": "7102", "simple": {"limit": 20, "period": 60}},
+  {"type": "ratelimit", "name": "RL_LOGIN", "namespace_id": "7103", "simple": {"limit": 10, "period": 60}},
+  {"type": "ratelimit", "name": "RL_GEO", "namespace_id": "7104", "simple": {"limit": 30, "period": 60}},
+  {"type": "ratelimit", "name": "RL_PROBE", "namespace_id": "7105", "simple": {"limit": 30, "period": 60}}], "keep_bindings": ["secret_text"]}

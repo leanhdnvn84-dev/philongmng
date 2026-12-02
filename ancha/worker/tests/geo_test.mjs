@@ -1,0 +1,14 @@
+import { addressLabel, handleApi } from './api.mjs';
+let pass = 0, fails = 0; const check = (n, ok, x = '') => { if (ok) { pass++; console.log('PASS', n); } else { fails++; console.log('FAIL', n, x); } };
+check('label: house + road + area + district', addressLabel({ address: { house_number: '42', road: 'Street 155', quarter: 'Sangkat Tuol Tumpung 1', city_district: 'Khan Chamkar Mon' } }) === '42 Street 155, Sangkat Tuol Tumpung 1, Khan Chamkar Mon');
+check('label: named place first, no duplicates', addressLabel({ name: 'Russian Market', address: { road: 'Street 155', suburb: 'Tuol Tumpung', city_district: 'Tuol Tumpung' } }) === 'Russian Market, Street 155, Tuol Tumpung');
+check('label: falls back to display_name', addressLabel({ display_name: 'A, B, C, D, E', address: {} }) === 'A, B, C');
+check('label: nothing -> null', addressLabel({}) === null);
+let calls = 0, ua = '';
+globalThis.fetch = async (u, o) => { calls++; ua = o.headers['User-Agent']; if (String(u).includes('lat=11.5440')) return new Response(JSON.stringify({ address: { road: 'Street 155', quarter: 'Tuol Tumpung 1' } })); return new Response('err', { status: 500 }); };
+const get = async (q) => (await handleApi(new Request('https://w/api/geo/reverse?' + q), {})).json();
+check('route: returns the label', (await get('lat=11.54402&lng=104.91651')).label === 'Street 155, Tuol Tumpung 1');
+check('route: identifies the app to Nominatim, no personal email', /^AnchaOrdering\/1\.0/.test(ua) && !/@/.test(ua));
+check('route: upstream error -> null label, not a crash', (await get('lat=11.60&lng=104.90')).label === null);
+check('route: bad coordinates refused', (await handleApi(new Request('https://w/api/geo/reverse?lat=x&lng=1'), {})).status === 400);
+console.log(`\nGeo: ${pass} passed, ${fails} failed`); process.exit(fails ? 1 : 0);
