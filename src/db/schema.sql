@@ -538,6 +538,12 @@ CREATE TABLE IF NOT EXISTS public.chat_doc (
 ALTER TABLE public.tin_nhan ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.chat_doc ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.tin_nhan, public.chat_doc FROM anon, authenticated;
+-- trạng thái online (heartbeat từ app đang mở)
+CREATE TABLE IF NOT EXISTS public.hien_dien (
+  user_key TEXT PRIMARY KEY,
+  last_seen TIMESTAMPTZ NOT NULL DEFAULT now());
+ALTER TABLE public.hien_dien ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.hien_dien FROM anon, authenticated;
 
 -- devices: quantity + handover info (V191 THIET_BI)
 ALTER TABLE public.thiet_bi ADD COLUMN IF NOT EXISTS so_luong INT NOT NULL DEFAULT 1;
