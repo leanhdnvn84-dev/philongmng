@@ -1,5 +1,6 @@
 import { money, fmtRiel, tr, esc, timeOf, dateTimeOf, store, friendlyError, loadShop, soldFor, placeOrder, trackOrder,
-  myOrders, myPoints, reorderItems, checkPromo, isOpenNow, closingToday, kmBetween, reverseGeo, orderAction } from './api.js';
+  myOrders, myPoints, reorderItems, checkPromo, isOpenNow, closingToday, kmBetween, reverseGeo, orderAction,
+  tgStart, tgFinish, meInfo, mePoints, meLogout } from './api.js';
 import { MERCHANT_SLUG, TURNSTILE_SITEKEY } from './config.js';
 import { makeMap, icons, fit } from './map.js';
 
@@ -15,7 +16,7 @@ const S = {
   profile: store('ancha_profile'), points: null, code: null, order: null, orders: null,
   busy: false, error: '', poll: null, tsId: null,
   mode: 'pickup', dest: store('ancha_dest'), address: (store('ancha_addr') || {}).address || '', dnote: (store('ancha_addr') || {}).note || '',
-  tokens: store('ancha_tokens') || {}, confirmCancel: false, rate: { stars: 0, rider: 0 }, showTicket: false,
+  me: null, tg: null, tokens: store('ancha_tokens') || {}, confirmCancel: false, rate: { stars: 0, rider: 0 }, showTicket: false,
   orderAt: 0, tick: null, addrAuto: (store('ancha_addr') || {}).auto || '', addrLooking: false,
 };
 // Khmer: only words published on the brand website are used; the rest stays in English until a native speaker translates it.
@@ -283,7 +284,8 @@ function checkoutView() {
     ${del ? '' : `<div class="card"><b>When</b><div class="seg"><button class="segbtn" data-when="asap" aria-pressed="${S.when === 'asap'}" ${open ? '' : 'disabled'}><b>As soon as possible</b><span class="muted small">usually about 10 minutes</span></button><button class="segbtn" data-when="later" aria-pressed="${S.when === 'later'}" ${slots.length ? '' : 'disabled'}><b>Schedule</b><span class="muted small">${slots.length ? 'today, from ' + slots[0].label : 'no times left today'}</span></button></div>
       ${S.when === 'later' && slots.length ? `<div class="slots">${slots.map((s) => `<button class="chip num" data-slot="${s.iso}" aria-pressed="${S.slot === s.iso}">${s.label}</button>`).join('')}</div>` : ''}</div>`}
     <div class="card"><b>Contact</b><div class="two"><label class="field">Name<input class="inp" id="cname" autocomplete="name" maxlength="60" value="${esc(S.profile ? S.profile.name : '')}"></label>
-      <label class="field">Phone<span class="row" style="gap:0"><span class="inp" style="width:auto;border-right:0;border-radius:10px 0 0 10px;background:var(--surface-2);display:flex;align-items:center;font-weight:700">+855</span><input class="inp num" id="cphone" type="tel" inputmode="tel" autocomplete="tel-national" placeholder="12 345 678" value="${esc(S.profile ? S.profile.phone : '')}" style="border-radius:0 10px 10px 0"></span></label></div>
+      <label class="field">Phone<span class="row" style="gap:0"><span class="inp" style="width:auto;border-right:0;border-radius:10px 0 0 10px;background:var(--surface-2);display:flex;align-items:center;font-weight:700">+855</span><input class="inp num" id="cphone" type="tel" inputmode="tel" autocomplete="tel-national" placeholder="12 345 678" value="${esc(S.profile ? S.profile.phone : '')}" style="border-radius:0 10px 10px 0" ${S.me ? 'readonly' : ''}></span></label></div>
+      ${S.me ? '<span class="pill ok">Verified with Telegram</span>' : ''}
       <span class="muted small">The shop calls this number if there is a problem. Saved on this phone only.</span></div>
     <div class="card"><b>Promo code</b><div class="row"><input class="inp" id="promo" value="${esc(S.promoInput)}" placeholder="e.g. ANCHA10" autocapitalize="characters" style="text-transform:uppercase"><button class="btn line" data-promo>Apply</button></div>${promoMsg}</div>
     <div class="card"><b>Payment</b><button class="payopt" aria-pressed="true"><span class="radio"></span><span><b>${del ? 'Cash to the rider' : 'Pay at the counter'}</b><br><span class="muted small">Cash in USD or riel</span></span></button><div class="payopt" style="opacity:.5"><span class="radio"></span><span><b>ABA KHQR</b><br><span class="muted small">Coming soon</span></span></div></div>
@@ -468,6 +470,37 @@ function trackView() {
   </div>`;
 }
 
+// ---------------- verify the phone with Telegram ----------------
+// The customer shares their own number inside Telegram (Telegram confirms it); the app then gets a session.
+function tgCard(why) {
+  if (!S.shop.telegram) return '';
+  if (S.me) return `<div class="card"><div class="spread"><b>Phone verified</b><span class="pill ok">Telegram ✓</span></div><span class="num">${esc(S.me.phone)}</span>
+    <span class="muted small">Your orders and points follow you on any phone. Order updates come in Telegram.</span><button class="btn ghost sm" data-tglogout>Sign out on this phone</button></div>`;
+  if (S.tg && S.tg.url) return `<div class="card tgcard"><b>Verify with Telegram</b><span class="muted small">1. Open Telegram. 2. Tap “📱 Share my phone number”. 3. Come back here.</span>
+    <a class="btn block" href="${esc(S.tg.url)}" target="_blank" rel="noopener">Open Telegram</a><span class="muted small">Waiting for Telegram… this page updates by itself.</span><button class="btn ghost sm" data-tgcancel>Cancel</button></div>`;
+  return `<div class="card tgcard"><b>Verify your phone with Telegram</b><span class="muted small">${esc(why)}</span><button class="btn" data-tgstart>Verify with Telegram</button></div>`;
+}
+let tgPoll = null;
+async function tgBegin() {
+  try { const r = await tgStart(); S.tg = { nonce: r.nonce, url: r.url, until: Date.now() + r.expires_in * 1000 }; store('ancha_tg', S.tg); render(); tgWatch(); }
+  catch (err) { toast(friendlyError(err)); }
+}
+function tgWatch() {
+  if (tgPoll || !S.tg) return;
+  tgPoll = setInterval(async () => {
+    if (!S.tg || Date.now() > S.tg.until) { clearInterval(tgPoll); tgPoll = null; S.tg = null; store('ancha_tg', null); render(); return; }
+    try {
+      const r = await tgFinish(S.tg.nonce);
+      if (r && r.phone) {
+        clearInterval(tgPoll); tgPoll = null; S.tg = null; store('ancha_tg', null);
+        S.me = { phone: r.phone, name: r.name };
+        S.profile = { name: r.name || (S.profile && S.profile.name) || '', phone: localDigits(r.phone) }; store('ancha_profile', S.profile);
+        S.orders = null; S.points = null; S.pointsTried = false; toast('Phone verified'); render();
+      }
+    } catch (err) { if (err.status === 404) { clearInterval(tgPoll); tgPoll = null; S.tg = null; store('ancha_tg', null); render(); } }
+  }, 2500);
+}
+
 // ---------------- cancel, rate, report a problem ----------------
 const KINDS = [['wrong_item', 'Wrong drink or options'], ['missing_item', 'Something missing'], ['late', 'Very late'], ['damaged', 'Spilled or damaged'], ['rider', 'Problem with the rider'], ['other', 'Something else']];
 function starRow(name, val, label) {
@@ -509,20 +542,25 @@ function ordersView() {
   const label = { out_for_delivery: 'on the way', delivery_failed: 'delivery problem', completed: 'done' };
   return head + `<div class="pad">${S.orders.length ? S.orders.map((o) => `<div class="card"><div class="spread"><b class="num">${esc(o.code)}</b><span class="pill ${cls[o.status] || 'grey'}">${o.mode === 'delivery' ? 'Delivery · ' : ''}${esc(label[o.status] || o.status)}</span></div>
       <span class="muted small">${esc((o.order_items || []).map((i) => i.qty + '× ' + tr(i.name_snapshot)).join(' · '))}</span>
-      <div class="spread"><span class="muted small num">${esc(dateTimeOf(o.created_at))} · <b>${money(o.total_cents)}</b></span><div class="row">${['placed', 'accepted', 'preparing', 'ready', 'out_for_delivery', 'delivery_failed'].includes(o.status) ? `<button class="btn line sm" data-track="${esc(o.code)}">Track</button>` : ''}<button class="btn ghost sm" data-again="${esc(o.code)}">Order again</button></div></div></div>`).join('') : '<p class="empty">No orders on this phone yet. Your first drink is a tap away.</p>'}<span class="muted small">For your privacy, orders are kept on the phone that placed them.</span></div>`;
+      <div class="spread"><span class="muted small num">${esc(dateTimeOf(o.created_at))} · <b>${money(o.total_cents)}</b></span><div class="row">${['placed', 'accepted', 'preparing', 'ready', 'out_for_delivery', 'delivery_failed'].includes(o.status) ? `<button class="btn line sm" data-track="${esc(o.code)}">Track</button>` : ''}<button class="btn ghost sm" data-again="${esc(o.code)}">Order again</button></div></div></div>`).join('') : '<p class="empty">No orders on this phone yet. Your first drink is a tap away.</p>'}<span class="muted small">${S.me ? 'Showing every order of ' + esc(S.me.phone) + '.' : 'For your privacy, orders are kept on the phone that placed them.'}</span>${S.me ? '' : tgCard('See your orders on any phone.')}</div>`;
 }
 async function loadOrders() {
   const list = tokenList();
-  try { S.orders = list.length ? await myOrders(list.slice(0, 30)) : []; } catch (err) { S.orders = []; toast(friendlyError(err)); }
+  try {
+    S.orders = (S.me || list.length) ? await myOrders(list.slice(0, 30)) : [];
+    for (const o of S.orders) if (o.access_token) saveToken(o.code, o.access_token);   // signed in: orders from other phones open here too
+  } catch (err) { S.orders = []; toast(friendlyError(err)); }
   if (S.view === 'orders') render();
 }
 function rewardsView() {
   const head = `<div class="topbar"><h1>Rewards</h1></div>`;
   if (S.points === null && !S.pointsTried) loadPoints();
   return head + `<div class="pad"><div class="points"><span>Your points at An cha</span><strong class="num">${S.points === null ? '…' : S.points}</strong><span>1 point for every $1 you pay, added when you pick up your order.</span></div>
+    ${S.me ? '' : tgCard('Keep your points safe and use them on any phone.')}
     <div class="card"><b>Spend your points</b><span class="muted">Rewards to spend points on are coming soon. Your points are kept.</span></div></div>`;
 }
 async function loadPoints() {
+  if (S.me) { try { S.points = (await mePoints()).points; } catch { S.points = null; } S.pointsTried = true; if (['rewards', 'home'].includes(S.view)) render(); return; }
   const lt = latestToken();
   if (!lt) { S.points = 0; S.pointsTried = true; return; }
   if (S.pointsLoading) return;
@@ -534,6 +572,7 @@ async function loadPoints() {
 function accountView() {
   const b = S.branch; const days = [['mon', 'Mon'], ['tue', 'Tue'], ['wed', 'Wed'], ['thu', 'Thu'], ['fri', 'Fri'], ['sat', 'Sat'], ['sun', 'Sun']];
   return `<div class="topbar"><h1>Account</h1></div><div class="pad">
+    ${tgCard('Prove this number is yours: your orders and points follow you, and you get order updates in Telegram.')}
     <div class="card"><b>Your details</b>${contactForm('account')}<span class="muted small">Kept on this phone only. No password needed.</span></div>
     <div class="card"><b>About your data</b><span class="muted small">What we collect and why: <a href="/privacy">privacy policy</a> · <a href="/terms">terms of ordering</a></span></div>
     <div class="card"><b>Language</b><div class="seg"><button class="segbtn km" data-lang="km" aria-pressed="${S.lang === 'km'}"><b>ខ្មែរ</b></button><button class="segbtn" data-lang="en" aria-pressed="${S.lang === 'en'}"><b>English</b></button></div><span class="muted small">Khmer translation is in progress.</span></div>
@@ -560,6 +599,9 @@ document.addEventListener('click', async (e) => {
   if (el.hasAttribute('data-promo')) return applyPromo();
   if (d.mode) { keepContact(); S.mode = d.mode; S.error = ''; if (d.mode === 'pickup') dropMap('pin'); return render(); }
   if (el.hasAttribute('data-locate')) return locateMe();
+  if (el.hasAttribute('data-tgstart')) return tgBegin();
+  if (el.hasAttribute('data-tgcancel')) { S.tg = null; store('ancha_tg', null); if (tgPoll) { clearInterval(tgPoll); tgPoll = null; } return render(); }
+  if (el.hasAttribute('data-tglogout')) { try { await meLogout(); } catch (e) { /* signed out anyway */ } S.me = null; S.orders = null; S.points = null; S.pointsTried = false; toast('Signed out on this phone'); return render(); }
   if (el.hasAttribute('data-cancelorder')) {
     if (!S.confirmCancel) { S.confirmCancel = true; $app.innerHTML = trackView(); afterTrack(); setTimeout(() => { if (S.confirmCancel) { S.confirmCancel = false; if (S.view === 'track') { $app.innerHTML = trackView(); afterTrack(); } } }, 4000); return; }
     return orderDo('cancel', { reason: 'Cancelled by the customer' });
@@ -611,6 +653,10 @@ async function reorder(code) {
     S.branch = S.shop.branches[0];
     if (!S.branch) throw new Error('no_branch');
     S.sold = soldFor(S.shop, S.branch.id);
+    if (S.shop.telegram) {
+      try { S.me = await meInfo(); if (S.me) { S.profile = { name: S.me.name || (S.profile && S.profile.name) || '', phone: localDigits(S.me.phone) }; store('ancha_profile', S.profile); } } catch (e) { S.me = null; }
+      const pending = store('ancha_tg'); if (!S.me && pending && pending.until > Date.now()) { S.tg = pending; tgWatch(); }
+    }
     S.cart = S.cart.filter((l) => productById(l.product_id)); saveCart();
     const last = store('ancha_last_order');
     if (location.hash === '#orders') S.view = 'orders';

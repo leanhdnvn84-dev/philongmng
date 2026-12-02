@@ -2,7 +2,7 @@
 import { money, fmtRiel, tr, esc, friendlyError, adminMe, adminMenu, adminCreateProduct, adminUpdateProduct, adminDeleteProduct,
   adminUpdateOption, adminUpload, adminReport, adminPromos, adminCreatePromo, adminUpdatePromo, adminStore, adminUpdateStore,
   adminStaff, adminAddStaff, adminUpdateStaff, adminOrders, adminOrder, adminRiders, adminAddRider, adminUpdateRider, adminShifts, adminCustomers, adminCustomer, timeOf, dateTimeOf,
-  adminAudit, adminBackups, adminBackupNow, adminBlocked, adminBlock, adminUnblock, adminTickets, adminResolveTicket, adminRatings, adminDayCloses, adminChannels, adminSaveChannel } from './api.js';
+  adminTelegram, adminTelegramDo, adminAudit, adminBackups, adminBackupNow, adminBlocked, adminBlock, adminUnblock, adminTickets, adminResolveTicket, adminRatings, adminDayCloses, adminChannels, adminSaveChannel } from './api.js';
 import { makeMap, icons } from './map.js';
 
 const $app = document.getElementById('app');
@@ -11,7 +11,7 @@ const S = { me: null, sec: location.hash.replace('#', '') || 'overview', range: 
   of: { range: 'today', mode: '', status: '', q: '' }, olist: [], chRange: 'week', odetail: null, cf: { q: '', sort: 'recent' }, cdetail: null, clist: [], newRider: false, newPin: null, confirmPin: null, cashRange: 'week', storePin: null };
 const SECS = [['overview', 'Tổng quan'], ['orders', 'Đơn hàng'], ['customers', 'Khách hàng'], ['menu', 'Menu đồ uống'], ['options', 'Topping & tuỳ chọn'], ['promos', 'Mã khuyến mãi'],
   ['riders', 'Người giao'], ['cash', 'Đối soát tiền'], ['delivery', 'Cài đặt giao hàng'], ['feedback', 'Khiếu nại & đánh giá'], ['channels', 'Kênh bán'],
-  ['staff', 'Nhân viên'], ['store', 'Cửa hàng & giờ mở'], ['system', 'Nhật ký & sao lưu']];
+  ['telegram', 'Telegram'], ['staff', 'Nhân viên'], ['store', 'Cửa hàng & giờ mở'], ['system', 'Nhật ký & sao lưu']];
 const KIND_VI = { wrong_item: 'Sai món/tuỳ chọn', missing_item: 'Thiếu món', late: 'Giao/làm quá chậm', damaged: 'Đổ, hỏng', rider: 'Về người giao', other: 'Khác' };
 const CH_VI = { grab: 'GrabFood', foodpanda: 'foodpanda', walk_in: 'Bán tại quầy', other: 'Khác' };
 const ppToday = () => new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
@@ -21,7 +21,7 @@ const FAIL_VI = { not_answering: 'không nghe máy', wrong_address: 'sai địa 
 const stPill = (s) => { const [l, c] = ST_VI[s] || [s, 'grey']; return `<span class="pill ${c}">${l}</span>`; };
 const DAYS = [['mon', 'Thứ 2'], ['tue', 'Thứ 3'], ['wed', 'Thứ 4'], ['thu', 'Thứ 5'], ['fri', 'Thứ 6'], ['sat', 'Thứ 7'], ['sun', 'Chủ nhật']];
 const ROLES = { owner: 'Chủ quán', manager: 'Quản lý', barista: 'Barista' };
-const VI_ERR = { already_resolved: 'Khiếu nại này đã được xử lý.', already_closed: 'Hôm nay đã chốt két.', shift_open: 'Người giao chưa kết thúc ca.', already_confirmed: 'Ca này đã được xác nhận.', bad_input: 'Thông tin chưa hợp lệ, kiểm tra lại các ô.', duplicate: 'Đã tồn tại, hãy dùng tên hoặc mã khác.', forbidden: 'Tài khoản này không có quyền làm việc này.', bad_file_type: 'Chỉ nhận ảnh JPG, PNG hoặc WebP.', file_too_large: 'Ảnh lớn hơn 2 MB.', cannot_change_self: 'Bạn không thể tự gỡ quyền chủ quán của mình.', network: 'Mất kết nối mạng, thử lại.', not_staff: 'Email này chưa được thêm làm nhân viên.' };
+const VI_ERR = { telegram_token_missing: 'Chưa có token. Làm bước 1–2 bên dưới trước.', telegram_token_invalid: 'Telegram không nhận token này. Kiểm tra lại token trong Cloudflare.', telegram_webhook_failed: 'Telegram chưa kết nối được tới app, thử lại sau 1 phút.', telegram_not_linked: 'Chưa liên kết nhóm/chat này.', already_resolved: 'Khiếu nại này đã được xử lý.', already_closed: 'Hôm nay đã chốt két.', shift_open: 'Người giao chưa kết thúc ca.', already_confirmed: 'Ca này đã được xác nhận.', bad_input: 'Thông tin chưa hợp lệ, kiểm tra lại các ô.', duplicate: 'Đã tồn tại, hãy dùng tên hoặc mã khác.', forbidden: 'Tài khoản này không có quyền làm việc này.', bad_file_type: 'Chỉ nhận ảnh JPG, PNG hoặc WebP.', file_too_large: 'Ảnh lớn hơn 2 MB.', cannot_change_self: 'Bạn không thể tự gỡ quyền chủ quán của mình.', network: 'Mất kết nối mạng, thử lại.', not_staff: 'Email này chưa được thêm làm nhân viên.' };
 const viErr = (err) => VI_ERR[err && err.key] || friendlyError(err);
 const dollars = (c) => (c / 100).toFixed(2);
 const toCents = (v) => { const n = Number(String(v).replace(',', '.')); return Number.isFinite(n) ? Math.round(n * 100) : NaN; };
@@ -35,7 +35,7 @@ function shell(inner) {
 }
 async function render() {
   location.hash = S.sec;
-  const views = { overview, orders, customers, feedback, channels, system, menu, options, promos, riders, cash, delivery, staff, store };
+  const views = { overview, orders, customers, feedback, channels, system, telegram, menu, options, promos, riders, cash, delivery, staff, store };
   try { $app.innerHTML = shell(await (views[S.sec] || overview)()); if (S.sec === 'delivery') mountStoreMap(); }
   catch (err) { if (err.key === 'access_redirect') return signIn(); $app.innerHTML = shell(`<div class="err">${esc(viErr(err))}</div>`); }
   $layer.innerHTML = S.edit ? editor() : '';
@@ -199,6 +199,23 @@ async function channels() {
     <div class="tablewrap"><table><thead><tr><th>Ngày</th><th>Kênh</th><th style="text-align:right">Đơn</th><th style="text-align:right">Doanh thu</th><th style="text-align:right">Thực nhận</th></tr></thead><tbody>
       ${r.rows.map((x) => `<tr><td class="num">${esc(x.day)}</td><td>${esc(CH_VI[x.channel] || x.channel)}</td><td class="num" style="text-align:right">${x.orders}</td><td class="num" style="text-align:right">${money(x.gross_cents)}</td><td class="num" style="text-align:right">${money(x.net_cents)}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">Chưa nhập ngày nào.</td></tr>'}
     </tbody></table></div>`;
+}
+
+// ---------- Telegram ----------
+async function telegram() {
+  const s = await adminTelegram();
+  const step = (n, done, title, body) => `<div class="panel tgstep ${done ? 'done' : ''}"><h2><span class="pill ${done ? 'ok' : 'grey'}">${done ? '✓ xong' : 'Bước ' + n}</span> ${title}</h2>${body}</div>`;
+  const linkBox = (purpose, label, where) => `${S.tgCode && S.tgCode.purpose === purpose ? `<div class="pinbox"><b>Gửi lệnh này ${where}: <span class="num">/link ${esc(S.tgCode.code)}</span></b><span class="small">Mã dùng 1 lần, hết hạn sau 15 phút.</span></div>` : ''}
+    <div class="row" style="flex-wrap:wrap"><button class="btn line sm" data-tglink="${purpose}">${(purpose === 'counter' ? s.counter_linked : s.owner_linked) ? 'Liên kết lại' : 'Tạo mã liên kết'}</button>
+    ${(purpose === 'counter' ? s.counter_linked : s.owner_linked) ? `<button class="btn ghost sm" data-tgtest="${purpose}">Gửi tin thử</button><button class="btn ghost sm" data-tgunlink="${purpose}">Bỏ liên kết</button>` : ''}</div>`;
+  return `<div class="mhead"><h1>Telegram</h1></div>
+    <p class="muted small">Bot dùng để: khách xác minh số điện thoại (thay OTP, miễn phí), báo đơn mới vào nhóm quầy, gửi khiếu nại, lệch két và lỗi hệ thống cho chủ quán. Token của bot chỉ nằm trong Cloudflare, không ai thấy trong app.</p>
+    ${step(1, s.token_set, 'Tạo bot', `<ol class="small"><li>Mở Telegram, tìm <b>@BotFather</b> (có dấu xác minh xanh), bấm Start.</li><li>Gửi <b>/newbot</b>. Đặt tên hiển thị, ví dụ <i>An cha 安茶</i>.</li><li>Đặt username kết thúc bằng <b>bot</b>, ví dụ <i>ancha_order_bot</i>.</li><li>BotFather trả về một <b>token</b> dạng <span class="num">123456789:AA…</span>. Không gửi token này cho ai, kể cả qua chat.</li></ol>`)}
+    ${step(2, s.token_set, 'Dán token vào Cloudflare', `<ol class="small"><li>Vào <b>dash.cloudflare.com</b> → Workers &amp; Pages → <b>camnow</b> → Settings → Variables and Secrets.</li><li>Bấm <b>Add</b>, chọn loại <b>Secret</b>, tên <b class="num">TELEGRAM_BOT_TOKEN</b>, giá trị là token ở bước 1. Bấm Deploy.</li><li>Quay lại trang này và tải lại.</li></ol>${s.token_set ? '' : '<div class="err">Chưa thấy token trong Cloudflare.</div>'}`)}
+    ${step(3, !!s.bot, 'Kết nối bot với app', s.token_set ? `<span class="small">${s.bot ? 'Bot: <b>@' + esc(s.bot) + '</b>. Bấm lại nếu đổi token.' : 'Một lần duy nhất.'}</span><button class="btn" data-tgsetup ${S.me.role === 'owner' ? '' : 'disabled'}>Kết nối bot</button>` : '<span class="muted small">Làm bước 2 trước.</span>')}
+    ${step(4, s.counter_linked, 'Nhóm Telegram của quầy', s.bot ? `<span class="small">Tạo nhóm Telegram cho nhân viên quầy, thêm <b>@${esc(s.bot)}</b> vào nhóm, rồi gửi mã liên kết vào nhóm. Đơn mới, giao thất bại, đơn tự huỷ sẽ hiện trong nhóm.</span>${linkBox('counter', 'quầy', 'vào nhóm quầy')}` : '<span class="muted small">Làm bước 3 trước.</span>')}
+    ${step(5, s.owner_linked, 'Tin riêng cho chủ quán', s.bot ? `<span class="small">Mở chat riêng với <b>@${esc(s.bot)}</b>, bấm Start, rồi gửi mã. Khiếu nại, lệch két, lỗi hệ thống sẽ gửi vào đây.</span>${linkBox('owner', 'chủ quán', 'trong chat riêng với bot')}` : '<span class="muted small">Làm bước 3 trước.</span>')}
+    ${s.bot ? '<p class="small">Khách sẽ thấy nút <b>Verify with Telegram</b> ở Account, Orders và Rewards. Khách đã xác minh nhận cập nhật đơn qua Telegram.</p>' : ''}`;
 }
 
 // ---------- audit, backups, blocked numbers ----------
@@ -434,6 +451,10 @@ document.addEventListener('click', async (e) => {
     if (d.rideract) { const on = t.getAttribute('aria-checked') !== 'true'; await adminUpdateRider(d.rideract, { is_active: on }); t.setAttribute('aria-checked', String(on)); toast(on ? 'Đã bật' : 'Đã tắt, máy người này bị đăng xuất'); return; }
     if (d.cashrange) { S.cashRange = d.cashrange; return render(); }
     if (d.chrange) { S.chRange = d.chrange; return render(); }
+    if (t.hasAttribute('data-tgsetup')) { t.disabled = true; const r = await adminTelegramDo('setup'); toast('Đã kết nối @' + r.bot); return render(); }
+    if (d.tglink) { const r = await adminTelegramDo('link', { purpose: d.tglink }); S.tgCode = { purpose: d.tglink, code: r.code }; return render(); }
+    if (d.tgtest) { await adminTelegramDo('test', { purpose: d.tgtest }); toast('Đã gửi tin thử'); return; }
+    if (d.tgunlink) { await adminTelegramDo('unlink', { purpose: d.tgunlink }); toast('Đã bỏ liên kết'); return render(); }
     if (t.hasAttribute('data-backup')) { t.disabled = true; const r = await adminBackupNow(); toast(`Đã sao lưu ${r.rows} dòng`); return render(); }
     if (d.unblock) { await adminUnblock(d.unblock); toast('Đã bỏ chặn'); return render(); }
     if (t.hasAttribute('data-ocsv')) {

@@ -178,7 +178,7 @@ check('order item name stored as JSON once', JSON.parse(q1(`select name_snapshot
   check('tracking by phone number is refused', (await api('GET', `/api/orders/${order1.code}?phone=${encodeURIComponent(phone)}`)).status === 404);
   check('tracking with a wrong token is refused', (await api('GET', `/api/orders/${order1.code}?t=${'A'.repeat(32)}`)).status === 404);
   check('token of order 1 does not open order 2', (await api('GET', `/api/orders/${order2.code}?t=${T}`)).status === 404);
-  check('old phone listing route is gone', (await api('GET', `/api/me/orders?phone=${encodeURIComponent(phone)}`)).status === 404);
+  { const r = await api('GET', `/api/me/orders?phone=${encodeURIComponent(phone)}`); check('old phone listing returns no data', [401, 404].includes(r.status) && !Array.isArray(await r.json())); }
   check('points by phone are refused', (await api('GET', `/api/points?phone=${encodeURIComponent(phone)}`)).status === 404);
   const rq = await (await api('GET', `/api/orders/${order1.code}/reorder?t=${T}`)).json();
   check('reorder returns product and option ids', rq.items[0].product_id === pearl && rq.items[0].option_ids.length === 3 && rq.items[0].qty === 2, JSON.stringify(rq));

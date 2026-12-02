@@ -1,0 +1,22 @@
+// Staging has no bot token: the admin Telegram page must show the setup steps, the customer app no Telegram button, webhook refuses strangers.
+const { chromium } = require('playwright'); const crypto = require('crypto'); const fs = require('fs');
+const BASE = 'https://camnow-staging.leanhdnvn84.workers.dev'; const KEY = fs.readFileSync(process.argv[2], 'utf8');
+const b64u = (b) => Buffer.from(b).toString('base64url');
+const jwt = (email) => { const h = b64u(JSON.stringify({ alg: 'RS256', kid: 'e2e' })), p = b64u(JSON.stringify({ email, aud: ['aud-staging'], exp: Math.floor(Date.now() / 1000) + 3600 })); return h + '.' + p + '.' + b64u(crypto.sign('sha256', Buffer.from(h + '.' + p), KEY)); };
+let pass = 0, fail = 0; const ok = (c, n, x = '') => { if (c) { pass++; console.log('PASS', n); } else { fail++; console.log('FAIL', n, x); } };
+(async () => { const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'], proxy: { server: process.env.HTTPS_PROXY } });
+  const ctx = await b.newContext({ viewport: { width: 1280, height: 900 }, extraHTTPHeaders: { 'Cf-Access-Jwt-Assertion': jwt('leanhdnvn84@gmail.com') } });
+  await ctx.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+  const a = await ctx.newPage(); const errs = []; a.on('pageerror', (e) => errs.push(e.message));
+  await a.goto(BASE + '/admin#telegram'); await a.waitForSelector('text=@BotFather', { timeout: 20000 });
+  ok((await a.locator('.main').innerText()).includes('TELEGRAM_BOT_TOKEN'), 'admin Telegram page shows the 5 steps and the secret name');
+  ok(await a.locator('text=Chưa thấy token trong Cloudflare').count() === 1, 'admin page says the token is not set yet');
+  await a.screenshot({ path: __dirname + '/tg-admin.png', fullPage: true });
+  const c = await (await b.newContext({ viewport: { width: 390, height: 844 } })).newPage(); c.on('pageerror', (e) => errs.push(e.message));
+  await c.goto(BASE + '/#'); await c.waitForSelector('.pitem', { timeout: 30000 }); await c.click('button[data-go="account"]');
+  ok(await c.locator('[data-tgstart]').count() === 0, 'customer app hides Telegram while there is no bot');
+  const hook = await ctx.request.post(BASE + '/api/telegram/webhook', { data: { message: { chat: { id: 1 }, text: '/start' } } });
+  ok(hook.status() === 403, 'webhook refuses calls without the secret');
+  const st = await ctx.request.post(BASE + '/api/auth/telegram/start'); ok(st.status() === 503, 'verification start says unavailable');
+  ok(errs.length === 0, 'no page errors', errs.join(' | '));
+  console.log(`\nTelegram page e2e: ${pass} passed, ${fail} failed`); await b.close(); process.exit(fail ? 1 : 0); })();

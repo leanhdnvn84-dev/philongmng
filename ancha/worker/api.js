@@ -2,6 +2,7 @@
 // Env: DB (D1 binding), TURNSTILE_SECRET and ORDER_TOKEN_SECRET (secrets), ACCESS_TEAM_DOMAIN and ACCESS_AUD (vars, for staff),
 //      MERCHANT_SLUG (var), RL_* (rate limit bindings). Without ACCESS_* every staff route refuses (fail closed);
 //      without ORDER_TOKEN_SECRET no customer can read an order (fail closed).
+//      Optional: TELEGRAM_BOT_TOKEN + TELEGRAM_WEBHOOK_SECRET (secrets) turn on the Telegram bot.
 const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' };
 const MAX_OPEN_ORDERS_PER_PHONE = 5;
 const CAN_MOVE = {            // from -> allowed next states (cancel handled separately)
@@ -25,7 +26,7 @@ const rule = (key) => { throw new RuleError(key); };
 
 function dbError(err) {
   if (err instanceof RuleError) {
-    const st = { forbidden: 403, not_found: 404, not_staff: 403, branch_required: 400, server_error: 500, already_closed: 409, already_rated: 409, already_resolved: 409 }[err.key] || 400;
+    const st = { forbidden: 403, not_found: 404, not_staff: 403, branch_required: 400, server_error: 500, already_closed: 409, already_rated: 409, already_resolved: 409, telegram_unavailable: 503 }[err.key] || 400;
     return fail(st, err.key);
   }
   if (/UNIQUE/i.test(String(err && err.message))) return fail(409, 'duplicate');
@@ -149,7 +150,7 @@ const readAll = async (env, stmts) => (await env.DB.batch(stmts.map(([sql, ...a]
 async function getMenu(env, url) {
   const m = await merchantBySlug(env, url.searchParams.get('slug') || env.MERCHANT_SLUG);
   if (!m) return fail(404, 'shop_not_found');
-  const [brs, shiftRows_, cats, prods, pog, opts, soldOut] = await readAll(env, [
+  const [brs, shiftRows_, cats, prods, pog, opts, soldOut, tgRows] = await readAll(env, [
     [`select * from branches where merchant_id = ? order by name`, m.id],
     [`select s.branch_id, count(*) n from rider_shifts s join riders r on r.id = s.rider_id where s.ended_at is null and r.is_active = 1 and r.merchant_id = ? group by s.branch_id`, m.id],
     [`select * from categories where merchant_id = ? and is_active = 1 order by sort`, m.id],
@@ -158,7 +159,8 @@ async function getMenu(env, url) {
       from product_option_groups pog join option_groups g on g.id = pog.group_id where g.merchant_id = ? order by pog.sort`, m.id],
     [`select o.id, o.group_id, o.name, o.price_delta_cents, o.sort, o.image_key from options o
       join option_groups g on g.id = o.group_id where g.merchant_id = ? and o.is_active = 1 order by o.sort`, m.id],
-    [`select s.branch_id, s.product_id, s.option_id from branch_sold_out s join branches b on b.id = s.branch_id where b.merchant_id = ?`, m.id]
+    [`select s.branch_id, s.product_id, s.option_id from branch_sold_out s join branches b on b.id = s.branch_id where b.merchant_id = ?`, m.id],
+    [`select value from settings where key = 'tg_bot_username'`]
   ]);
   const onShift = Object.fromEntries(shiftRows_.map((r) => [r.branch_id, r.n]));
   const branches = brs.map((b) => ({ id: b.id, name: b.name, address: b.address, phone: b.phone, is_open: !!b.is_open, accepts_pickup: !!b.accepts_pickup,
@@ -173,7 +175,8 @@ async function getMenu(env, url) {
       id: r.id, name: J(r.name), kind: r.kind, required: !!r.required, max_select: r.max_select, options: byGroup[r.id] || []
     });
   }
-  return json({ merchant: { id: m.id, slug: m.slug, name: m.name }, branches, categories, products, groupsByProduct, soldOut });
+  return json({ merchant: { id: m.id, slug: m.slug, name: m.name }, branches, categories, products, groupsByProduct, soldOut,
+    telegram: env.TELEGRAM_BOT_TOKEN && tgRows[0] ? tgRows[0].value : null });
 }
 
 // ---------- ordering ----------
@@ -241,12 +244,14 @@ async function nextOrderCode(env) {
   return 'AC' + String(r.value).padStart(6, '0');
 }
 
-async function placeOrder(request, env) {
+async function placeOrder(request, env, ctx) {
   if (!env.ORDER_TOKEN_SECRET) return fail(500, 'server_error');    // never take an order the customer could not follow
   const body = await readJson(request);
   if (!body) return fail(400, 'bad_json');
   if (!(await verifyTurnstile(env, body.turnstile, request.headers.get('CF-Connecting-IP')))) return fail(403, 'turnstile_failed');
-  const phone = normalisePhone(body.phone);
+  // a customer verified with Telegram always orders with their verified number
+  const sess = env.TELEGRAM_BOT_TOKEN ? await customerFor(request, env) : null;
+  const phone = sess ? sess.phone : normalisePhone(body.phone);
   if (!phone) return fail(400, 'bad_phone');
   const name = String(body.name || '').trim().slice(0, 60);
   if (!name) return fail(400, 'name_required');
@@ -332,6 +337,10 @@ async function placeOrder(request, env) {
       stmts.push(env.DB.prepare(`update promo_codes set used_count = used_count + 1 where id = ?`).bind(promo.id));
     }
     await env.DB.batch(stmts);   // one transaction: order, items, event, promo use
+    if (env.TELEGRAM_BOT_TOKEN) {
+      const n = lines.reduce((a, l) => a + l.qty, 0);
+      await bg(ctx, notify(env, 'counter', `🧋 <b>New order ${code}</b>\n${mode === 'delivery' ? `Delivery ${quote.km} km` : scheduledAt ? 'Pick up at ' + new Date(Date.parse(scheduledAt) + 7 * 3600000).toISOString().slice(11, 16) : 'Pick up now'} · ${n} drink${n > 1 ? 's' : ''} · ${usd(sub - disc + fee)}\n${htmlEsc(customer.full_name || name)}${sess ? ' ✔︎' : ''}`));
+    }
     return json(await orderSummary(env, orderId), 201);
   } catch (err) {
     if (err instanceof RuleError) return dbError(err);
@@ -559,7 +568,7 @@ const RIDER_ORDER_COLS = `id, code, status, rider_seen_at, contact_name, contact
   delivery_lat, delivery_lng, delivery_km, delivery_fee_cents, assigned_at, picked_up_at, delivered_at, fail_reason, cash_collected_cents, delivery_code_attempts`;
 
 // one transition for rider and counter: guarded on the current status, event and ledger only if the row changed
-async function moveOrder(env, o, next, actor, note, extraSql = '', extraArgs = []) {
+async function moveOrder(env, o, next, actor, note, extraSql = '', extraArgs = [], ctx = null) {
   const ts = now();
   const commission = next === 'completed' ? Math.floor(o.subtotal_cents * o.commission_bps / 10000) : o.commission_cents;
   const stmts = [
@@ -574,10 +583,11 @@ async function moveOrder(env, o, next, actor, note, extraSql = '', extraArgs = [
   }
   const res = await env.DB.batch(stmts);
   if (res[0].meta && res[0].meta.changes === 0) rule('bad_transition:concurrent');
+  if (env.TELEGRAM_BOT_TOKEN && actor !== 'customer') await bg(ctx, tellCustomer(env, o, next));
   return ts;
 }
 
-async function riderRoute(request, env, url, parts) {
+async function riderRoute(request, env, url, parts, ctx) {
   const m = request.method, what = parts[1];
   if (m === 'POST' && what === 'login') return riderLogin(request, env);
   const r = await riderFor(request, env);
@@ -665,7 +675,7 @@ async function riderRoute(request, env, url, parts) {
         const shift = await openShift(env, r.id);
         if (!shift) rule('no_shift');
         const ts = now();
-        await moveOrder(env, o, 'out_for_delivery', actor, null, ', picked_up_at = ?, shift_id = ?', [ts, shift.id]);
+        await moveOrder(env, o, 'out_for_delivery', actor, null, ', picked_up_at = ?, shift_id = ?', [ts, shift.id], ctx);
         if (okCoord(b.lat, b.lng)) await exec(env, `insert into rider_locations (rider_id, lat, lng, at) values (?, ?, ?, ?)
           on conflict(rider_id) do update set lat = excluded.lat, lng = excluded.lng, at = excluded.at`, r.id, b.lat, b.lng, ts);
         return json({ id: o.id, status: 'out_for_delivery' });
@@ -680,7 +690,7 @@ async function riderRoute(request, env, url, parts) {
         const cash = o.payment_method === 'cash' ? o.total_cents : 0;
         const where = okCoord(b.lat, b.lng) ? `at ${b.lat.toFixed(5)},${b.lng.toFixed(5)}` : null;
         const br = await one(env, `select * from branches where id = ?`, o.branch_id);
-        await moveOrder(env, o, 'completed', actor, where, ', delivered_at = ?, cash_collected_cents = ?, rider_pay_cents = ?', [now(), cash, riderPay(br, o)]);
+        await moveOrder(env, o, 'completed', actor, where, ', delivered_at = ?, cash_collected_cents = ?, rider_pay_cents = ?', [now(), cash, riderPay(br, o)], ctx);
         return json({ id: o.id, status: 'completed', cash_collected_cents: cash });
       }
       if (act === 'fail') {
@@ -688,8 +698,9 @@ async function riderRoute(request, env, url, parts) {
         const reason = FAIL_REASONS.includes(b.reason) ? b.reason : null;
         if (!reason) return fail(400, 'bad_input');
         const note = b.note ? String(b.note).slice(0, 200) : null;
-        await moveOrder(env, o, 'delivery_failed', actor, reason + (note ? ': ' + note : ''), ', fail_reason = ?', [reason]);
+        await moveOrder(env, o, 'delivery_failed', actor, reason + (note ? ': ' + note : ''), ', fail_reason = ?', [reason], ctx);
         if (reason === 'not_answering') await autoBlock(env, o);
+        if (env.TELEGRAM_BOT_TOKEN) await bg(ctx, notify(env, 'counter', `⚠️ <b>${o.code} not delivered</b>: ${htmlEsc(reason.replace(/_/g, ' '))} · ${htmlEsc(r.name)}\nCall the customer: ${htmlEsc(o.contact_phone)}`));
         return json({ id: o.id, status: 'delivery_failed' });
       }
     }
@@ -714,7 +725,7 @@ async function shiftRows(env, where, ...args) {
 }
 
 // ---------- staff (Cloudflare Access + staff row) ----------
-async function storeRoute(request, env, url, parts) {
+async function storeRoute(request, env, url, parts, ctx) {
   const email = await accessEmail(request, env);
   const staff = await staffFor(env, email);
   if (!staff) return fail(403, 'not_staff');
@@ -833,6 +844,7 @@ async function storeRoute(request, env, url, parts) {
       const res = await env.DB.batch(stmts);
       if (res[0].meta && res[0].meta.changes === 0) rule('bad_transition:concurrent');
       if (next === 'cancelled') { await exec(env, `update orders set cancelled_by = 'shop' where id = ?`, o.id); await releasePromo(env, o); }
+      if (env.TELEGRAM_BOT_TOKEN) await bg(ctx, tellCustomer(env, o, next));
       return json(await one(env, `select id, code, status from orders where id = ?`, o.id));
     } catch (err) { return dbError(err); }
   }
@@ -852,6 +864,7 @@ async function storeRoute(request, env, url, parts) {
           values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, crypto.randomUUID(), branch, s.day, s.pickup_cash_cents, s.rider_cash_cents, s.refunds_cents, s.expected_cents,
           b.counted_cents, b.note ? String(b.note).slice(0, 200) : null, email, now());
         await audit(env, staff.merchant_id, email, 'close day', s.day, JSON.stringify({ expected: s.expected_cents, counted: b.counted_cents }));
+        if (env.TELEGRAM_BOT_TOKEN && b.counted_cents !== s.expected_cents) await bg(ctx, notify(env, 'owner', `💵 Day ${s.day} closed by ${htmlEsc(email)}: expected ${usd(s.expected_cents)}, counted ${usd(b.counted_cents)} (${b.counted_cents > s.expected_cents ? '+' : '−'}${usd(Math.abs(b.counted_cents - s.expected_cents))})${b.note ? '\n“' + htmlEsc(b.note) + '”' : ''}`));
         return json({ day: s.day, difference_cents: b.counted_cents - s.expected_cents });
       }
     }
@@ -1203,6 +1216,7 @@ async function adminInner(request, env, url, parts, staff) {
       return json(await shiftRows(env, `r.merchant_id = ? and s.started_at >= ?`, mid, from));
     }
 
+    if (what === 'telegram') return await telegramAdmin(request, env, url, parts, staff);
     if (what === 'audit' && m === 'GET') {
       const days = Math.min(90, Math.max(1, Number(url.searchParams.get('days')) || 30));
       return json(await many(env, `select actor, action, target, detail, created_at from audit_log where merchant_id = ? and created_at >= ? order by id desc limit 300`,
@@ -1419,7 +1433,7 @@ function riderPay(branch, o) {
 }
 
 // ---------- customer actions on their own order (token) ----------
-async function customerAction(request, env, url, code, act) {
+async function customerAction(request, env, url, code, act, ctx) {
   const o = await orderByToken(env, code, url.searchParams.get('t'));
   if (!o) return fail(404, 'not_found');
   const b = (await readJson(request)) || {};
@@ -1449,6 +1463,7 @@ async function customerAction(request, env, url, code, act) {
       if (open.n >= 3) rule('too_many_tickets');
       const id = crypto.randomUUID();
       await exec(env, `insert into tickets (id, order_id, kind, message) values (?, ?, ?, ?)`, id, o.id, kind, message);
+      if (env.TELEGRAM_BOT_TOKEN) await bg(ctx, notify(env, 'owner', `📝 <b>Complaint on ${o.code}</b> (${kind.replace(/_/g, ' ')})\n“${htmlEsc(message)}”\n${htmlEsc(o.contact_name)} · ${htmlEsc(o.contact_phone)}`));
       return json({ id }, 201);
     }
     return fail(404, 'no_route');
@@ -1492,6 +1507,7 @@ export async function runCron(env, cron) {
       await moveOrder(env, o, 'cancelled', 'system', 'not accepted in time', ', cancel_reason = ?, cancelled_by = ?', ['The shop could not accept your order in time. Nothing to pay.', 'system']);
       await releasePromo(env, o);
       out.cancelled++;
+      if (env.TELEGRAM_BOT_TOKEN) await notify(env, 'counter', `⏰ ${o.code} was cancelled automatically: nobody accepted it in ${AUTO_CANCEL_MIN} minutes.`);
     } catch (e) { /* someone accepted it meanwhile */ }
   }
   // 2. shifts left open an hour after closing (or from an earlier day), when the rider carries nothing
@@ -1535,8 +1551,214 @@ export async function backupNow(env) {
   return { key, bytes: body.length, rows };
 }
 
+// ---------- Telegram bot ----------
+// Secrets: TELEGRAM_BOT_TOKEN (pasted by the owner in the Cloudflare dashboard, never in code or chat),
+// TELEGRAM_WEBHOOK_SECRET (Telegram sends it back in a header, so only Telegram can call the webhook).
+// Without the token every Telegram feature is simply off.
+const CUSTOMER_COOKIE = 'ancha_c', CUSTOMER_DAYS = 180, LOGIN_MIN = 10;
+async function tg(env, method, body) {
+  if (!env.TELEGRAM_BOT_TOKEN) return null;
+  try {
+    const r = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/${method}`,
+      { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) });
+    const j = await r.json();
+    if (!j.ok) console.error('telegram', method, j.description);
+    return j;
+  } catch (e) { console.error('telegram', method, e && e.message); return null; }
+}
+const getSetting = async (env, k) => { const r = await one(env, `select value from settings where key = ?`, k); return r ? r.value : null; };
+const setSetting = (env, k, v) => exec(env, `insert into settings (key, value, updated_at) values (?, ?, ?)
+  on conflict(key) do update set value = excluded.value, updated_at = excluded.updated_at`, k, v, now());
+const delSetting = (env, k) => exec(env, `delete from settings where key = ?`, k);
+const htmlEsc = (s) => String(s ?? '').replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+const usd = (c) => '$' + (Number(c || 0) / 100).toFixed(2);
+// run after the response when the platform allows it; in tests (no ctx) run now
+async function bg(ctx, p) { const q = Promise.resolve(p).catch((e) => console.error('background', e && e.message)); if (ctx && ctx.waitUntil) ctx.waitUntil(q); else await q; }
+async function notify(env, who, text) {
+  const chat = await getSetting(env, 'tg_chat_' + who);
+  if (chat) await tg(env, 'sendMessage', { chat_id: chat, text, parse_mode: 'HTML', disable_web_page_preview: true });
+}
+// at most one error alert every 10 minutes, so a broken night does not flood the owner's phone
+export async function alertOwner(env, text) {
+  if (!env.TELEGRAM_BOT_TOKEN) return;
+  const last = await getSetting(env, 'tg_alert_last');
+  if (last && Date.now() - Date.parse(last) < 600000) return;
+  await setSetting(env, 'tg_alert_last', now());
+  await notify(env, 'owner', '🚨 ' + text);
+}
+// order updates to customers who verified with Telegram (they started the bot, so the bot may write to them)
+const STATUS_MSG = { accepted: 'The shop accepted your order {c}.', ready: 'Your order {c} is ready at the counter.', out_for_delivery: 'Your order {c} is on the way.',
+  completed: 'Order {c} done. Thank you! 🧋', cancelled: 'Order {c} was cancelled.', delivery_failed: 'We could not deliver {c}. The shop will call you.' };
+async function tellCustomer(env, o, next) {
+  if (!STATUS_MSG[next] || (next === 'ready' && o.mode === 'delivery')) return;
+  const c = await one(env, `select telegram_chat_id from customers where id = ?`, o.customer_id);
+  if (c && c.telegram_chat_id) await tg(env, 'sendMessage', { chat_id: c.telegram_chat_id, text: STATUS_MSG[next].replace('{c}', o.code) });
+}
+
+async function customerFor(request, env) {
+  const token = cookieValue(request, CUSTOMER_COOKIE);
+  if (!token || !/^[0-9a-f]{64}$/.test(token)) return null;
+  return one(env, `select c.* from customer_sessions s join customers c on c.id = s.customer_id where s.token_hash = ? and s.expires_at > ?`, await sha256Hex(token), now());
+}
+const customerCookie = (token, maxAge) => `${CUSTOMER_COOKIE}=${token}; Path=/api; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
+
+async function telegramAuth(request, env, url, parts) {
+  const m = request.method, step = parts[2];
+  if (m === 'POST' && step === 'start') {
+    const bot = env.TELEGRAM_BOT_TOKEN ? await getSetting(env, 'tg_bot_username') : null;
+    if (!bot) return fail(503, 'telegram_unavailable');
+    const nonce = randHex(16);
+    await exec(env, `insert into tg_logins (nonce_hash, expires_at) values (?, ?)`, await sha256Hex(nonce), new Date(Date.now() + LOGIN_MIN * 60000).toISOString());
+    return json({ nonce, url: `https://t.me/${bot}?start=${nonce}`, expires_in: LOGIN_MIN * 60 });
+  }
+  if (m === 'POST' && step === 'finish') {
+    const b = await readJson(request);
+    const nonce = String((b && b.nonce) || '');
+    if (!/^[0-9a-f]{32}$/.test(nonce)) return fail(404, 'not_found');
+    const h = await sha256Hex(nonce);
+    const l = await one(env, `select * from tg_logins where nonce_hash = ? and expires_at > ?`, h, now());
+    if (!l) return fail(404, 'not_found');
+    if (l.status === 'pending') return json({ pending: true }, 202);
+    if (l.status !== 'verified') return fail(404, 'not_found');
+    const used = await exec(env, `update tg_logins set status = 'used' where nonce_hash = ? and status = 'verified'`, h);
+    if (used.meta && used.meta.changes === 0) return fail(404, 'not_found');           // one session per verification
+    const c = await one(env, `insert into customers (id, phone, full_name, verified_at, telegram_chat_id) values (?, ?, ?, ?, ?)
+      on conflict(phone) do update set verified_at = excluded.verified_at, telegram_chat_id = excluded.telegram_chat_id,
+        full_name = coalesce(customers.full_name, excluded.full_name) returning *`, crypto.randomUUID(), l.phone, l.name || null, now(), l.chat_id);
+    const token = randHex(32);
+    await exec(env, `insert into customer_sessions (token_hash, customer_id, expires_at) values (?, ?, ?)`,
+      await sha256Hex(token), c.id, new Date(Date.now() + CUSTOMER_DAYS * 86400000).toISOString());
+    return new Response(JSON.stringify({ phone: c.phone, name: c.full_name }), { status: 200,
+      headers: { ...JSON_HEADERS, 'set-cookie': customerCookie(token, CUSTOMER_DAYS * 86400) } });
+  }
+  return fail(404, 'no_route');
+}
+
+async function meRoute(request, env, url, parts) {
+  const c = await customerFor(request, env);
+  if (request.method === 'POST' && parts[1] === 'orders') {
+    if (c) {   // verified customer: every order of this phone, with the tokens to open them on this device
+      const rows = await many(env, `select id, code, status, mode, total_cents, created_at from orders where customer_id = ? order by created_at desc limit 30`, c.id);
+      const items = rows.length ? await many(env, `select order_id, name_snapshot, qty from order_items where order_id in (${rows.map(() => '?').join(',')})`, ...rows.map((o) => o.id)) : [];
+      const out = [];
+      for (const o of rows) out.push({ code: o.code, status: o.status, mode: o.mode, total_cents: o.total_cents, created_at: o.created_at, access_token: await orderToken(env, o.id),
+        order_items: items.filter((i) => i.order_id === o.id).map((i) => ({ name_snapshot: J(i.name_snapshot), qty: i.qty })) });
+      return json(out);
+    }
+    return myOrders(request, env);
+  }
+  if (!c) return fail(401, 'not_signed_in');
+  if (request.method === 'GET' && !parts[1]) return json({ phone: c.phone, name: c.full_name, verified_at: c.verified_at });
+  if (request.method === 'GET' && parts[1] === 'points') {
+    const r = await one(env, `select coalesce(sum(points), 0) points from loyalty_ledger where customer_id = ?`, c.id);
+    return json({ points: r.points });
+  }
+  if (request.method === 'POST' && parts[1] === 'logout') {
+    const token = cookieValue(request, CUSTOMER_COOKIE);
+    if (token) await exec(env, `delete from customer_sessions where token_hash = ?`, await sha256Hex(token));
+    return new Response('{"ok":true}', { headers: { ...JSON_HEADERS, 'set-cookie': customerCookie('', 0) } });
+  }
+  return fail(404, 'no_route');
+}
+
+// Telegram calls this for every message the bot receives.
+async function telegramWebhook(request, env) {
+  if (!env.TELEGRAM_WEBHOOK_SECRET || !sameText(request.headers.get('X-Telegram-Bot-Api-Secret-Token') || '', env.TELEGRAM_WEBHOOK_SECRET)) return fail(403, 'forbidden');
+  const u = await readJson(request);
+  const msg = u && u.message;
+  if (!msg || !msg.chat) return json({ ok: true });
+  const chat = String(msg.chat.id), from = msg.from || {}, text = String(msg.text || '').trim();
+  const say = (t, extra = {}) => tg(env, 'sendMessage', { chat_id: chat, text: t, ...extra });
+  if (msg.contact) {
+    // only the sender's own number counts: Telegram attaches user_id to a contact the user shared about themselves
+    if (msg.chat.type !== 'private' || !from.id || msg.contact.user_id !== from.id) { await say('Please tap the button below to share your own number.'); return json({ ok: true }); }
+    const phone = normalisePhone('+' + String(msg.contact.phone_number || '').replace(/^\+/, ''));
+    const l = phone && await one(env, `select nonce_hash from tg_logins where chat_id = ? and status = 'pending' and expires_at > ? order by created_at desc limit 1`, chat, now());
+    if (!l) { await say('This link has expired. Open the An cha app and tap “Verify with Telegram” again.', { reply_markup: { remove_keyboard: true } }); return json({ ok: true }); }
+    await exec(env, `update tg_logins set status = 'verified', phone = ?, name = ? where nonce_hash = ? and status = 'pending'`,
+      phone, [from.first_name, from.last_name].filter(Boolean).join(' ').slice(0, 60) || null, l.nonce_hash);
+    await say('✅ Your number is verified. Go back to the An cha app.\n\nYou will also get your order updates here.', { reply_markup: { remove_keyboard: true } });
+    return json({ ok: true });
+  }
+  if (text.startsWith('/start')) {
+    const nonce = text.split(/\s+/)[1] || '';
+    if (/^[0-9a-f]{32}$/.test(nonce) && msg.chat.type === 'private') {
+      const r = await exec(env, `update tg_logins set chat_id = ? where nonce_hash = ? and status = 'pending' and expires_at > ? and (chat_id is null or chat_id = ?)`,
+        chat, await sha256Hex(nonce), now(), chat);
+      if (r.meta && r.meta.changes) {
+        await say('An cha 安茶 needs your phone number to keep your orders and points safe. Tap the button below.',
+          { reply_markup: { keyboard: [[{ text: '📱 Share my phone number', request_contact: true }]], one_time_keyboard: true, resize_keyboard: true } });
+      } else await say('This link has expired. Open the An cha app and tap “Verify with Telegram” again.');
+    } else await say('Hello from An cha 安茶! Order in our app: ' + new URL(request.url).origin);
+    return json({ ok: true });
+  }
+  if (text.startsWith('/link')) {
+    const code = text.split(/\s+/)[1] || '';
+    const saved = J(await getSetting(env, 'tg_link_code'));
+    if (saved && /^\d{6}$/.test(code) && sameText(code, saved.code) && Date.parse(saved.expires) > Date.now()) {
+      await setSetting(env, 'tg_chat_' + saved.purpose, chat);
+      await delSetting(env, 'tg_link_code');
+      const m = await one(env, `select id from merchants order by created_at limit 1`);
+      if (m) await audit(env, m.id, 'telegram:' + (from.username || from.id), 'link telegram chat', saved.purpose, msg.chat.title || msg.chat.type);
+      await say(saved.purpose === 'counter' ? '✅ Linked. New orders, failed deliveries and auto-cancelled orders will be posted here.' : '✅ Linked. Complaints, cash differences and system alerts will be sent here.');
+    } else await say('This code is wrong or expired. Create a new one in An cha admin → Telegram.');
+    return json({ ok: true });
+  }
+  return json({ ok: true });
+}
+
+async function telegramAdmin(request, env, url, parts, staff) {
+  const m = request.method, step = parts[2];
+  if (m === 'GET' && !step) {
+    const [bot, counter, owner] = await Promise.all(['tg_bot_username', 'tg_chat_counter', 'tg_chat_owner'].map((k) => getSetting(env, k)));
+    return json({ token_set: !!env.TELEGRAM_BOT_TOKEN, webhook_secret_set: !!env.TELEGRAM_WEBHOOK_SECRET, bot, counter_linked: !!counter, owner_linked: !!owner });
+  }
+  if (staff.role !== 'owner') return fail(403, 'forbidden');
+  if (!env.TELEGRAM_BOT_TOKEN) return fail(400, 'telegram_token_missing');
+  if (m === 'POST' && step === 'setup') {
+    const me = await tg(env, 'getMe');
+    if (!me || !me.ok) return fail(400, 'telegram_token_invalid');
+    await setSetting(env, 'tg_bot_username', me.result.username);
+    const hook = await tg(env, 'setWebhook', { url: new URL(request.url).origin + '/api/telegram/webhook', secret_token: env.TELEGRAM_WEBHOOK_SECRET,
+      allowed_updates: ['message'], drop_pending_updates: true });
+    if (!hook || !hook.ok) return fail(400, 'telegram_webhook_failed');
+    await tg(env, 'setMyCommands', { commands: [{ command: 'start', description: 'Verify your phone for An cha' }] });
+    return json({ bot: me.result.username });
+  }
+  if (m === 'POST' && step === 'link') {
+    const b = await readJson(request);
+    if (!b || !['counter', 'owner'].includes(b.purpose)) return fail(400, 'bad_input');
+    const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, '0');
+    await setSetting(env, 'tg_link_code', JSON.stringify({ code, purpose: b.purpose, expires: new Date(Date.now() + 15 * 60000).toISOString() }));
+    return json({ code, bot: await getSetting(env, 'tg_bot_username') });
+  }
+  if (m === 'POST' && step === 'test') {
+    const b = await readJson(request);
+    if (!b || !['counter', 'owner'].includes(b.purpose)) return fail(400, 'bad_input');
+    if (!(await getSetting(env, 'tg_chat_' + b.purpose))) return fail(400, 'telegram_not_linked');
+    await notify(env, b.purpose, b.purpose === 'counter' ? '🔔 Test from An cha admin: new orders will appear like this.' : '🔔 Test from An cha admin: alerts will appear like this.');
+    return json({ ok: true });
+  }
+  if (m === 'POST' && step === 'unlink') {
+    const b = await readJson(request);
+    if (!b || !['counter', 'owner'].includes(b.purpose)) return fail(400, 'bad_input');
+    await delSetting(env, 'tg_chat_' + b.purpose);
+    return json({ ok: true });
+  }
+  return fail(404, 'no_route');
+}
+
 // ---------- router ----------
-export async function handleApi(request, env) {
+// Any 5xx is reported to the owner on Telegram (at most one alert per 10 minutes).
+export async function handleApi(request, env, ctx) {
+  const res = await routeApi(request, env, ctx);
+  if (res.status >= 500 && env.TELEGRAM_BOT_TOKEN) {
+    const u = new URL(request.url);
+    await bg(ctx, alertOwner(env, `API error ${res.status} on ${request.method} ${u.pathname}`));
+  }
+  return res;
+}
+async function routeApi(request, env, ctx) {
   const url = new URL(request.url);
   const parts = url.pathname.replace(/^\/api\/?/, '').split('/').filter(Boolean);
   const m = request.method;
@@ -1551,13 +1773,20 @@ export async function handleApi(request, env) {
       return json({ ok: true, db_ms: Date.now() - t0, colo: (request.cf && request.cf.colo) || null, time: now() });
     }
     if (m === 'POST' && parts[0] === 'orders' && parts.length === 3) {
-      const res = await customerAction(request, env, url, parts[1], parts[2]);
+      const res = await customerAction(request, env, url, parts[1], parts[2], ctx);
       if (res.status === 404 && await limited(env.RL_PROBE, 'probe:' + ip)) return slowDown();
       return res;
     }
-    const isOrderRead = (m === 'GET' && (parts[0] === 'orders' || parts[0] === 'points')) || (m === 'POST' && parts[0] === 'me');
+    if (m === 'POST' && parts[0] === 'telegram' && parts[1] === 'webhook') return await telegramWebhook(request, env);
+    if (parts[0] === 'auth' && parts[1] === 'telegram') {
+      if (parts[2] === 'start' && await limited(env.RL_PUBLIC, 'pub:' + ip)) return slowDown();
+      const res = await telegramAuth(request, env, url, parts);
+      if (res.status === 404 && await limited(env.RL_PROBE, 'probe:' + ip)) return slowDown();
+      return res;
+    }
+    const isOrderRead = (m === 'GET' && (parts[0] === 'orders' || parts[0] === 'points')) || parts[0] === 'me';
     if (isOrderRead) {
-      const res = parts[0] === 'points' ? await myPoints(env, url) : parts[0] === 'me' ? await myOrders(request, env)
+      const res = parts[0] === 'points' ? await myPoints(env, url) : parts[0] === 'me' ? await meRoute(request, env, url, parts)
         : parts.length === 3 && parts[2] === 'reorder' ? await reorderItems(env, parts[1], url) : parts.length === 2 ? await trackOrder(env, parts[1], url) : fail(404, 'no_route');
       if (res.status === 404 && await limited(env.RL_PROBE, 'probe:' + ip)) return slowDown();
       return res;
@@ -1565,7 +1794,7 @@ export async function handleApi(request, env) {
     if (m === 'GET' && parts[0] === 'menu') return await getMenu(env, url);
     if (m === 'POST' && parts[0] === 'orders' && parts.length === 1) {
       if (await limited(env.RL_ORDER, 'order:' + ip)) return slowDown();
-      return await placeOrder(request, env);
+      return await placeOrder(request, env, ctx);
     }
     if (m === 'GET' && parts[0] === 'promo') return await checkPromo(env, url);
     if (m === 'GET' && parts[0] === 'delivery' && parts[1] === 'quote') return await quoteRoute(env, url);
@@ -1573,8 +1802,8 @@ export async function handleApi(request, env) {
       if (await limited(env.RL_GEO, 'geo:' + ip)) return slowDown();
       return await reverseGeo(url);
     }
-    if (parts[0] === 'rider') return await riderRoute(request, env, url, parts);
-    if (parts[0] === 'store') return await storeRoute(request, env, url, parts);
+    if (parts[0] === 'rider') return await riderRoute(request, env, url, parts, ctx);
+    if (parts[0] === 'store') return await storeRoute(request, env, url, parts, ctx);
     if (parts[0] === 'admin') return await adminRoute(request, env, url, parts);
     return fail(404, 'no_route');
   } catch (err) {

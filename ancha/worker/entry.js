@@ -1,4 +1,4 @@
-import { handleApi, runCron } from './api.js';
+import { handleApi, runCron, alertOwner } from './api.js';
 // __FILES__ is replaced at build time with the static site (HTML, CSS, JS, manifests).
 const FILES = __FILES__;
 const PAGES = { '/': '/index.html', '/store': '/store.html', '/admin': '/admin.html', '/rider': '/rider.html', '/privacy': '/privacy.html', '/terms': '/terms.html' };
@@ -17,11 +17,12 @@ function bytes(path, f) {
 
 export default {
   async scheduled(event, env, ctx) {
-    ctx.waitUntil(runCron(env, event.cron).then((r) => console.log('cron', event.cron, JSON.stringify(r))).catch((e) => console.error('cron failed', e && e.message)));
+    ctx.waitUntil(runCron(env, event.cron).then((r) => console.log('cron', event.cron, JSON.stringify(r)))
+      .catch((e) => { console.error('cron failed', e && e.message); return alertOwner(env, `Scheduled job ${event.cron} failed: ${e && e.message}`).catch(() => {}); }));
   },
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
-    if (url.pathname.startsWith('/api/')) return handleApi(request, env);
+    if (url.pathname.startsWith('/api/')) return handleApi(request, env, ctx);
 
     // photos and icons live in R2 (bucket ancha-media)
     if (url.pathname.startsWith('/media/') || url.pathname.startsWith('/icons/')) {

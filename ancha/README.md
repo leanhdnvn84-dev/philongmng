@@ -29,8 +29,15 @@ Production: https://camnow.leanhdnvn84.workers.dev · Staging: https://camnow-st
 - Workers Logs bật trong `deploy/*.json` (`observability`); xem ở Cloudflare dashboard → Workers → camnow → Logs.
 - Mọi thay đổi ở admin và việc chốt két được ghi vào `audit_log` (admin → Nhật ký & sao lưu).
 
+## Telegram bot
+- Chủ quán tạo bot với @BotFather và dán token vào Cloudflare (Worker `camnow` → Settings → Variables and Secrets → Secret `TELEGRAM_BOT_TOKEN`). Token không bao giờ đi qua code hay chat.
+- `TELEGRAM_WEBHOOK_SECRET` đã đặt sẵn; Telegram gửi kèm trong header nên chỉ Telegram gọi được `/api/telegram/webhook`.
+- Admin → Telegram: “Kết nối bot” (getMe + setWebhook), tạo mã `/link` cho nhóm quầy và chat chủ quán, gửi tin thử.
+- Khách: “Verify with Telegram” → bot xin “Share my phone number” (Telegram chỉ cho chia sẻ số của chính mình) → app nhận phiên đăng nhập (cookie HttpOnly 180 ngày). Khách đã xác minh thấy đơn trên mọi máy và nhận cập nhật đơn qua Telegram.
+- Không có token thì mọi tính năng Telegram tự tắt.
+
 ## Bí mật (không bao giờ nằm trong repo)
-Đặt bằng Cloudflare secrets API cho từng Worker: `TURNSTILE_SECRET`, `ORDER_TOKEN_SECRET` (khoá ký token đơn; đổi khoá làm mọi link theo dõi cũ hết hiệu lực).
+Đặt bằng Cloudflare secrets API cho từng Worker: `TURNSTILE_SECRET`, `ORDER_TOKEN_SECRET`, `TELEGRAM_WEBHOOK_SECRET`, `TELEGRAM_BOT_TOKEN` (chủ quán tự dán) (khoá ký token đơn; đổi khoá làm mọi link theo dõi cũ hết hiệu lực).
 Staging còn có `ENVIRONMENT=staging` và `ACCESS_TEST_JWKS` để test ký vé Access giả: **tuyệt đối không đặt ở production**. `scripts/deploy.sh production` từ chối nếu thấy hai biến này.
 
 ## Test
@@ -48,7 +55,7 @@ scripts/deploy.sh production
 ```
 Script chạy test trước, kiểm tra cấu hình, build rồi tải lên. Cần `CLOUDFLARE_API_TOKEN` có quyền Workers Scripts:Edit.
 
-Migration database chạy tay qua D1 API hoặc wrangler theo thứ tự `002` → `003` → `004`, **trước** khi deploy code cần cột mới. Trước khi migrate production: lấy mốc Time Travel để có thể khôi phục.
+Migration database chạy tay qua D1 API hoặc wrangler theo thứ tự `002` → `003` → `004` → `005`, **trước** khi deploy code cần cột mới. Trước khi migrate production: lấy mốc Time Travel để có thể khôi phục.
 
 ## Việc chủ quán phải xác nhận
 - Bảng giá 50 món: admin → Menu đồ uống → “Tải bảng giá để duyệt”.

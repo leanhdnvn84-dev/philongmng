@@ -82,7 +82,12 @@ const ERRORS = {
   too_many_tickets: 'This order already has open reports. The shop will reply soon.',
   phone_blocked: 'Delivery is not available for this phone number. Please choose Pick up or call the shop.',
   already_closed: 'Today is already closed.',
-  already_resolved: 'This report was already handled.'
+  already_resolved: 'This report was already handled.',
+  telegram_unavailable: 'Telegram verification is not available right now.',
+  telegram_token_missing: 'Add the bot token in Cloudflare first.',
+  telegram_token_invalid: 'Telegram did not accept the bot token. Check it in Cloudflare.',
+  telegram_webhook_failed: 'Telegram could not reach the shop. Try again in a minute.',
+  telegram_not_linked: 'Link this chat first.'
 };
 export function friendlyError(err) {
   if (err instanceof TypeError) return ERRORS.network;
@@ -125,6 +130,11 @@ export const placeOrder = (payload) => api('/orders', { method: 'POST', body: pa
 export const trackOrder = (code, t) => api(`/orders/${encodeURIComponent(code)}?t=${encodeURIComponent(t)}`);
 export const myOrders = (list) => api('/me/orders', { method: 'POST', body: { orders: list } });
 export const myPoints = (code, t) => api(`/points?code=${encodeURIComponent(code)}&t=${encodeURIComponent(t)}`);
+export const tgStart = () => api('/auth/telegram/start', { method: 'POST' });
+export const tgFinish = (nonce) => api('/auth/telegram/finish', { method: 'POST', body: { nonce } });
+export const meInfo = () => api('/me');
+export const mePoints = () => api('/me/points');
+export const meLogout = () => api('/me/logout', { method: 'POST' });
 export const orderAction = (code, t, action, body = {}) => api(`/orders/${encodeURIComponent(code)}/${action}?t=${encodeURIComponent(t)}`, { method: 'POST', body });
 export const reorderItems = (code, t) => api(`/orders/${encodeURIComponent(code)}/reorder?t=${encodeURIComponent(t)}`);
 export const checkPromo = (code) => api(`/promo?code=${encodeURIComponent(code)}`);
@@ -190,6 +200,8 @@ export const adminRatings = () => api('/admin/ratings');
 export const adminDayCloses = () => api('/admin/day-closes');
 export const adminChannels = (range) => api(`/admin/channels?range=${range}`);
 export const adminSaveChannel = (body) => api('/admin/channels', { method: 'PUT', body });
+export const adminTelegram = () => api('/admin/telegram');
+export const adminTelegramDo = (step, body) => api(`/admin/telegram/${step}`, { method: 'POST', body });
 
 // ---------- maps (Leaflet + OpenStreetMap tiles; change MAP_TILES in config.js to switch provider) ----------
 export function kmBetween(a, b) {
