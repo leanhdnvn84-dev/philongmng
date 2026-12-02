@@ -62,6 +62,7 @@ export default function VisitorsPage({ perms, userName }: { perms: { create: boo
   const [editId, setEditId] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [filterOpen, setFilterOpen] = useState(false)
+  const [filterOrigin, setFilterOrigin] = useState<{ x: number; y: number } | undefined>(undefined)
   const listRef = useRef<HTMLDivElement>(null)
   const goList = () => setTimeout(() => listRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120) // phone: the list sits below the form
   const [confirm, confirmDialog] = useConfirm()
@@ -439,9 +440,9 @@ export default function VisitorsPage({ perms, userName }: { perms: { create: boo
 
 
       {/* phone: toolbar + list filters live behind the edge tab */}
-      <FilterTab onOpen={() => setFilterOpen(true)} active={tab !== 'in' || !!filter || only4h} />
+      <FilterTab onOpen={(o) => { setFilterOrigin(o); setFilterOpen(true) }} active={tab !== 'in' || !!filter || only4h} />
       {filterOpen && (
-        <FilterSheet onClose={() => setFilterOpen(false)}>
+        <FilterSheet origin={filterOrigin} onClose={() => setFilterOpen(false)}>
           <div className="grid grid-cols-4 gap-2 p-3">
             {perms.create ? <Tile icon={Plus} label="Khách vào" color="green" onClick={() => { setFilterOpen(false); resetForm(); formRef.current?.scrollIntoView({ behavior: 'smooth' }); (formRef.current?.elements.namedItem('ho_ten') as HTMLInputElement | null)?.focus() }} /> : <span />}
             <Tile icon={Search} label="Tìm" color="blue" onClick={() => { setTab('history'); setFilterOpen(false); goList() }} />

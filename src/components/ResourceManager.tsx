@@ -1,6 +1,6 @@
 'use client'
 
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   Plus, Search, X, Pencil, Trash2, ChevronLeft, ChevronRight, Inbox, Loader2, Lock, Zap, Eye, List, Printer,
   RotateCw, CheckCircle2, History, Monitor, FileText, FileDown, PackageCheck, PackageX, Boxes, AlertTriangle,
@@ -255,6 +255,7 @@ export default function ResourceManager({
   const [query, setQuery] = useState(initialSearch ?? '')
   const [searchOpen, setSearchOpen] = useState(false)
   const [filterOpen, setFilterOpen] = useState(false) // phone: V191-style filter sheet
+  const [filterOrigin, setFilterOrigin] = useState<{ x: number; y: number } | undefined>(undefined) // nút đã bấm: bảng bung ra từ đây
   const [status, setStatus] = useState('')
   const [alertSel, setAlertSel] = useState('')
   const [tip, setTip] = useState<{ x: number; y: number; up: boolean; text: string } | null>(null)
@@ -1142,10 +1143,10 @@ export default function ResourceManager({
         </div>
       </div>
       {(hasCalendar || sideField || vtSide) && (
-        <FilterTab onOpen={() => setFilterOpen(true)} active={!!(day || side || pfActive || (vtSide && (search || pf.nhom || pf.dvt)))} />
+        <FilterTab onOpen={(o) => { setFilterOrigin(o); setFilterOpen(true) }} active={!!(day || side || pfActive || (vtSide && (search || pf.nhom || pf.dvt)))} />
       )}
       {filterOpen && (
-        <FilterSheet onClose={() => setFilterOpen(false)}>
+        <FilterSheet origin={filterOrigin} onClose={() => setFilterOpen(false)}>
           <div className="grid grid-cols-4 gap-2 p-3">
             <Tile icon={Search} label="Tìm" color="blue" onClick={() => { setFilterOpen(false); setSearchOpen(true) }} />
             {canCreate ? <Tile icon={Plus} label={`Thêm`} color="green" onClick={() => { setFilterOpen(false); setEditing({}) }} /> : <span />}
@@ -1210,12 +1211,22 @@ export default function ResourceManager({
 
 const todayVn = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date())
 
-export function FilterSheet({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
+export function FilterSheet({ children, onClose, origin }: { children: React.ReactNode; onClose: () => void; origin?: { x: number; y: number } }) {
   useEscape(onClose)
+  const panel = useRef<HTMLDivElement>(null)
+  // bảng bung ra từ nút bấm: bắt đầu nhỏ tại vị trí nút, phóng dần ra vị trí cuối
+  useLayoutEffect(() => {
+    const el = panel.current
+    if (!el || !origin || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const r = el.getBoundingClientRect()
+    el.style.transformOrigin = `${origin.x - r.left}px ${origin.y - r.top}px`
+    const a = el.animate([{ transform: 'scale(0.12)', opacity: 0.2 }, { transform: 'scale(1)', opacity: 1 }], { duration: 280, easing: 'cubic-bezier(.2,.85,.25,1)' })
+    return () => a.cancel()
+  }, [origin])
   return (<Portal>
     <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true">
       <div className="pl-fade absolute inset-0 bg-black/45" onClick={onClose} />
-      <div className="pl-sheet absolute inset-x-3 bottom-3 flex max-h-[82vh] flex-col overflow-hidden rounded-2xl bg-white shadow-pop">
+      <div ref={panel} className="absolute inset-x-3 bottom-3 flex max-h-[82vh] flex-col overflow-hidden rounded-2xl bg-white shadow-pop">
         <div className="flex shrink-0 items-center justify-between bg-[#0b1b40] px-4 py-3 text-white">
           <h2 className="text-[19px] font-extrabold">Bộ lọc</h2>
           <button onClick={onClose} aria-label="Đóng" className="grid h-9 w-9 place-items-center"><X className="h-6 w-6" /></button>
