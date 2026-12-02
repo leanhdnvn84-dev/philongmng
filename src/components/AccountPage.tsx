@@ -6,13 +6,35 @@ import { KeyRound, ShieldCheck, Loader2, Eye, EyeOff, Camera, Trash2 } from 'luc
 const AVATAR_PX = 256
 const MAX_FILE = 8 * 1024 * 1024
 
-/** Thu nhỏ ảnh ngay trên máy: cắt vuông ở giữa, 256×256, JPEG. Ảnh gửi lên chỉ vài chục KB. */
+/** Vùng cắt vuông sao cho có mặt và vai: căn theo khuôn mặt nếu trình duyệt hỗ trợ, nếu không thì cắt lệch lên trên. */
+async function framing(img: ImageBitmap): Promise<{ sx: number; sy: number; side: number }> {
+  const W = img.width, H = img.height
+  const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))
+  const FaceDetectorCtor = (window as any).FaceDetector
+  if (FaceDetectorCtor) {
+    try {
+      const faces = await new FaceDetectorCtor({ fastMode: true, maxDetectedFaces: 1 }).detect(img)
+      const box = faces[0]?.boundingBox
+      if (box) {
+        // khung rộng gấp ~2,6 lần mặt: đủ đầu và vai; mặt nằm khoảng 40% chiều cao khung
+        const side = Math.min(W, H, box.width * 2.6)
+        const cx = box.x + box.width / 2, cy = box.y + box.height / 2
+        return { sx: clamp(cx - side / 2, 0, W - side), sy: clamp(cy - side * 0.4, 0, H - side), side }
+      }
+    } catch { /* không dò được mặt: dùng cách dự phòng */ }
+  }
+  // ảnh chân dung thường có mặt ở phần trên: lấy vuông giữa theo chiều ngang, lệch lên trên theo chiều dọc
+  const side = Math.min(W, H)
+  return { sx: (W - side) / 2, sy: (H - side) * 0.2, side }
+}
+
+/** Thu nhỏ ảnh ngay trên máy thành 256×256 JPEG (ảnh gửi lên chỉ vài chục KB). */
 async function toAvatar(file: File): Promise<string> {
   const img = await createImageBitmap(file)
-  const side = Math.min(img.width, img.height)
+  const { sx, sy, side } = await framing(img)
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = AVATAR_PX
-  canvas.getContext('2d')!.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, AVATAR_PX, AVATAR_PX)
+  canvas.getContext('2d')!.drawImage(img, sx, sy, side, side, 0, 0, AVATAR_PX, AVATAR_PX)
   img.close()
   return canvas.toDataURL('image/jpeg', 0.85)
 }
