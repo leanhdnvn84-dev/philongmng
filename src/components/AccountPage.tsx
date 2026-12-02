@@ -1,8 +1,28 @@
 'use client'
-import { useState } from 'react'
-import { KeyRound, ShieldCheck, Loader2, Eye, EyeOff } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { KeyRound, ShieldCheck, Loader2, Eye, EyeOff, Camera, Trash2 } from 'lucide-react'
 
-export default function AccountPage({ name, email, role, mustChange = false }: { name: string; email: string; role: string; mustChange?: boolean }) {
+const AVATAR_PX = 256
+const MAX_FILE = 8 * 1024 * 1024
+
+/** Thu nhỏ ảnh ngay trên máy: cắt vuông ở giữa, 256×256, JPEG. Ảnh gửi lên chỉ vài chục KB. */
+async function toAvatar(file: File): Promise<string> {
+  const img = await createImageBitmap(file)
+  const side = Math.min(img.width, img.height)
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = AVATAR_PX
+  canvas.getContext('2d')!.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, AVATAR_PX, AVATAR_PX)
+  img.close()
+  return canvas.toDataURL('image/jpeg', 0.85)
+}
+
+export default function AccountPage({ name, email, role, avatar: initialAvatar = null, mustChange = false }: { name: string; email: string; role: string; avatar?: string | null; mustChange?: boolean }) {
+  const router = useRouter()
+  const fileRef = useRef<HTMLInputElement>(null)
+  const [avatar, setAvatar] = useState<string | null>(initialAvatar)
+  const [avatarBusy, setAvatarBusy] = useState(false)
+  const [avatarMsg, setAvatarMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const [cur, setCur] = useState(''), [next, setNext] = useState(''), [again, setAgain] = useState('')
   const [show, setShow] = useState(false), [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
@@ -22,6 +42,32 @@ export default function AccountPage({ name, email, role, mustChange = false }: {
       if (mustChange) setTimeout(() => { window.location.href = '/' }, 1200)
     } catch (err: any) { setMsg({ ok: false, text: err.message }) } finally { setBusy(false) }
   }
+  async function changeAvatar(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]; e.target.value = ''
+    if (!file) return
+    setAvatarMsg(null)
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return setAvatarMsg({ ok: false, text: 'Chỉ nhận ảnh JPG, PNG hoặc WebP' })
+    if (file.size > MAX_FILE) return setAvatarMsg({ ok: false, text: 'Ảnh quá lớn (tối đa 8 MB)' })
+    setAvatarBusy(true)
+    try {
+      const image = await toAvatar(file)
+      const r = await fetch('/api/tai_khoan/anh', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image }) })
+      const j = await r.json().catch(() => ({}))
+      if (!r.ok || !j.success) throw new Error(j.error || 'Không lưu được ảnh')
+      setAvatar(image); setAvatarMsg({ ok: true, text: 'Đã cập nhật ảnh đại diện.' }); router.refresh()
+    } catch (err: any) { setAvatarMsg({ ok: false, text: err.message || 'Không đọc được ảnh này' }) } finally { setAvatarBusy(false) }
+  }
+
+  async function removeAvatar() {
+    setAvatarBusy(true); setAvatarMsg(null)
+    try {
+      const r = await fetch('/api/tai_khoan/anh', { method: 'DELETE' })
+      const j = await r.json().catch(() => ({}))
+      if (!r.ok || !j.success) throw new Error(j.error || 'Không xóa được ảnh')
+      setAvatar(null); setAvatarMsg({ ok: true, text: 'Đã xóa ảnh đại diện.' }); router.refresh()
+    } catch (err: any) { setAvatarMsg({ ok: false, text: err.message }) } finally { setAvatarBusy(false) }
+  }
+
   const field = 'input h-11 text-[16px] lg:h-10 lg:text-sm'
   return (
     <div className="flex flex-1 flex-col">
@@ -33,7 +79,17 @@ export default function AccountPage({ name, email, role, mustChange = false }: {
         {mustChange && <p role="alert" className="mx-auto mb-4 max-w-4xl rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-[14px] font-semibold text-amber-900">Mật khẩu này do quản trị viên đặt. Hãy đổi sang mật khẩu của riêng bạn để tiếp tục dùng hệ thống.</p>}
     <div className="mx-auto grid max-w-4xl gap-4 lg:grid-cols-[300px_minmax(0,1fr)]">
       <div className="card p-5">
-        <div className="grid h-16 w-16 place-items-center rounded-full bg-navy-900 text-[20px] font-black text-white">{(name.match(/\S+/g) ?? ['U']).slice(-2).map((w) => w[0]).join('').toUpperCase()}</div>
+        <div className="relative h-20 w-20 overflow-hidden rounded-full bg-navy-900 text-[22px] font-black text-white">
+          {avatar ? <img src={avatar} alt="Ảnh đại diện" className="h-full w-full object-cover" /> : <span className="grid h-full w-full place-items-center">{(name.match(/\S+/g) ?? ['U']).slice(-2).map((w) => w[0]).join('').toUpperCase()}</span>}
+        </div>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={changeAvatar} />
+          <button type="button" onClick={() => fileRef.current?.click()} disabled={avatarBusy} className="inline-flex items-center gap-1.5 rounded-lg border border-navy-200 px-3 py-1.5 text-[12.5px] font-bold text-blue-700 hover:bg-blue-50 disabled:opacity-50">
+            {avatarBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Camera className="h-3.5 w-3.5" />}{avatar ? 'Đổi ảnh' : 'Thêm ảnh'}
+          </button>
+          {avatar && <button type="button" onClick={removeAvatar} disabled={avatarBusy} className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12.5px] font-bold text-red-700 hover:bg-red-50 disabled:opacity-50"><Trash2 className="h-3.5 w-3.5" />Xóa ảnh</button>}
+        </div>
+        {avatarMsg && <p role="alert" className={`mt-2 text-[12.5px] font-semibold ${avatarMsg.ok ? 'text-green-700' : 'text-red-700'}`}>{avatarMsg.text}</p>}
         <div className="mt-3 text-[17px] font-extrabold text-navy-900">{name}</div>
         <div className="text-[13px] text-ink-mute break-all">{email}</div>
         <div className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-3 py-1 text-[12px] font-bold text-blue-700"><ShieldCheck className="h-4 w-4" />{role}</div>

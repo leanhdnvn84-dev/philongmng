@@ -95,7 +95,7 @@ const navBtn = (on: boolean) =>
   `flex items-center gap-1 h-9 px-2.5 min-[1440px]:px-3 2xl:px-3.5 rounded-[10px] text-[12.5px] 2xl:text-[13px] font-semibold whitespace-nowrap transition active:translate-y-px ${
     on ? 'bg-white text-[#b4121f] font-extrabold shadow-[0_3px_0_#6e0a12]' : 'text-white hover:bg-white/15'}`
 
-export default function TopNav({ groups, name, role }: { groups: NavGroup[]; name: string; role: string }) {
+export default function TopNav({ groups, name, role, avatar = null }: { groups: NavGroup[]; name: string; role: string; avatar?: string | null }) {
   const pathname = usePathname()
   const search = useSearchParams()
   const router = useRouter()
@@ -230,7 +230,7 @@ export default function TopNav({ groups, name, role }: { groups: NavGroup[]; nam
             {unread > 0 && <span className="absolute -right-1 -top-1 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-[#e11d2e] px-1 text-[10px] font-black text-white">{unread > 99 ? '99+' : unread}</span>}
           </button>
           <button type="button" onClick={() => setUserMenu(!userMenu)} aria-expanded={userMenu} className="flex items-center gap-2 text-left text-white">
-            <span className="grid place-items-center h-10 w-10 rounded-full bg-white text-navy-900 text-[12px] font-black shadow-[0_0_0_3px_rgba(255,255,255,.25)]">{initials || 'U'}</span>
+            <span className="grid place-items-center h-10 w-10 overflow-hidden rounded-full bg-white text-navy-900 text-[12px] font-black shadow-[0_0_0_3px_rgba(255,255,255,.25)]">{avatar ? <img src={avatar} alt="" className="h-full w-full object-cover" /> : (initials || 'U')}</span>
             <span className="hidden 2xl:block leading-tight">
               <span className="block text-[13px] font-extrabold max-w-[150px] truncate">{name}</span>
               <span className="block text-[11px] font-semibold text-white/85">{role}</span>
@@ -307,7 +307,7 @@ export default function TopNav({ groups, name, role }: { groups: NavGroup[]; nam
           <div className="pl-fade absolute inset-0 bg-black/45" onClick={() => setMobile(false)} />
           <div className="pl-sheet absolute inset-x-3 bottom-3 flex max-h-[84vh] flex-col overflow-hidden rounded-2xl bg-white shadow-pop">
             <div className="flex shrink-0 items-center gap-3 bg-blue-50 px-4 py-3">
-              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-blue-600 text-sm font-black text-white">{initials || 'U'}</span>
+              <span className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-full bg-blue-600 text-sm font-black text-white">{avatar ? <img src={avatar} alt="" className="h-full w-full object-cover" /> : (initials || 'U')}</span>
               <div className="min-w-0 flex-1 leading-tight">
                 <div className="truncate text-[17px] font-extrabold text-navy-900">{name}</div>
                 <div className="text-[13px] text-ink-mute">{role}</div>
