@@ -5,6 +5,7 @@ import { getAuth, can } from '@/lib/auth'
 import { NAV } from '@/lib/resources'
 import { supabaseServer } from '@/lib/supabase/server'
 import AccountPage from '@/components/AccountPage'
+import Presence from '@/components/Presence'
 
 export const dynamic = 'force-dynamic'
 
@@ -24,6 +25,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <div className="min-h-screen lg:h-screen lg:overflow-hidden flex flex-col print:h-auto print:overflow-visible">
+      <Presence />
       <Suspense fallback={<div className="h-16 bg-navy-900" />}>
         <TopNav groups={groups} name={auth.name} role={auth.roleName} />
       </Suspense>
