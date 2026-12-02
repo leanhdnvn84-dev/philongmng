@@ -11,25 +11,27 @@ export interface Contact { key: string; name: string; role: string }
 /** Chat identity: the linked employee code (NV0008…) so V191 history keeps working; accounts without one use USER:<uuid>. */
 export const keyOf = (u: { id: string; id_nhan_vien: string | null }) => u.id_nhan_vien || `USER:${u.id}`
 
-let cache: { at: number; contacts: Contact[]; names: Map<string, string> } | null = null
+let cache: { at: number; contacts: Contact[]; names: Map<string, string>; photos: Map<string, string> } | null = null
 
 export async function directory() {
   if (cache && Date.now() - cache.at < 30_000) return cache
   const db = supabaseAdmin()
   const [{ data: users }, { data: nv }, { data: roles }] = await Promise.all([
-    db.from('users').select('id, ho_ten, email, id_nhan_vien, id_vai_tro, trang_thai'),
+    db.from('users').select('id, ho_ten, email, id_nhan_vien, id_vai_tro, trang_thai, anh_dai_dien'),
     db.from('nhan_vien').select('id, ho_ten'),
     db.from('vai_tro').select('id, ten_vai_tro'),
   ])
   const roleName = new Map((roles ?? []).map((r: any) => [r.id, r.ten_vai_tro]))
   const names = new Map<string, string>((nv ?? []).map((n: any) => [n.id, n.ho_ten]))
   const contacts: Contact[] = []
+  const photos = new Map<string, string>()
   for (const u of users ?? []) {
     const key = keyOf(u as any), name = u.ho_ten || u.email
     names.set(key, name)
+    if (u.anh_dai_dien) photos.set(key, u.anh_dai_dien)
     if (/hoạt động/i.test(u.trang_thai ?? '')) contacts.push({ key, name, role: roleName.get(u.id_vai_tro) ?? '' })
   }
-  cache = { at: Date.now(), contacts, names }
+  cache = { at: Date.now(), contacts, names, photos }
   return cache
 }
 

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowLeft, Loader2, Send, Users, X } from 'lucide-react'
 
-interface Conv { key: string; name: string; role: string; unread: number; online?: boolean; seen?: string | null; last: { text: string; at: string; mine: boolean; from: string } | null }
+interface Conv { key: string; name: string; role: string; unread: number; online?: boolean; seen?: string | null; avatar?: string | null; last: { text: string; at: string; mine: boolean; from: string } | null }
 interface Msg { id: string; at: string; mine: boolean; from: string; text: string }
 
 const GROUP = '__GROUP__'
@@ -93,7 +93,7 @@ export default function ChatPanel({ popup = false, onClose }: { popup?: boolean;
     <button key={c.key} onClick={() => setActive(c.key)}
       className={`flex w-full items-center gap-3 border-b border-navy-100 px-3 py-3 text-left ${active === c.key ? 'bg-select' : 'hover:bg-navy-50'}`}>
       <span className={`relative grid h-11 w-11 shrink-0 place-items-center rounded-full text-sm font-black ${c.key === GROUP ? 'bg-navy-900 text-white' : 'bg-blue-50 text-blue-700'}`}>
-        {c.key === GROUP ? <Users className="h-5 w-5" /> : initials(c.name)}
+        {c.key === GROUP ? <Users className="h-5 w-5" /> : c.avatar ? <img src={c.avatar} alt="" className="absolute inset-0 h-full w-full rounded-full object-cover" /> : initials(c.name)}
         {c.key !== GROUP && <span aria-label={c.online ? 'Đang hoạt động' : 'Ngoại tuyến'} className={`absolute bottom-0 right-0 h-3 w-3 rounded-full ring-2 ring-white ${c.online ? 'bg-emerald-500' : 'bg-slate-300'}`} />}
       </span>
       <span className="min-w-0 flex-1">
@@ -144,8 +144,8 @@ export default function ChatPanel({ popup = false, onClose }: { popup?: boolean;
             ) : (<>
               <header className="flex shrink-0 items-center gap-3 border-b px-3 py-2.5">
                 <button className={`${popup ? '' : 'lg:hidden '}grid h-9 w-9 place-items-center rounded-full hover:bg-navy-50`} onClick={() => setActive(null)} aria-label="Quay lại"><ArrowLeft className="h-5 w-5" /></button>
-                <span className={`grid h-10 w-10 place-items-center rounded-full text-sm font-black ${current.key === GROUP ? 'bg-navy-900 text-white' : 'bg-blue-50 text-blue-700'}`}>
-                  {current.key === GROUP ? <Users className="h-5 w-5" /> : initials(current.name)}</span>
+                <span className={`relative grid h-10 w-10 place-items-center overflow-hidden rounded-full text-sm font-black ${current.key === GROUP ? 'bg-navy-900 text-white' : 'bg-blue-50 text-blue-700'}`}>
+                  {current.key === GROUP ? <Users className="h-5 w-5" /> : current.avatar ? <img src={current.avatar} alt="" className="h-full w-full rounded-full object-cover" /> : initials(current.name)}</span>
                 <div className="min-w-0 flex-1 leading-tight"><div className="truncate font-extrabold text-navy-900">{current.name}</div><div className="truncate text-xs text-ink-mute">{current.key === GROUP ? 'Tất cả mọi người trong hệ thống' : <>{current.role && `${current.role} · `}<span className={current.online ? 'font-semibold text-emerald-600' : ''}>{presenceText(current)}</span></>}</div></div>
                 {popup && <button onClick={onClose} aria-label="Đóng" className="grid h-9 w-9 place-items-center rounded-full hover:bg-navy-50"><X className="h-5 w-5" /></button>}
               </header>

@@ -19,6 +19,7 @@ export async function GET() {
     return {
       key, name, role, unread: c?.unread ?? 0,
       online: !!seen && Date.now() - Date.parse(seen) < ONLINE_MS, seen,
+      avatar: dir.photos.has(key) ? `/api/chat/avatar?k=${encodeURIComponent(key)}` : null,
       last: c ? { text: c.last.noi_dung, at: c.last.thoi_gian, mine: c.last.id_nguoi_gui === a.me, from: dir.names.get(c.last.id_nguoi_gui) ?? c.last.id_nguoi_gui } : null,
     }
   }
