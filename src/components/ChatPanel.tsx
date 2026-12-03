@@ -4,7 +4,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowLeft, Loader2, Send, Users, X } from 'lucide-react'
 
 interface Conv { key: string; name: string; role: string; unread: number; online?: boolean; seen?: string | null; avatar?: string | null; last: { text: string; at: string; mine: boolean; from: string } | null }
-interface Msg { id: string; at: string; mine: boolean; from: string; text: string }
+interface Msg { id: string; at: string; mine: boolean; from: string; text: string; st?: 'sent' | 'delivered' | 'seen' }
+const STATUS_LABEL: Record<string, string> = { sent: 'Đã gửi', delivered: 'Đã nhận', seen: 'Đã xem' }
 
 const GROUP = '__GROUP__'
 const hhmm = (iso: string) => new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit' }).format(new Date(iso))
@@ -57,6 +58,10 @@ export default function ChatPanel({ popup = false, onClose }: { popup?: boolean;
         const after = lastAt.current ? `&after=${encodeURIComponent(lastAt.current)}` : ''
         const j = await get(`/api/chat/messages?with=${encodeURIComponent(active)}${after}&mark=1`)
         if (dead) return
+        if (j.estado?.length) {
+          const upd = new Map<string, Msg['st']>(j.estado.map((e: { id: string; st: Msg['st'] }) => [e.id, e.st]))
+          setMsgs((m) => m.map((x) => (upd.has(x.id) && upd.get(x.id) !== x.st ? { ...x, st: upd.get(x.id) } : x)))
+        }
         if (j.data.length) {
           lastAt.current = j.data[j.data.length - 1].at
           setMsgs((m) => { const seen = new Set(m.map((x) => x.id)); return [...m, ...j.data.filter((x: Msg) => !seen.has(x.id))] })
@@ -80,7 +85,7 @@ export default function ChatPanel({ popup = false, onClose }: { popup?: boolean;
       const j = await r.json().catch(() => ({}))
       if (!r.ok || !j.success) throw new Error(j.error || 'Không gửi được')
       setText('')
-      setMsgs((m) => [...m, { id: j.id, at: j.at, mine: true, from: 'Tôi', text: t }])
+      setMsgs((m) => [...m, { id: j.id, at: j.at, mine: true, from: 'Tôi', text: t, st: 'sent' }])
       lastAt.current = j.at
       loadContacts()
     } catch (e: any) { setErr(e.message) } finally { setSending(false) }
@@ -162,7 +167,7 @@ export default function ChatPanel({ popup = false, onClose }: { popup?: boolean;
                         <div className={`max-w-[82%] rounded-2xl px-3 py-2 text-[14.5px] shadow-sm ${m.mine ? 'rounded-br-md bg-blue-600 text-white' : 'rounded-bl-md bg-white text-navy-900'}`}>
                           {!m.mine && current.key === GROUP && <div className="text-[11.5px] font-extrabold text-blue-700">{m.from}</div>}
                           <div className="whitespace-pre-wrap break-words">{m.text}</div>
-                          <div className={`mt-0.5 text-right text-[10.5px] ${m.mine ? 'text-white/80' : 'text-ink-mute'}`}>{hhmm(m.at)}</div>
+                          <div className={`mt-0.5 text-right text-[10.5px] ${m.mine ? 'text-white/80' : 'text-ink-mute'}`}>{hhmm(m.at)}{m.mine && m.st && <span className="font-semibold"> · {STATUS_LABEL[m.st]}</span>}</div>
                         </div>
                       </div>
                     </div>
