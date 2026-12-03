@@ -7,6 +7,25 @@ import { Search } from 'lucide-react'
 const getJson = (u: string) => dedupeGet(u, () => fetch(u).then((r) => r.json())).then((j) => (j.success ? (j.data as any[]) : []))
 const n0 = (n: number) => new Intl.NumberFormat('vi-VN').format(n)
 
+// khai báo ở cấp module để không bị tạo lại mỗi lần render
+function Sel({ label, opts, all: allLabel, value, onChange }: { label: string; opts: string[]; all: string; value: string; onChange: (v: string) => void }) {
+  return (
+    <label className="text-[11.5px] font-bold text-ink-mute">{label}
+      <select className="input mt-0.5 !h-8 !py-0 !text-[13px]" value={value} onChange={(e) => onChange(e.target.value)}>
+        <option value="">{allLabel}</option>{opts.map((o) => <option key={o} value={o}>{o}</option>)}
+      </select>
+    </label>
+  )
+}
+function T({ label, value, tone }: { label: string; value: number; tone?: 'amber' | 'red' }) {
+  return (
+    <div className="rounded-lg border border-navy-200 bg-white px-2 py-1.5 text-center">
+      <div className="text-[10.5px] font-semibold text-ink-mute">{label}</div>
+      <div className={`text-[17px] font-extrabold tabular-nums ${tone === 'red' && value ? 'text-red-600' : tone === 'amber' && value ? 'text-amber-600' : 'text-navy-900'}`}>{n0(value)}</div>
+    </div>
+  )
+}
+
 export default function StockSide({ params, version, pf, setPf, search, setSearch }: {
   params: string; version: number; pf: Record<string, string>; setPf: (f: (o: Record<string, string>) => Record<string, string>) => void
   search: string; setSearch: (s: string) => void
@@ -29,19 +48,6 @@ export default function StockSide({ params, version, pf, setPf, search, setSearc
   const ids = new Set(shown.map((r) => r.id))
   const value = moves.filter((m) => ids.has(m.id_vat_tu)).reduce((s, m) => s + (Number(m.thanh_tien) || 0), 0)
   const active = !!(pf.nhom || pf.dvt || search)
-  const Sel = ({ k, label, opts, all: allLabel }: { k: string; label: string; opts: string[]; all: string }) => (
-    <label className="text-[11.5px] font-bold text-ink-mute">{label}
-      <select className="input mt-0.5 !h-8 !py-0 !text-[13px]" value={pf[k] ?? ''} onChange={(e) => setPf((o) => ({ ...o, [k]: e.target.value }))}>
-        <option value="">{allLabel}</option>{opts.map((o) => <option key={o} value={o}>{o}</option>)}
-      </select>
-    </label>
-  )
-  const T = ({ label, value, tone }: { label: string; value: number; tone?: 'amber' | 'red' }) => (
-    <div className="rounded-lg border border-navy-200 bg-white px-2 py-1.5 text-center">
-      <div className="text-[10.5px] font-semibold text-ink-mute">{label}</div>
-      <div className={`text-[17px] font-extrabold tabular-nums ${tone === 'red' && value ? 'text-red-600' : tone === 'amber' && value ? 'text-amber-600' : 'text-navy-900'}`}>{n0(value)}</div>
-    </div>
-  )
   return (
     <>
       <div className="card shrink-0 p-3">
@@ -54,8 +60,8 @@ export default function StockSide({ params, version, pf, setPf, search, setSearc
           </div>
         </label>
         <div className="mt-2 flex flex-col gap-2">
-          <Sel k="nhom" label="Nhóm" opts={nhom} all="Tất cả nhóm" />
-          <Sel k="dvt" label="Đơn vị tính" opts={dvt} all="Tất cả đơn vị tính" />
+          <Sel label="Nhóm" opts={nhom} all="Tất cả nhóm" value={pf.nhom ?? ''} onChange={(v) => setPf((o) => ({ ...o, nhom: v }))} />
+          <Sel label="Đơn vị tính" opts={dvt} all="Tất cả đơn vị tính" value={pf.dvt ?? ''} onChange={(v) => setPf((o) => ({ ...o, dvt: v }))} />
         </div>
         <button className="btn-ghost btn-sm mt-2 w-full !h-8" disabled={!active} onClick={() => { setPf((o) => ({ ...o, nhom: '', dvt: '' })); setSearch('') }}>Xóa bộ lọc</button>
       </div>

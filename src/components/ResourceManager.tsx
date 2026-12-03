@@ -245,6 +245,11 @@ function MonthCalendar({ month, setMonth, counts, day, setDay, unit, fields, fie
 }
 
 /* ── main ──────────────────────────────────────────────────────────── */
+// component dùng chung khai báo ở cấp module (không nằm trong component cha), tránh bị tạo lại mỗi lần render
+const initialsOf = (n: string) => n.split(/\s+/).filter(Boolean).slice(-2).map((w) => w[0]).join('').toUpperCase()
+const Avatar = ({ name, size = 'h-8 w-8 text-[11px]' }: { name: string; size?: string }) => <span className={`grid shrink-0 place-items-center rounded-full bg-blue-600 font-black text-white ${size}`}>{initialsOf(name) || '?'}</span>
+const Info = ({ l, v }: { l: string; v: React.ReactNode }) => <div><div className="text-[11.5px] text-ink-mute">{l}</div><div className="text-[14px] font-bold text-navy-900">{v || '—'}</div></div>
+
 export default function ResourceManager({
   resourceKey, title, filters = {}, perms, compact = false, initialSearch, initialView,
 }: { resourceKey: string; title?: string; filters?: Record<string, string>; perms: UiPerms; compact?: boolean; initialSearch?: string; initialView?: string }) {
@@ -544,8 +549,6 @@ export default function ResourceManager({
 
 
   /* ── V191 "Thiết bị" layout: device table, summary strip, filter panel and detail pane ── */
-  const initialsOf = (n: string) => n.split(/\s+/).filter(Boolean).slice(-2).map((w) => w[0]).join('').toUpperCase()
-  const Avatar = ({ name, size = 'h-8 w-8 text-[11px]' }: { name: string; size?: string }) => <span className={`grid shrink-0 place-items-center rounded-full bg-blue-600 font-black text-white ${size}`}>{initialsOf(name) || '?'}</span>
   const devState = (r: Row) => (r.trang_thai ? String(r.trang_thai) : 'Chưa cập nhật')
   const devStats = useMemo(() => {
     const by = (x: string) => devAll.filter((r) => r.trang_thai === x).length
@@ -635,7 +638,6 @@ export default function ResourceManager({
     const a = areas[r.id_khu_vuc], user = staff[r.id_nguoi_su_dung], mgrRow = staff[r.id_nguoi_quan_ly]
     const mine = user ? devAll.filter((x) => x.id_nguoi_su_dung === user.id) : []
     const missing = [['Hãng', r.hang], ['Model', r.model], ['Serial', r.serial], ['Ngày bàn giao', r.ngay_ban_giao]].filter(([, v]) => !v).map(([k]) => k)
-    const Info = ({ l, v }: { l: string; v: React.ReactNode }) => <div><div className="text-[11.5px] text-ink-mute">{l}</div><div className="text-[14px] font-bold text-navy-900">{v || '—'}</div></div>
     return (
       <aside className="hidden lg:flex card min-h-0 flex-col overflow-y-auto p-4 print:hidden">
         <div className="flex items-start gap-3">

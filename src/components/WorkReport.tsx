@@ -147,6 +147,11 @@ function series(items: WI[], ds: DI[], end: string, n: number): Mon[] {
 }
 
 /* ───────── components ───────── */
+// khai báo ở cấp module để không bị tạo lại mỗi lần render
+const K = ({ l, v, c = '' }: { l: string; v: string | number; c?: string }) => (
+  <div className="rounded-lg border border-navy-200 px-3 py-2"><div className={`text-[20px] font-bold leading-tight ${c}`}>{v}</div><div className="text-[11.5px] font-semibold text-ink-mute">{l}</div></div>
+)
+
 export default function WorkReport() {
   const [works, setWorks] = useState<Work[] | null>(null)
   const [dailies, setDailies] = useState<Daily[] | null>(null)
@@ -494,9 +499,6 @@ function StaffPopup({ row, trend, from, to, onClose }: { row: { name: string; it
   const W = row.items.filter((x) => inR(x.giao) || (x.done && inR(x.xong))).sort((p, q) => q.over - p.over || (q.giao ?? '').localeCompare(p.giao ?? ''))
   const D = row.ds.filter((d) => inR(d.k)).sort((p, q) => Number(p.done) - Number(q.done) || (q.k ?? '').localeCompare(p.k ?? ''))
   const tag = (x: WI) => x.done ? (x.late ? <span className="pill-red">Xong trễ</span> : <span className="pill-green">Xong đúng hạn</span>) : x.over ? <span className="pill-red">Quá hạn {x.over} ngày</span> : <span className="pill-blue">{x.r.trang_thai || 'Chưa thực hiện'}</span>
-  const K = ({ l, v, c = '' }: { l: string; v: string | number; c?: string }) => (
-    <div className="rounded-lg border border-navy-200 px-3 py-2"><div className={`text-[20px] font-bold leading-tight ${c}`}>{v}</div><div className="text-[11.5px] font-semibold text-ink-mute">{l}</div></div>
-  )
   return (
     <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/45 p-3 print:hidden" onMouseDown={(e) => e.target === e.currentTarget && onClose()} role="dialog" aria-modal="true" aria-label={`Chi tiết ${row.name}`}>
       <div className="flex max-h-[94vh] w-full max-w-5xl flex-col overflow-hidden rounded-xl bg-white shadow-pop lg:w-[80vw] lg:max-w-none">
