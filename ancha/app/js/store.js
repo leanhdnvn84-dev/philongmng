@@ -3,6 +3,8 @@ import { money, tr, esc, timeOf, friendlyError, loadShop, soldFor, storeMe, stor
   storeRiders, storeAssign, storeConfirmDelivered, storeShifts, storeConfirmShift, storeDayClose, kmBetween, staffLogin, staffLogout } from './api.js';
 import { MERCHANT_SLUG } from './config.js';
 
+// An order can mix brands (An cha + An Tian): then every line says which kitchen station it belongs to.
+const manyBrands = (o) => new Set((o.order_items || []).map((i) => i.brand && i.brand.en).filter(Boolean)).size > 1;
 const $app = document.getElementById('app');
 const $layer = document.getElementById('layer');
 const S = { me: null, branch: null, shop: null, orders: [], stats: null, sold: new Set(), soldOpt: new Set(), sound: false, seen: new Set(), loaded: false, drawer: false, confirm: null,
@@ -85,7 +87,7 @@ function ticket(o) {
   return `<article class="ticket ${cls} ${del ? 'del' : ''}">
     <div class="spread"><b class="num" style="font-size:17px">${esc(o.code)}</b><span class="age ${late ? 'late' : ''}">${m ? m + ' min' : 'just now'}</span></div>
     <div class="row" style="flex-wrap:wrap;gap:6px">${del ? `<span class="pill gold num">Delivery${o.delivery_km ? ' · ' + o.delivery_km + ' km' : ''}</span><span class="pill ok">Rider collects ${money(o.total_cents)}</span>` : `<span class="pill gold num">Code ${esc(o.pickup_code)}</span><span class="pill ok">${o.payment_method === 'cash' ? 'Pay ' + money(o.total_cents) + ' at counter' : 'Paid online'}</span>`}${o.scheduled_at ? `<span class="pill warn num">Pick up ${esc(timeOf(o.scheduled_at))}</span>` : ''}${o.status === 'preparing' ? '<span class="pill warn">Making</span>' : ''}</div>
-    ${(o.order_items || []).map((it) => `<div class="ti"><b>${it.qty}× ${esc(tr(it.name_snapshot))}</b><span>${esc((it.options_snapshot || []).map((x) => (x.option && x.option.code ? `${tr(x.group)} ${x.option.code}` : tr(x.option))).join(' · '))}${it.note ? ` · “${esc(it.note)}”` : ''}</span></div>`).join('')}
+    ${(o.order_items || []).map((it) => `<div class="ti"><b>${it.qty}× ${esc(tr(it.name_snapshot))}${it.brand && manyBrands(o) ? ` <span class="pill">${esc(tr(it.brand))}</span>` : ''}</b><span>${esc((it.options_snapshot || []).map((x) => (x.option && x.option.code ? `${tr(x.group)} ${x.option.code}` : tr(x.option))).join(' · '))}${it.note ? ` · “${esc(it.note)}”` : ''}</span></div>`).join('')}
     ${o.note ? `<div class="knote">Note: ${esc(o.note)}</div>` : ''}
     <span class="muted small">${esc(o.contact_name)} · <span class="num">${esc(o.contact_phone)}</span></span>
     ${del ? deliveryBits(o) : ''}
@@ -119,7 +121,7 @@ function printLabels(o) {
   for (const it of o.order_items || []) for (let i = 0; i < it.qty; i++) cups.push(it);
   const opt = (it) => (it.options_snapshot || []).map((x) => (x.option && x.option.code ? `${tr(x.group)} ${x.option.code}` : tr(x.option))).join(' · ');
   document.getElementById('print').innerHTML = cups.map((it, i) => `<section class="label"><div class="lh"><b>${esc(o.code.slice(-4))}</b><span>${i + 1}/${cups.length}</span></div>
-    <b class="ln">${esc(tr(it.name_snapshot))}</b><div>${esc(opt(it))}</div>${it.note ? `<div>“${esc(it.note)}”</div>` : ''}
+    <b class="ln">${esc(tr(it.name_snapshot))}</b>${it.brand && manyBrands(o) ? `<div>${esc(tr(it.brand))}</div>` : ''}<div>${esc(opt(it))}</div>${it.note ? `<div>“${esc(it.note)}”</div>` : ''}
     <div class="lf">${esc(o.contact_name)} · ${o.mode === 'delivery' ? 'DELIVERY' : 'PICK UP ' + esc(o.pickup_code)}</div></section>`).join('');
   window.print();
 }

@@ -11,7 +11,7 @@ const $bar = document.getElementById('bar');
 // Customers do not sign up: name and phone are kept on this device.
 const S = {
   view: 'home', shop: null, branch: null, sold: { products: new Set(), options: new Set() },
-  cat: 'all', q: '', lang: store('ancha_lang') || 'en',
+  cat: 'all', brand: new URLSearchParams(location.search).get('brand') || store('ancha_brand') || '', q: '', lang: store('ancha_lang') || 'en',
   cart: store('ancha_cart') || [], when: 'asap', slot: '', promoInput: '', promo: null, note: '',
   profile: store('ancha_profile'), points: null, code: null, order: null, orders: null,
   busy: false, error: '', poll: null, tsId: null,
@@ -21,8 +21,8 @@ const S = {
 };
 // Khmer: only words published on the brand website are used; the rest stays in English until a native speaker translates it.
 const T = {
-  en: { menu: 'Menu', orders: 'Orders', rewards: 'Rewards', account: 'Account', open: 'Open now', closed: 'Closed now', closes: 'closes', search: 'Search drinks', best: 'Best sellers', all: 'All', cart: 'View cart', sold: 'Sold out', hours: 'Opening hours', call: 'Call to order', slogan: 'Less sugar. More love.' },
-  km: { menu: 'ម៉ឺនុយ', orders: 'Orders', rewards: 'Rewards', account: 'Account', open: 'Open now', closed: 'Closed now', closes: 'closes', search: 'Search drinks', best: 'Best sellers', all: 'All', cart: 'View cart', sold: 'Sold out', hours: 'ម៉ោងបើក', call: 'ទូរស័ព្ទកុម្ម៉ង់', slogan: 'ស្ករតិច។ ស្រឡាញ់ច្រើន។' },
+  en: { menu: 'Menu', orders: 'Orders', rewards: 'Rewards', account: 'Account', open: 'Open now', closed: 'Closed now', closes: 'closes', search: 'Search the menu', best: 'Best sellers', all: 'All', cart: 'View cart', sold: 'Sold out', hours: 'Opening hours', call: 'Call to order', slogan: 'Less sugar. More love.' },
+  km: { menu: 'ម៉ឺនុយ', orders: 'Orders', rewards: 'Rewards', account: 'Account', open: 'Open now', closed: 'Closed now', closes: 'closes', search: 'Search the menu', best: 'Best sellers', all: 'All', cart: 'View cart', sold: 'Sold out', hours: 'ម៉ោងបើក', call: 'ទូរស័ព្ទកុម្ម៉ង់', slogan: 'ស្ករតិច។ ស្រឡាញ់ច្រើន។' },
 };
 const KM_WORDS = new Set(['menu', 'hours', 'call', 'slogan']);
 const t = (k) => `<span class="${S.lang === 'km' && KM_WORDS.has(k) ? 'km' : ''}">${esc((T[S.lang] || T.en)[k])}</span>`;
@@ -152,22 +152,34 @@ function statusChip() {
   const close = closingToday(S.branch);
   return `<span><i class="dot ${open ? '' : 'off'}"></i>${open ? t('open') : t('closed')}${open && close ? ` · ${tt('closes')} <b class="num">${esc(close)}</b>` : ''}</span>`;
 }
+// Several brands of the same shop share one app: tabs on top, search looks across all of them.
+const brandsAll = () => S.shop.brands || [];
+function curBrand() { const bs = brandsAll(); return bs.find((b) => b.slug === S.brand) || bs[0] || null; }
+const brandOfProduct = (p) => { const c = catById(p.category_id); return c && brandsAll().find((b) => b.id === c.brand_id); };
+const brandClosed = (p) => { const b = brandOfProduct(p); return !!(b && b.open_now === false); };
 function homeView() {
-  const { merchant, categories, products } = S.shop;
+  const { merchant } = S.shop;
   const q = S.q.trim().toLowerCase();
-  const list = products.filter((p) => (S.cat === 'all' || p.category_id === S.cat) && (!q || tr(p.name).toLowerCase().includes(q)));
+  const multi = brandsAll().length > 1, cb = curBrand();
+  const categories = S.shop.categories.filter((c) => !multi || !cb || c.brand_id === cb.id);
+  const inBrand = new Set(categories.map((c) => c.id));
+  const products = q ? S.shop.products : S.shop.products.filter((p) => inBrand.has(p.category_id));
+  const list = products.filter((p) => (q || S.cat === 'all' || p.category_id === S.cat) && (!q || tr(p.name).toLowerCase().includes(q)));
   const best = products.filter((p) => p.is_best);
-  const hero = best[0] || products[0];
+  const hero = (!multi || (cb && cb.slug === 'ancha')) ? (best[0] || products[0]) : null;
+  const tabs = multi ? `<div class="btabs" role="tablist" aria-label="Brands">${brandsAll().map((b) => `<button role="tab" class="btab" data-brand="${esc(b.slug)}" aria-selected="${cb && cb.id === b.id}" style="--bc:${esc(b.color || '#2f6b3a')}"><b>${esc(tr(b.name))}</b><small>${b.open_now === false ? esc(t('closed')) : esc(tr(b.tagline || { en: '' }))}</small></button>`).join('')}</div>` : '';
+  const closedNote = multi && cb && cb.open_now === false ? `<p class="bclosed">${esc(tr(cb.name))} · ${esc(t('closed'))}</p>` : '';
   return `<header class="c-head">
-      <div class="c-top"><img class="mark" src="/icons/logo-mark.webp" alt=""><div class="grow"><div class="brand">${esc(merchant.name)}</div><small>${esc(S.branch.name)}</small></div>
+      <div class="c-top"><img class="mark" src="/icons/logo-mark.webp" alt=""><div class="grow"><div class="brand">${esc(multi && cb ? tr(cb.name) : merchant.name)}</div><small>${esc(S.branch.name)}</small></div>
         <div class="lang" role="group" aria-label="Language"><button class="km" data-lang="km" aria-pressed="${S.lang === 'km'}">ខ្មែរ</button><button data-lang="en" aria-pressed="${S.lang === 'en'}">EN</button></div></div>
       <div class="c-status">${statusChip()}${S.points !== null ? `<span>★ <b class="num">${S.points}</b> points</span>` : ''}<span>${D().available ? 'Pick up · Delivery' : 'Pick up'}</span></div>
       <label class="search">${ICON.search}<input id="q" placeholder="${esc(tt('search'))}" aria-label="${esc(tt('search'))}" value="${esc(S.q)}" autocomplete="off"></label>
     </header>
+    ${tabs}${closedNote}
     ${!q && hero ? `<div class="hero"><img src="/media/menu/cover-tray.webp" alt="An cha drink on a gold tray"><div class="cap"><b>${t('slogan')}</b><span>Eat less sugar! You're sweet enough already ♥</span><button class="btn gold" data-open="${esc(hero.id)}">Order ${esc(tr(hero.name))}</button></div></div>` : ''}
     ${!q && best.length ? `<div class="sec"><h2>${esc(tt('best'))}</h2></div><div class="hscroll">${best.map((p) => `<button class="bcard" data-open="${esc(p.id)}" ${S.sold.products.has(p.id) ? 'disabled' : ''}>${img(p.image)}<div><b>${esc(tr(p.name))}</b>${priceHtml(p.base_price_cents)}</div></button>`).join('')}</div>` : ''}
     <div class="cats" role="group" aria-label="Categories"><button class="chip" data-cat="all" aria-pressed="${S.cat === 'all'}">${esc(tt('all'))}</button>${categories.map((c) => `<button class="chip" data-cat="${esc(c.id)}" aria-pressed="${S.cat === c.id}">${catLabel(c)}</button>`).join('')}</div>
-    <div class="plist">${list.length ? list.map((p) => { const sold = S.sold.products.has(p.id); const c = catById(p.category_id); return `<div class="pitem ${sold ? 'sold' : ''}">${img(p.image)}<div class="meta"><b>${esc(tr(p.name))}</b><span class="muted small">${c ? catLabel(c) : ''}</span><div class="foot"><span>${priceHtml(p.base_price_cents)}</span>${sold ? `<span class="pill red">${esc(tt('sold'))}</span>` : `<button class="add" data-open="${esc(p.id)}" aria-label="Add ${esc(tr(p.name))}">+</button>`}</div></div></div>`; }).join('') : '<p class="empty">No drinks match your search.</p>'}</div>`;
+    <div class="plist">${list.length ? list.map((p) => { const sold = S.sold.products.has(p.id); const c = catById(p.category_id); return `<div class="pitem ${sold || brandClosed(p) ? 'sold' : ''}">${img(p.image)}<div class="meta"><b>${esc(tr(p.name))}</b><span class="muted small">${q && multi && brandOfProduct(p) ? esc(tr(brandOfProduct(p).name)) + ' · ' : ''}${c ? catLabel(c) : ''}</span><div class="foot"><span>${priceHtml(p.base_price_cents)}</span>${sold ? `<span class="pill red">${esc(tt('sold'))}</span>` : brandClosed(p) ? `<span class="pill red">${esc(t('closed'))}</span>` : `<button class="add" data-open="${esc(p.id)}" aria-label="Add ${esc(tr(p.name))}">+</button>`}</div></div></div>`; }).join('') : '<p class="empty">Nothing matches your search.</p>'}</div>`;
 }
 
 // ---------------- product sheet ----------------
@@ -178,7 +190,7 @@ function groupKind(g) {
   return 'seg';
 }
 function openSheet(pid) {
-  const p = productById(pid); if (!p || S.sold.products.has(pid)) return;
+  const p = productById(pid); if (!p || S.sold.products.has(pid) || brandClosed(p)) return;
   const groups = S.shop.groupsByProduct[p.id] || [];
   const st = { sel: {}, qty: 1, note: '' };
   groups.forEach((g) => { st.sel[g.id] = []; });
@@ -592,6 +604,7 @@ document.addEventListener('click', async (e) => {
     window.scrollTo(0, 0); return render(); }
   if (d.lang) { S.lang = d.lang; store('ancha_lang', S.lang); return render(); }
   if (d.cat) { S.cat = d.cat; return render(); }
+  if (d.brand) { S.brand = d.brand; S.cat = 'all'; store('ancha_brand', S.brand); window.scrollTo(0, 0); return render(); }
   if (d.open) return openSheet(d.open);
   if (d.track) return openTrack(d.track);
   if (d.again) return reorder(d.again);

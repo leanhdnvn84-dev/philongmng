@@ -30,8 +30,9 @@ const ERRORS = {
   schedule_too_soon: 'Pick a time at least 15 minutes from now.',
   payment_not_supported: 'That payment method is not available yet. Pay at the counter.',
   branch_closed: 'The shop is closed or not taking orders right now.',
+  brand_closed: 'One of the brands in your cart is closed at that time. Remove its items or pick another time.',
   merchant_unavailable: 'The shop is not taking orders right now.',
-  product_unavailable: 'One of your drinks is no longer on the menu. Remove it and try again.',
+  product_unavailable: 'One of your items is no longer on the menu. Remove it and try again.',
   sold_out: 'One of your drinks or toppings just sold out. Remove it and try again.',
   bad_qty: 'Quantity must be between 1 and 50.',
   bad_option: 'One of the options is no longer available. Please choose again.',
@@ -175,6 +176,9 @@ export const adminMenu = () => api('/admin/menu');
 export const adminCreateProduct = (b) => api('/admin/products', { method: 'POST', body: b });
 export const adminUpdateProduct = (id, b) => api(`/admin/products/${id}`, { method: 'PATCH', body: b });
 export const adminDeleteProduct = (id) => api(`/admin/products/${id}`, { method: 'DELETE' });
+export const adminUpdateBrand = (id, b) => api(`/admin/brands/${id}`, { method: 'PATCH', body: b });
+export const adminCreateCategory = (b) => api('/admin/categories', { method: 'POST', body: b });
+export const adminUpdateCategory = (id, b) => api(`/admin/categories/${id}`, { method: 'PATCH', body: b });
 export const adminUpdateOption = (id, b) => api(`/admin/options/${id}`, { method: 'PATCH', body: b });
 export const adminUpload = (file) => { const f = new FormData(); f.append('file', file); return api('/admin/upload', { method: 'POST', form: f }); };
 export const adminReport = (range) => api(`/admin/report?range=${range}`);

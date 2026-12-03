@@ -164,7 +164,7 @@ const readAll = async (env, stmts) => (await env.DB.batch(stmts.map(([sql, ...a]
 async function getMenu(env, url) {
   const m = await merchantBySlug(env, url.searchParams.get('slug') || env.MERCHANT_SLUG);
   if (!m) return fail(404, 'shop_not_found');
-  const [brs, shiftRows_, cats, prods, pog, opts, soldOut, tgRows] = await readAll(env, [
+  const [brs, shiftRows_, cats, prods, pog, opts, soldOut, tgRows, brandRows] = await readAll(env, [
     [`select * from branches where merchant_id = ? order by name`, m.id],
     [`select s.branch_id, count(*) n from rider_shifts s join riders r on r.id = s.rider_id where s.ended_at is null and r.is_active = 1 and r.merchant_id = ? group by s.branch_id`, m.id],
     [`select * from categories where merchant_id = ? and is_active = 1 order by sort`, m.id],
@@ -174,13 +174,17 @@ async function getMenu(env, url) {
     [`select o.id, o.group_id, o.name, o.price_delta_cents, o.sort, o.image_key from options o
       join option_groups g on g.id = o.group_id where g.merchant_id = ? and o.is_active = 1 order by o.sort`, m.id],
     [`select s.branch_id, s.product_id, s.option_id from branch_sold_out s join branches b on b.id = s.branch_id where b.merchant_id = ?`, m.id],
-    [`select value from settings where key = 'tg_bot_username'`]
+    [`select value from settings where key = 'tg_bot_username'`],
+    [`select * from brands where merchant_id = ? and is_active = 1 order by sort`, m.id]
   ]);
+  const brands = brandRows.map(brandOut);
+  const liveBrand = new Set(brands.map((b) => b.id));
   const onShift = Object.fromEntries(shiftRows_.map((r) => [r.branch_id, r.n]));
   const branches = brs.map((b) => ({ id: b.id, name: b.name, address: b.address, phone: b.phone, is_open: !!b.is_open, accepts_pickup: !!b.accepts_pickup,
     open_hours: J(b.open_hours) || {}, delivery: deliveryInfoFrom(b, onShift[b.id] || 0) }));
-  const categories = cats.map((c) => ({ ...c, name: J(c.name) }));
-  const products = prods.map((p) => ({ ...p, name: J(p.name), is_best: !!p.is_best, image: p.image_key ? '/media/' + p.image_key : null }));
+  const categories = cats.filter((c) => !c.brand_id || liveBrand.has(c.brand_id)).map((c) => ({ ...c, name: J(c.name) }));
+  const liveCat = new Set(categories.map((c) => c.id));
+  const products = prods.filter((p) => liveCat.has(p.category_id)).map((p) => ({ ...p, name: J(p.name), is_best: !!p.is_best, image: p.image_key ? '/media/' + p.image_key : null }));
   const byGroup = {};
   for (const o of opts) (byGroup[o.group_id] = byGroup[o.group_id] || []).push({ ...o, name: J(o.name), is_active: true, image: o.image_key ? '/media/' + o.image_key : null });
   const groupsByProduct = {};
@@ -189,18 +193,27 @@ async function getMenu(env, url) {
       id: r.id, name: J(r.name), kind: r.kind, required: !!r.required, max_select: r.max_select, options: byGroup[r.id] || []
     });
   }
-  return json({ merchant: { id: m.id, slug: m.slug, name: m.name }, branches, categories, products, groupsByProduct, soldOut,
+  return json({ merchant: { id: m.id, slug: m.slug, name: m.name }, brands, branches, categories, products, groupsByProduct, soldOut,
     telegram: env.TELEGRAM_BOT_TOKEN && tgRows[0] ? tgRows[0].value : null });
+}
+
+// A brand of the shop (An cha, An Tian, ...). open_hours null = the branch's hours.
+function brandOut(b) {
+  const hours = J(b.open_hours);
+  return { id: b.id, slug: b.slug, name: J(b.name), tagline: J(b.tagline), color: b.color, sort: b.sort, is_active: !!b.is_active,
+    open_hours: hours, open_now: hours ? openAt(hours) : null };
 }
 
 // ---------- ordering ----------
 // Prices come from the database only. Returns lines and the subtotal, or throws a RuleError.
-async function priceItems(env, merchantId, branchId, items) {
+async function priceItems(env, merchantId, branchId, items, when = new Date()) {
   if (!Array.isArray(items) || items.length === 0) rule('empty_cart');
   const pids = [...new Set(items.map((it) => String(it.product_id || '')))];
   const ph = pids.map(() => '?').join(',');
   const [prods, groups, opts, sold] = await readAll(env, [
-    [`select * from products where merchant_id = ? and is_active = 1 and id in (${ph})`, merchantId, ...pids],
+    [`select p.*, c.brand_id, b.is_active brand_active, b.open_hours brand_hours from products p
+      left join categories c on c.id = p.category_id left join brands b on b.id = c.brand_id
+      where p.merchant_id = ? and p.is_active = 1 and p.id in (${ph})`, merchantId, ...pids],
     [`select pog.product_id, g.id, g.name, g.kind, g.required, g.max_select from product_option_groups pog join option_groups g on g.id = pog.group_id
       where pog.product_id in (${ph})`, ...pids],
     [`select o.*, g.name as gname from options o join option_groups g on g.id = o.group_id
@@ -213,7 +226,8 @@ async function priceItems(env, merchantId, branchId, items) {
     const qty = Number(it.qty);
     if (!Number.isInteger(qty) || qty < 1 || qty > 50) rule('bad_qty');
     const p = prods.find((x) => x.id === String(it.product_id || ''));
-    if (!p) rule('product_unavailable');
+    if (!p || p.brand_active === 0) rule('product_unavailable');
+    if (p.brand_hours && !openAt(J(p.brand_hours) || {}, when)) rule('brand_closed');
     if (soldP.has(p.id)) rule('sold_out');
     const chosen = Array.isArray(it.option_ids) ? [...new Set(it.option_ids.map(String))] : [];
     const pg = groups.filter((g) => g.product_id === p.id);
@@ -232,7 +246,7 @@ async function priceItems(env, merchantId, branchId, items) {
     const unit = p.base_price_cents + picked.reduce((a, o) => a + o.price_delta_cents, 0);
     sub += unit * qty;
     lines.push({
-      product_id: p.id, name: J(p.name), unit, qty, note: it.note ? String(it.note).slice(0, 200) : null,   // parsed, so it is stored as JSON once
+      product_id: p.id, brand_id: p.brand_id || null, name: J(p.name), unit, qty, note: it.note ? String(it.note).slice(0, 200) : null,   // parsed, so it is stored as JSON once
       opts: picked.map((o) => ({ option_id: o.id, group_id: o.gid, group: J(o.gname), option: J(o.name), delta: o.price_delta_cents }))
     });
   }
@@ -320,7 +334,7 @@ async function placeOrder(request, env, ctx) {
     if (reqId && again) return json(await orderSummary(env, again.id), 201);
     if (open.n >= MAX_OPEN_ORDERS_PER_PHONE) return fail(429, 'too_many_open_orders');
 
-    const { lines, sub } = await priceItems(env, merchant.id, branch.id, body.items);
+    const { lines, sub } = await priceItems(env, merchant.id, branch.id, body.items, scheduledAt ? new Date(scheduledAt) : new Date());
     let disc = 0, promo = null;
     if (promoCode) { const r = await promoDiscount(env, merchant.id, customer.id, promoCode, sub); disc = r.disc; promo = r.promo; }
     const fee = quote ? quote.fee_cents : 0;
@@ -342,8 +356,8 @@ async function placeOrder(request, env, ctx) {
           merchant.commission_bps, address, dnote, quote ? body.lat : null, quote ? body.lng : null, quote ? quote.km : null, dcode, ts, ts)
     ];
     for (const l of lines) {
-      stmts.push(env.DB.prepare(`insert into order_items (id, order_id, product_id, name_snapshot, unit_price_cents, qty, options_snapshot, note)
-        values (?, ?, ?, ?, ?, ?, ?, ?)`).bind(crypto.randomUUID(), orderId, l.product_id, JSON.stringify(l.name), l.unit, l.qty, JSON.stringify(l.opts), l.note));
+      stmts.push(env.DB.prepare(`insert into order_items (id, order_id, product_id, brand_id, name_snapshot, unit_price_cents, qty, options_snapshot, note)
+        values (?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(crypto.randomUUID(), orderId, l.product_id, l.brand_id, JSON.stringify(l.name), l.unit, l.qty, JSON.stringify(l.opts), l.note));
     }
     stmts.push(env.DB.prepare(`insert into order_events (order_id, status, actor, created_at) values (?, 'placed', 'customer', ?)`).bind(orderId, ts));
     if (promo) {
@@ -763,10 +777,10 @@ async function storeRoute(request, env, url, parts, ctx) {
        from orders o left join riders r on r.id = o.rider_id left join rider_locations l on l.rider_id = o.rider_id
        where o.branch_id = ? and o.status in ('placed','accepted','preparing','ready','out_for_delivery','delivery_failed') order by o.created_at`, branch);
     const nowMs = Date.now();
-    const allItems = orders.length ? await many(env, `select order_id, name_snapshot, options_snapshot, qty, note from order_items where order_id in (${orders.map(() => '?').join(',')})`, ...orders.map((o) => o.id)) : [];
+    const allItems = orders.length ? await many(env, `select i.order_id, i.name_snapshot, i.options_snapshot, i.qty, i.note, (select b.name from brands b where b.id = i.brand_id) brand from order_items i where i.order_id in (${orders.map(() => '?').join(',')})`, ...orders.map((o) => o.id)) : [];
     for (const o of orders) {
       o.order_items = allItems.filter((i) => i.order_id === o.id)
-        .map((i) => ({ name_snapshot: J(i.name_snapshot), options_snapshot: J(i.options_snapshot) || [], qty: i.qty, note: i.note }));
+        .map((i) => ({ name_snapshot: J(i.name_snapshot), options_snapshot: J(i.options_snapshot) || [], qty: i.qty, note: i.note, brand: J(i.brand) }));
       if (o.status === 'out_for_delivery') {
         const last = Math.max(o.loc_at ? Date.parse(o.loc_at) : 0, Date.parse(o.picked_up_at));
         const s = Math.round((nowMs - last) / 1000);
@@ -951,7 +965,8 @@ async function adminMenu(env, merchantId) {
   const pog = await many(env, `select pog.product_id, pog.group_id from product_option_groups pog join products p on p.id = pog.product_id where p.merchant_id = ?`, merchantId);
   const productGroups = {};
   for (const r of pog) (productGroups[r.product_id] = productGroups[r.product_id] || []).push(r.group_id);
-  return { categories, products, groups, productGroups };
+  const brands = (await many(env, `select * from brands where merchant_id = ? order by sort`, merchantId)).map(brandOut);
+  return { brands, categories, products, groups, productGroups };
 }
 
 // Validates a product body. Returns cleaned fields or throws RuleError('bad_input').
@@ -1025,11 +1040,15 @@ async function report(env, merchantId, range) {
     const p = t.product_id && await one(env, `select image_key from products where id = ?`, t.product_id);
     t.image = p && p.image_key ? '/media/' + p.image_key : null;
   }
+  const byBrand = (await many(env, `select b.id, b.name, coalesce(sum(i.qty), 0) qty, coalesce(sum(i.qty * i.unit_price_cents), 0) sales, count(distinct o.id) orders
+    from order_items i join orders o on o.id = i.order_id left join brands b on b.id = i.brand_id
+    where o.merchant_id = ? and o.created_at >= ? and o.status <> 'cancelled'
+    group by b.id order by sales desc`, merchantId, iso(start))).map((r) => ({ ...r, name: J(r.name) }));
   const [[ref], [rat]] = await readAll(env, [
     [`select coalesce(sum(t.refund_cents), 0) c, count(*) n from tickets t join orders o on o.id = t.order_id where o.merchant_id = ? and t.status = 'resolved' and t.resolved_at >= ?`, merchantId, iso(start)],
     [`select count(*) n, round(avg(g.stars), 2) avg from ratings g join orders o on o.id = g.order_id where o.merchant_id = ? and g.created_at >= ?`, merchantId, iso(start)]
   ]);
-  return { range, from: iso(start), current: sum(cur), previous: sum(prev), points: pts.points, points_customers: pts.customers, series: buckets, top,
+  return { range, from: iso(start), current: sum(cur), previous: sum(prev), points: pts.points, points_customers: pts.customers, series: buckets, top, by_brand: byBrand,
     refunds_cents: ref.c, refunds: ref.n, rating: rat };
 }
 
@@ -1089,6 +1108,56 @@ async function adminInner(request, env, url, parts, staff) {
       }
     }
 
+    if (what === 'brands' && m === 'PATCH') {
+      if (!isUuidish(id)) return fail(400, 'bad_input');
+      const own = await one(env, `select id from brands where id = ? and merchant_id = ?`, id, mid);
+      if (!own) return fail(404, 'not_found');
+      const body = await readJson(request); if (!body) return fail(400, 'bad_json');
+      const f = {};
+      if (body.is_active !== undefined) f.is_active = body.is_active ? 1 : 0;
+      if (body.name !== undefined) { const en = String(body.name).trim().slice(0, 40); if (!en) return fail(400, 'bad_input'); f.name = JSON.stringify({ en }); }
+      if (body.tagline !== undefined) f.tagline = body.tagline ? JSON.stringify({ en: String(body.tagline).trim().slice(0, 80) }) : null;
+      if (body.color !== undefined) { if (!/^#[0-9a-fA-F]{6}$/.test(String(body.color))) return fail(400, 'bad_input'); f.color = body.color; }
+      if (body.sort !== undefined) { if (!Number.isInteger(body.sort)) return fail(400, 'bad_input'); f.sort = body.sort; }
+      if (body.open_hours !== undefined) {
+        if (body.open_hours === null) f.open_hours = null;
+        else {
+          const h = body.open_hours, days = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+          if (typeof h !== 'object' || Object.keys(h).some((k) => !days.includes(k))) return fail(400, 'bad_input');
+          for (const d of days) for (const r of h[d] || []) if (!Array.isArray(r) || r.length !== 2 || !HHMM.test(r[0]) || !HHMM.test(r[1]) || r[0] >= r[1]) return fail(400, 'bad_input');
+          f.open_hours = JSON.stringify(h);
+        }
+      }
+      const cols = Object.keys(f);
+      if (cols.length) await exec(env, `update brands set ${cols.map((c) => c + ' = ?').join(', ')} where id = ?`, ...cols.map((c) => f[c]), id);
+      return json({ id });
+    }
+
+    if (what === 'categories' && (m === 'POST' || m === 'PATCH')) {
+      const body = await readJson(request); if (!body) return fail(400, 'bad_json');
+      const f = {};
+      if (m === 'POST' || body.name !== undefined) { const en = String(body.name || '').trim().slice(0, 40); if (!en) return fail(400, 'bad_input'); f.name = JSON.stringify({ en }); }
+      if (m === 'POST' || body.brand_id !== undefined) {
+        const b = await one(env, `select id from brands where id = ? and merchant_id = ?`, String(body.brand_id || ''), mid);
+        if (!b) return fail(400, 'bad_input');
+        f.brand_id = b.id;
+      }
+      if (body.is_active !== undefined) f.is_active = body.is_active ? 1 : 0;
+      if (body.sort !== undefined) { if (!Number.isInteger(body.sort)) return fail(400, 'bad_input'); f.sort = body.sort; }
+      if (m === 'POST') {
+        const cid = crypto.randomUUID();
+        const max = await one(env, `select coalesce(max(sort), 0) + 1 s from categories where merchant_id = ?`, mid);
+        await exec(env, `insert into categories (id, merchant_id, name, brand_id, sort, is_active) values (?, ?, ?, ?, ?, ?)`, cid, mid, f.name, f.brand_id, f.sort ?? max.s, f.is_active ?? 1);
+        return json({ id: cid }, 201);
+      }
+      if (!isUuidish(id)) return fail(400, 'bad_input');
+      const own = await one(env, `select id from categories where id = ? and merchant_id = ?`, id, mid);
+      if (!own) return fail(404, 'not_found');
+      const cols = Object.keys(f);
+      if (cols.length) await exec(env, `update categories set ${cols.map((c) => c + ' = ?').join(', ')} where id = ?`, ...cols.map((c) => f[c]), id);
+      return json({ id });
+    }
+
     if (what === 'options' && m === 'PATCH') {
       if (!isUuidish(id)) return fail(400, 'bad_input');
       const own = await one(env, `select o.id from options o join option_groups g on g.id = o.group_id where o.id = ? and g.merchant_id = ?`, id, mid);
@@ -1123,8 +1192,8 @@ async function adminInner(request, env, url, parts, staff) {
         const o = await one(env, `select o.*, r.name rider_name, r.phone rider_phone from orders o left join riders r on r.id = o.rider_id where o.id = ? and o.merchant_id = ?`, id, mid);
         if (!o) return fail(404, 'not_found');
         delete o.delivery_code;
-        o.order_items = (await many(env, `select name_snapshot, options_snapshot, unit_price_cents, qty, note from order_items where order_id = ?`, id))
-          .map((i) => ({ ...i, name_snapshot: J(i.name_snapshot), options_snapshot: J(i.options_snapshot) || [] }));
+        o.order_items = (await many(env, `select i.name_snapshot, i.options_snapshot, i.unit_price_cents, i.qty, i.note, (select b.name from brands b where b.id = i.brand_id) brand from order_items i where i.order_id = ?`, id))
+          .map((i) => ({ ...i, name_snapshot: J(i.name_snapshot), options_snapshot: J(i.options_snapshot) || [], brand: J(i.brand) }));
         o.order_events = await many(env, `select status, actor, note, created_at from order_events where order_id = ? order by created_at, id`, id);
         return json(o);
       }
@@ -1561,7 +1630,7 @@ export async function runCron(env, cron) {
   return out;
 }
 // Daily copy of every table to R2 (private prefix backups/, never served), 30 kept.
-const BACKUP_TABLES = ['merchants', 'branches', 'staff', 'categories', 'products', 'option_groups', 'options', 'product_option_groups', 'branch_sold_out',
+const BACKUP_TABLES = ['merchants', 'brands', 'branches', 'staff', 'categories', 'products', 'option_groups', 'options', 'product_option_groups', 'branch_sold_out',
   'customers', 'counters', 'riders', 'rider_shifts', 'orders', 'order_items', 'order_events', 'promo_codes', 'promo_uses', 'loyalty_ledger',
   'ratings', 'tickets', 'cash_closes', 'audit_log', 'blocked_phones', 'channel_days'];
 export async function backupNow(env) {

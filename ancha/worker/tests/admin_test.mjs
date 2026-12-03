@@ -41,8 +41,10 @@ check('token for another Access app refused', (await handleApi(new Request('http
 
 // menu with photos
 { const { b } = await j(await call('GET', '/api/admin/menu', { as: OWNER }));
-  check('admin menu: 50 products, all with photos', b.products.length === 50 && b.products.every((p) => p.image && p.image.startsWith('/media/menu/')), String(b.products.filter((p) => !p.image).length));
-  check('admin menu: 4 option groups with 19 options', b.groups.length === 4 && b.groups.reduce((a, g) => a + g.options.length, 0) === 19);
+  const anchaId = b.brands.find((x) => x.slug === 'ancha').id, anchaCats = new Set(b.categories.filter((c) => c.brand_id === anchaId).map((c) => c.id));
+  const anchaProducts = b.products.filter((p) => anchaCats.has(p.category_id)), anchaGroups = b.groups.filter((g) => ['Size', 'Sugar', 'Ice', 'Toppings'].includes(g.name.en));
+  check('admin menu: 50 An cha products, all with photos', anchaProducts.length === 50 && anchaProducts.every((p) => p.image && p.image.startsWith('/media/menu/')), String(anchaProducts.filter((p) => !p.image).length));
+  check('admin menu: An cha has 4 option groups with 19 options', anchaGroups.length === 4 && anchaGroups.reduce((a, g) => a + g.options.length, 0) === 19);
   const pub = await j(await call('GET', '/api/menu?slug=ancha'));
   check('public menu shows photos and best sellers', pub.b.products.filter((p) => p.is_best).length === 6 && pub.b.groupsByProduct[pub.b.products[0].id].find((g) => g.name.en === 'Toppings').options.every((o) => o.image)); }
 

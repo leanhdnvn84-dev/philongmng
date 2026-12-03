@@ -74,7 +74,8 @@ let pass = 0, fail = 0; const ok = (c, n, x = '') => { if (c) { pass++; console.
   ok(/\$\d+\.\d\d/.test(kp) && !kp.includes('$0.00\n'), 'overview shows revenue', kp.replace(/\n/g, ' | '));
   ok((await a.locator('.top5').innerText()).includes('Taiwan Milk Tea'), 'top drinks include Taiwan Milk Tea');
   await a.click('[data-sec="menu"]'); await a.waitForSelector('table');
-  ok(await a.locator('tbody tr').count() === 50, 'menu table lists 50 drinks');
+  const am = await (await sctx.request.get(BASE + '/api/admin/menu')).json();
+  ok(await a.locator('tbody tr').count() === am.products.length && am.products.length >= 50, 'menu table lists every product of every brand', String(am.products.length));
   await a.locator('tr', { hasText: 'Taiwan Milk Tea' }).first().locator('[data-edit]').click();
   await a.waitForSelector('#pform');
   await a.fill('#pform input[name=price]', '1.60'); await a.click('#pform button.grow');
@@ -84,7 +85,7 @@ let pass = 0, fail = 0; const ok = (c, n, x = '') => { if (c) { pass++; console.
   await a.locator('tr', { hasText: 'Taiwan Milk Tea' }).first().locator('[data-edit]').click(); await a.waitForSelector('#pform');
   await a.fill('#pform input[name=price]', '1.50'); await a.click('#pform button.grow'); await a.waitForTimeout(1200);
   await a.click('[data-sec="options"]'); await a.waitForSelector('.opts');
-  ok(await a.locator('.opts > div').count() === 19, 'options page lists 19 choices');
+  ok(await a.locator('.opts > div').count() === am.groups.reduce((n, g) => n + g.options.length, 0), 'options page lists every choice');
   await a.click('[data-sec="promos"]'); await a.waitForSelector('table');
   await a.click('[data-newpromo]'); await a.fill('#promoform input[name=code]', 'E2E' + Date.now().toString().slice(-5)); await a.click('#promoform button');
   await a.waitForSelector('text=Đã tạo mã', { timeout: 10000 });

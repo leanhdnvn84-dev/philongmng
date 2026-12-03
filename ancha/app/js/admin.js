@@ -1,6 +1,6 @@
 // Owner app (Vietnamese). Sign-in is done by Cloudflare Access before this page loads.
 import { money, fmtRiel, tr, esc, friendlyError, adminMe, adminMenu, adminCreateProduct, adminUpdateProduct, adminDeleteProduct,
-  adminUpdateOption, adminUpload, adminReport, adminPromos, adminCreatePromo, adminUpdatePromo, adminStore, adminUpdateStore,
+  adminUpdateOption, adminUpdateBrand, adminCreateCategory, adminUpdateCategory, adminUpload, adminReport, adminPromos, adminCreatePromo, adminUpdatePromo, adminStore, adminUpdateStore,
   adminStaff, adminAddStaff, adminUpdateStaff, adminOrders, adminOrder, adminRiders, adminAddRider, adminUpdateRider, adminShifts, adminCustomers, adminCustomer, timeOf, dateTimeOf,
   staffLogin, staffLogout, staffPassword, adminTelegram, adminTelegramDo, adminAudit, adminBackups, adminBackupNow, adminBlocked, adminBlock, adminUnblock, adminTickets, adminResolveTicket, adminRatings, adminDayCloses, adminChannels, adminSaveChannel } from './api.js';
 import { makeMap, icons } from './map.js';
@@ -9,7 +9,7 @@ const $app = document.getElementById('app');
 const $layer = document.getElementById('layer');
 const S = { me: null, sec: location.hash.replace('#', '') || 'overview', range: 'today', menu: null, report: null, promos: null, store: null, staff: null, cat: 'all', q: '', edit: null, confirmDel: false, newPromo: false, newStaff: false,
   of: { range: 'today', mode: '', status: '', q: '' }, olist: [], chRange: 'week', odetail: null, cf: { q: '', sort: 'recent' }, cdetail: null, clist: [], newRider: false, newPin: null, confirmPin: null, cashRange: 'week', storePin: null };
-const SECS = [['overview', 'Tổng quan'], ['orders', 'Đơn hàng'], ['customers', 'Khách hàng'], ['menu', 'Menu đồ uống'], ['options', 'Topping & tuỳ chọn'], ['promos', 'Mã khuyến mãi'],
+const SECS = [['overview', 'Tổng quan'], ['orders', 'Đơn hàng'], ['customers', 'Khách hàng'], ['brands', 'Thương hiệu'], ['menu', 'Menu'], ['options', 'Topping & tuỳ chọn'], ['promos', 'Mã khuyến mãi'],
   ['riders', 'Người giao'], ['cash', 'Đối soát tiền'], ['delivery', 'Cài đặt giao hàng'], ['feedback', 'Khiếu nại & đánh giá'], ['channels', 'Kênh bán'],
   ['telegram', 'Telegram'], ['staff', 'Nhân viên'], ['store', 'Cửa hàng & giờ mở'], ['system', 'Nhật ký & sao lưu']];
 const KIND_VI = { wrong_item: 'Sai món/tuỳ chọn', missing_item: 'Thiếu món', late: 'Giao/làm quá chậm', damaged: 'Đổ, hỏng', rider: 'Về người giao', other: 'Khác' };
@@ -35,7 +35,7 @@ function shell(inner) {
 }
 async function render() {
   location.hash = S.sec;
-  const views = { overview, orders, customers, feedback, channels, system, telegram, menu, options, promos, riders, cash, delivery, staff, store };
+  const views = { brands, overview, orders, customers, feedback, channels, system, telegram, menu, options, promos, riders, cash, delivery, staff, store };
   try { $app.innerHTML = shell(await (views[S.sec] || overview)()); if (S.sec === 'delivery') mountStoreMap(); }
   catch (err) { if (err.key === 'access_redirect') return signIn(); $app.innerHTML = shell(`<div class="err">${esc(viErr(err))}</div>`); }
   $layer.innerHTML = S.edit ? editor() : '';
@@ -71,6 +71,7 @@ async function overview() {
     </div>
     <div class="grid2"><div class="panel"><h2>Số đơn ${S.range === 'today' ? 'theo giờ (7h–22h)' : 'theo ngày'}<span class="muted small" style="font-weight:500">cột vàng = cao nhất</span></h2>${chart(r.series)}</div>
       <div class="panel"><h2>Món bán chạy</h2>${r.top.length ? `<div class="top5">${r.top.map((t) => `<div><img src="${esc(t.image || '/icons/logo-mark.webp')}" alt=""><div style="min-width:0"><b class="small">${esc(tr(t.name))}</b><div class="hbar"><span style="width:${(t.qty / maxTop * 100).toFixed(0)}%"></span></div></div><b class="num">${t.qty}</b></div>`).join('')}</div>` : '<p class="muted">Chưa có đơn trong khoảng này.</p>'}</div></div>
+    ${(r.by_brand || []).length > 1 ? `<div class="panel"><h2>Theo thương hiệu</h2><div class="tablewrap"><table><thead><tr><th>Thương hiệu</th><th>Đơn có món</th><th>Số món</th><th>Tiền món</th></tr></thead><tbody>${r.by_brand.map((b) => `<tr><td>${esc(b.name ? tr(b.name) : 'Khác')}</td><td class="num">${b.orders}</td><td class="num">${b.qty}</td><td class="num">${money(b.sales)}</td></tr>`).join('')}</tbody></table></div><p class="muted small">Tiền món chưa trừ giảm giá và phí giao. Một đơn có món của 2 thương hiệu được đếm ở cả hai.</p></div>` : ''}
     <p class="small">${r.refunds ? `Hoàn tiền: <b class="num">${money(r.refunds_cents)}</b> (${r.refunds} lần) · ` : ''}${r.rating && r.rating.n ? `Đánh giá: <b class="num">${r.rating.avg}★</b> từ ${r.rating.n} đơn` : 'Chưa có đánh giá'} · <a href="#feedback">xem chi tiết</a></p>
     <p class="muted small">Doanh thu chỉ tính đơn khách đã nhận (Picked up), chưa trừ hoàn tiền. Giờ theo giờ Phnom Penh.</p>`;
 }
@@ -319,11 +320,12 @@ async function menu() {
   const m = await ensureMenu();
   const q = S.q.trim().toLowerCase();
   const rows = m.products.filter((p) => (S.cat === 'all' || p.category_id === S.cat) && (!q || tr(p.name).toLowerCase().includes(q)));
-  const catName = (id) => { const c = m.categories.find((x) => x.id === id); return c ? tr(c.name) : '—'; };
+  const brandName = (c) => { const b = (m.brands || []).find((x) => x.id === c.brand_id); return (m.brands || []).length > 1 && b ? tr(b.name).split(' ')[0] + ' · ' : ''; };
+  const catName = (id) => { const c = m.categories.find((x) => x.id === id); return c ? brandName(c) + tr(c.name) : '—'; };
   const large = m.groups.find((g) => tr(g.name) === 'Size');
   const largeDelta = large ? Math.max(0, ...large.options.map((o) => o.price_delta_cents)) : 0;
-  return `<div class="mhead"><h1>Menu đồ uống</h1><div class="row"><button class="btn line" data-pricecsv>Tải bảng giá để duyệt</button><button class="btn" data-new>+ Thêm món</button></div></div>
-    <div class="filters"><input class="inp" id="mq" placeholder="Tìm món…" value="${esc(S.q)}" aria-label="Tìm món"><button class="chip" data-cat="all" aria-pressed="${S.cat === 'all'}">Tất cả · ${m.products.length}</button>${m.categories.map((c) => `<button class="chip" data-cat="${esc(c.id)}" aria-pressed="${S.cat === c.id}">${esc(tr(c.name))}</button>`).join('')}</div>
+  return `<div class="mhead"><h1>Menu</h1><div class="row"><button class="btn line" data-pricecsv>Tải bảng giá để duyệt</button><button class="btn" data-new>+ Thêm món</button></div></div>
+    <div class="filters"><input class="inp" id="mq" placeholder="Tìm món…" value="${esc(S.q)}" aria-label="Tìm món"><button class="chip" data-cat="all" aria-pressed="${S.cat === 'all'}">Tất cả · ${m.products.length}</button>${m.categories.map((c) => `<button class="chip" data-cat="${esc(c.id)}" aria-pressed="${S.cat === c.id}">${esc(brandName(c) + tr(c.name))}</button>`).join('')}</div>
     <div class="tablewrap"><table><thead><tr><th></th><th>Tên món</th><th>Nhóm</th><th>Small</th><th>Large</th><th>Trạng thái</th><th></th></tr></thead><tbody>
       ${rows.map((p) => `<tr><td><img class="th" src="${esc(p.image || '/icons/logo-mark.webp')}" alt="" loading="lazy"></td><td><b>${esc(tr(p.name))}</b>${p.is_best ? ' <span class="pill gold">Bán chạy</span>' : ''}${p.name.km ? `<div class="muted small km">${esc(p.name.km)}</div>` : ''}</td>
         <td>${esc(catName(p.category_id))}</td><td class="num">${money(p.base_price_cents)}</td><td class="num">${(m.productGroups[p.id] || []).includes(large && large.id) ? money(p.base_price_cents + largeDelta) : '—'}</td>
@@ -351,6 +353,31 @@ function editor() {
 }
 
 // ---------- options ----------
+// ---------- brands ----------
+// One app, several brands of the same shop. A brand is a group of menu categories with its own tab and, if needed, its own hours.
+async function brands() {
+  const m = await ensureMenu();
+  const bs = m.brands || [];
+  const hoursText = (h) => { if (!h) return 'Theo giờ cửa hàng'; const r = h.mon && h.mon[0]; return r ? `${r[0]} – ${r[1]}` : 'Đóng'; };
+  return `<div class="mhead"><h1>Thương hiệu</h1></div>
+    <p class="muted small">Khách thấy mỗi thương hiệu đang bật là một tab trong app. Thương hiệu đang tắt thì khách không thấy món nào của nó. Kiểm tra giá trong mục Menu trước khi bật.</p>
+    ${bs.map((b) => { const cats = m.categories.filter((c) => c.brand_id === b.id); const n = m.products.filter((p) => cats.some((c) => c.id === p.category_id)).length;
+      return `<div class="panel" style="border-top:4px solid ${esc(b.color || '#2f6b3a')}"><h2>${esc(tr(b.name))}<span class="row" style="gap:8px">${b.is_active ? '<span class="pill ok">Khách đang thấy</span>' : '<span class="pill grey">Đang ẩn</span>'}
+        <button class="tg" role="switch" aria-checked="${b.is_active}" data-brandact="${esc(b.id)}" aria-label="Bật ${esc(tr(b.name))} cho khách"></button></span></h2>
+      <form class="bform" data-brand="${esc(b.id)}"><div class="two"><label class="field">Tên<input class="inp" name="name" value="${esc(tr(b.name))}" maxlength="40" required></label>
+        <label class="field">Dòng giới thiệu<input class="inp" name="tagline" value="${esc(b.tagline ? tr(b.tagline) : '')}" maxlength="80"></label></div>
+        <div class="two"><label class="field">Giờ nhận đơn (mọi ngày)<span class="row" style="gap:6px"><select class="inp" name="hmode"><option value="shop" ${b.open_hours ? '' : 'selected'}>Theo giờ cửa hàng</option><option value="own" ${b.open_hours ? 'selected' : ''}>Giờ riêng</option></select>
+          <input class="inp num" name="from" value="${esc(b.open_hours && b.open_hours.mon && b.open_hours.mon[0] ? b.open_hours.mon[0][0] : '09:00')}" placeholder="09:00" style="width:80px" aria-label="Mở"> – <input class="inp num" name="to" value="${esc(b.open_hours && b.open_hours.mon && b.open_hours.mon[0] ? b.open_hours.mon[0][1] : '20:30')}" placeholder="20:30" style="width:80px" aria-label="Đóng"></span></label>
+        <label class="field">Màu tab<input class="inp" type="color" name="color" value="${esc(b.color || '#2f6b3a')}"></label></div>
+        <div class="row"><button class="btn sm">Lưu</button><span class="muted small">Hiện tại: ${esc(hoursText(b.open_hours))} · ${n} món</span></div></form>
+      <h3 class="small" style="margin-top:12px">Nhóm món</h3>
+      <div class="tablewrap"><table><tbody>${cats.map((c) => `<tr><td><input class="inp" data-catname="${esc(c.id)}" value="${esc(tr(c.name))}" maxlength="40" aria-label="Tên nhóm"></td>
+        <td class="num">${m.products.filter((p) => p.category_id === c.id).length} món</td>
+        <td><select class="inp" data-catbrand="${esc(c.id)}" aria-label="Chuyển sang thương hiệu">${bs.map((x) => `<option value="${esc(x.id)}" ${x.id === b.id ? 'selected' : ''}>${esc(tr(x.name))}</option>`).join('')}</select></td>
+        <td><button class="tg" role="switch" aria-checked="${!!c.is_active}" data-catact="${esc(c.id)}" aria-label="Hiện nhóm ${esc(tr(c.name))}"></button></td></tr>`).join('') || '<tr><td class="empty">Chưa có nhóm món.</td></tr>'}</tbody></table></div>
+      <form class="row" data-newcat="${esc(b.id)}" style="margin-top:8px"><input class="inp" name="name" placeholder="Tên nhóm mới, ví dụ: Chè" maxlength="40" required><button class="btn line sm">+ Thêm nhóm</button></form></div>`; }).join('')}`;
+}
+
 async function options() {
   const m = await ensureMenu();
   return `<div class="mhead"><h1>Topping & tuỳ chọn</h1></div>
@@ -449,6 +476,8 @@ document.addEventListener('click', async (e) => {
       if (!S.confirmDel) { S.confirmDel = true; $layer.innerHTML = editor(); return; }
       await adminDeleteProduct(S.edit); S.edit = null; S.confirmDel = false; await ensureMenu(true); toast('Đã xoá món'); return render();
     }
+    if (d.brandact) { const on = t.getAttribute('aria-checked') !== 'true'; await adminUpdateBrand(d.brandact, { is_active: on }); await ensureMenu(true); toast(on ? 'Khách đã thấy thương hiệu này' : 'Đã ẩn thương hiệu'); return render(); }
+    if (d.catact) { const on = t.getAttribute('aria-checked') !== 'true'; await adminUpdateCategory(d.catact, { is_active: on }); await ensureMenu(true); toast(on ? 'Đã hiện nhóm món' : 'Đã ẩn nhóm món'); return render(); }
     if (d.optact) { const on = t.getAttribute('aria-checked') !== 'true'; await adminUpdateOption(d.optact, { is_active: on }); t.setAttribute('aria-checked', String(on)); await ensureMenu(true); toast(on ? 'Đã bật lựa chọn' : 'Đã ẩn lựa chọn'); return; }
     if (t.hasAttribute('data-newpromo')) { S.newPromo = !S.newPromo; return render(); }
     if (d.promo) { const on = t.getAttribute('aria-checked') !== 'true'; await adminUpdatePromo(d.promo, { is_active: on }); t.setAttribute('aria-checked', String(on)); toast(on ? 'Mã đang chạy' : 'Đã tắt mã'); return; }
@@ -493,6 +522,8 @@ document.addEventListener('change', async (e) => {
       S.pendingImage = up; document.getElementById('pimg').src = up.url; document.getElementById('pform').dataset.key = up.key; toast('Đã tải ảnh lên');
     }
     if (el.dataset.optprice) { const c = toCents(el.value); if (Number.isNaN(c) || c < 0) { toast('Giá không hợp lệ', true); return; } await adminUpdateOption(el.dataset.optprice, { price_delta_cents: c }); el.value = dollars(c); await ensureMenu(true); toast('Đã lưu giá'); }
+    if (el.dataset.catname) { const v = el.value.trim(); if (!v) return; await adminUpdateCategory(el.dataset.catname, { name: v }); await ensureMenu(true); toast('Đã đổi tên nhóm'); }
+    if (el.dataset.catbrand) { await adminUpdateCategory(el.dataset.catbrand, { brand_id: el.value }); await ensureMenu(true); toast('Đã chuyển nhóm món'); return render(); }
     if (el.dataset.role) { await adminUpdateStaff(el.dataset.role, { role: el.value }); toast('Đã đổi vai trò'); }
   } catch (err) { toast(viErr(err), true); }
 });
@@ -504,6 +535,13 @@ document.addEventListener('input', (e) => {
 document.addEventListener('submit', async (e) => {
   const f = e.target; const F = f.elements; e.preventDefault();
   try {
+    if (f.classList.contains('bform')) {
+      const body = { name: F['name'].value, tagline: F['tagline'].value, color: F['color'].value };
+      if (F['hmode'].value === 'shop') body.open_hours = null;
+      else { const a = F['from'].value.trim(), b = F['to'].value.trim(); body.open_hours = Object.fromEntries(DAYS.map(([k]) => [k, [[a, b]]])); }
+      await adminUpdateBrand(f.dataset.brand, body); await ensureMenu(true); toast('Đã lưu thương hiệu'); return render();
+    }
+    if (f.dataset.newcat) { await adminCreateCategory({ name: F['name'].value, brand_id: f.dataset.newcat }); await ensureMenu(true); toast('Đã thêm nhóm món'); return render(); }
     if (f.id === 'pform') {
       const price = toCents(F['price'].value);
       if (Number.isNaN(price) || price < 0) { toast('Giá không hợp lệ', true); return; }
