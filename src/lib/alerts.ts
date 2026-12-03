@@ -3,6 +3,7 @@ import { supabaseAdmin } from '@/lib/supabase/admin'
 import { ALERT_CODES, ALERT_MODULES } from '@/lib/resources'
 import { todayVN } from '@/lib/crud'
 import { driveConfigured, sendMailViaScript } from '@/lib/driveUpload'
+import { guiThongBaoDay } from '@/lib/push'
 
 // Email alerts (V191 "Cảnh báo email"): one digest per enabled rule, one log row per record.
 interface Item { id: string; line: string; days: number | null; staff?: { th?: string | null; lc?: string | null; giao?: string | null } }
@@ -104,12 +105,22 @@ export async function runAlerts({ send, onlyCode }: { send: boolean; onlyCode?: 
       await sendMailViaScript(to, subject, html)
       await db.from('nhat_ky_email_canh_bao').insert(found.items.map((i) => ({ ngay_gui: new Date().toISOString(), ma_canh_bao: code, module: found.module, id_ban_ghi: i.id, nguoi_nhan: to.join('; '), tieu_de: subject, trang_thai: 'DA_GUI', so_ngay_con_lai: i.days, noi_dung: i.line })))
       out.push({ code, name, count: found.items.length, to: to.length, status: 'GUI' })
+      await pushStaff(found, name)
     } catch (e: any) {
       await db.from('nhat_ky_email_canh_bao').insert({ ngay_gui: new Date().toISOString(), ma_canh_bao: code, module: found.module, id_ban_ghi: '—', nguoi_nhan: to.join('; '), tieu_de: subject, trang_thai: 'LOI', noi_dung: String(e.message).slice(0, 500) })
       out.push({ code, name, count: found.items.length, to: to.length, status: 'LOI', note: e.message })
     }
   }
   return out
+}
+
+const MODULE_URL: Record<string, string> = { CONG_VIEC: '/cong_viec', CVHN: '/cong_viec_hang_ngay', DE_XUAT: '/de_xuat', DM_LICH_BAO_TRI: '/lich_bao_tri', VAT_TU: '/vat_tu', KHACH_THUE: '/mat-bang' }
+
+/** Thông báo đẩy tới từng người phụ trách mục cần xử lý, gửi cùng lượt với email (mỗi cảnh báo một lần mỗi ngày). */
+async function pushStaff(found: Found, name: string) {
+  const count = new Map<string, number>()
+  for (const i of found.items) for (const k of new Set([i.staff?.th, i.staff?.lc, i.staff?.giao].filter((x): x is string => !!x))) count.set(k, (count.get(k) ?? 0) + 1)
+  await Promise.all([...count].map(([k, n]) => guiThongBaoDay([k], { title: name, body: `${n} mục cần xử lý`, url: MODULE_URL[found.module] ?? '/', tag: `canh-bao-${found.module}` })))
 }
 
 export const summarize = (r: AlertResult[], send: boolean) => {

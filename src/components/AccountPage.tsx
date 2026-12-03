@@ -2,6 +2,7 @@
 import { useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { KeyRound, ShieldCheck, Loader2, Eye, EyeOff, Camera, Trash2 } from 'lucide-react'
+import PushToggle from '@/components/PushToggle'
 
 const AVATAR_PX = 256
 const MAX_FILE = 8 * 1024 * 1024
@@ -135,6 +136,7 @@ export default function AccountPage({ name, email, role, avatar: initialAvatar =
         {msg && <p role="alert" className={`mt-3 rounded-lg border px-3 py-2 text-[13px] font-semibold sm:max-w-md ${msg.ok ? 'border-green-200 bg-green-50 text-green-800' : 'border-red-200 bg-red-50 text-red-700'}`}>{msg.text}</p>}
         <button className="btn-primary mt-4 h-11 min-w-[160px]" disabled={busy}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Đổi mật khẩu'}</button>
       </form>
+      <PushToggle />
     </div>
       </div>
     </div>
