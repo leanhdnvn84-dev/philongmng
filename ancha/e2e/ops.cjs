@@ -14,6 +14,12 @@ let pass = 0, fail = 0; const ok = (c, n, x = '') => { if (c) { pass++; console.
   const staffCtx = await browser.newContext({ viewport: { width: 1280, height: 900 }, extraHTTPHeaders: { 'Cf-Access-Jwt-Assertion': OWNER } }); await block(staffCtx);
   const api = async (method, path, body) => { const r = await staffCtx.request.fetch(BASE + path, { method, headers: { 'content-type': 'application/json' }, data: body ? JSON.stringify(body) : undefined }); return { status: r.status(), j: await r.json().catch(() => null) }; };
 
+  // ---------- a new phone: Orders must not stay on the loading skeleton (regression) ----------
+  { const fresh = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage(); watch(fresh, 'new phone');
+    await fresh.goto(BASE + '/', { waitUntil: 'domcontentloaded' }); await fresh.waitForSelector('.pitem', { timeout: 30000 });
+    await fresh.click('button[data-go="orders"]'); await fresh.waitForSelector('text=No orders on this phone yet', { timeout: 10000 }).catch(() => {});
+    ok(await fresh.locator('.skeleton').count() === 0 && await fresh.locator('text=No orders on this phone yet').count() === 1, 'new phone: Orders shows "no orders" instead of loading forever'); }
+
   // ---------- customer: place, cancel ----------
   const cctx = await browser.newContext({ viewport: { width: 390, height: 844 } }); await block(cctx);
   const c = await cctx.newPage(); watch(c, 'customer');

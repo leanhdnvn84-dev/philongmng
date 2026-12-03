@@ -537,7 +537,8 @@ function contactForm(next) {
 }
 function ordersView() {
   const head = `<div class="topbar"><h1>My orders</h1></div>`;
-  if (S.orders === null) { loadOrders(); return head + '<div class="pad"><div class="skeleton" style="height:90px"></div><div class="skeleton" style="height:90px"></div></div>'; }
+  // load after this render has finished: an immediate answer (no orders on this phone) must not be painted over by the skeleton
+  if (S.orders === null) { if (!S.ordersLoading) { S.ordersLoading = true; setTimeout(loadOrders, 0); } return head + '<div class="pad"><div class="skeleton" style="height:90px"></div><div class="skeleton" style="height:90px"></div></div>'; }
   const cls = { placed: 'warn', accepted: 'warn', preparing: 'warn', ready: 'gold', out_for_delivery: 'gold', delivery_failed: 'red', completed: 'ok', cancelled: 'red' };
   const label = { out_for_delivery: 'on the way', delivery_failed: 'delivery problem', completed: 'done' };
   return head + `<div class="pad">${S.orders.length ? S.orders.map((o) => `<div class="card"><div class="spread"><b class="num">${esc(o.code)}</b><span class="pill ${cls[o.status] || 'grey'}">${o.mode === 'delivery' ? 'Delivery · ' : ''}${esc(label[o.status] || o.status)}</span></div>
@@ -550,6 +551,7 @@ async function loadOrders() {
     S.orders = (S.me || list.length) ? await myOrders(list.slice(0, 30)) : [];
     for (const o of S.orders) if (o.access_token) saveToken(o.code, o.access_token);   // signed in: orders from other phones open here too
   } catch (err) { S.orders = []; toast(friendlyError(err)); }
+  S.ordersLoading = false;
   if (S.view === 'orders') render();
 }
 function rewardsView() {
