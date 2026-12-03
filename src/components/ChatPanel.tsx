@@ -101,6 +101,7 @@ export default function ChatPanel({ popup = false, onClose }: { popup?: boolean;
           <span className={`truncate text-[15px] ${c.unread ? 'font-extrabold' : 'font-bold'} text-navy-900`}>{c.name}</span>
           {c.last && <span className="shrink-0 text-[11px] text-ink-mute">{hhmm(c.last.at)}</span>}
         </span>
+        {c.key !== GROUP && <span className={`block truncate text-[11.5px] ${c.online ? 'font-semibold text-emerald-600' : 'text-ink-mute'}`}>{presenceText(c)}</span>}
         <span className="flex items-center justify-between gap-2">
           <span className={`truncate text-[13px] ${c.unread ? 'font-semibold text-navy-900' : 'text-ink-mute'}`}>
             {c.last ? `${c.last.mine ? 'Bạn: ' : c.key === GROUP ? `${c.last.from.split(' ').slice(-1)[0]}: ` : ''}${c.last.text}` : c.role || 'Chưa có tin nhắn'}
