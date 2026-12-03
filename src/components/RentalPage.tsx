@@ -20,6 +20,8 @@ const num = (n: number | null | undefined) => (n == null ? '—' : new Intl.Numb
 const days = (to: string | null, today: string) => (to ? Math.round((Date.parse(to) - Date.parse(today)) / 864e5) : null)
 const PILL: Record<string, string> = { 'Đang thuê': 'pill-green', 'Trống': 'pill-blue', 'Giữ chỗ': 'pill-amber', 'Không cho thuê': 'pill bg-navy-100 text-navy-700' }
 const natural = (a: string, b: string) => a.localeCompare(b, 'vi', { numeric: true })
+// khai báo ở cấp module (không nằm trong RentalPage): nếu khai báo bên trong, mỗi lần gõ phím tạo lại component và ô nhập mất con trỏ
+const F = ({ label, children, full }: { label: string; children: React.ReactNode; full?: boolean }) => <label className={`block ${full ? 'sm:col-span-2' : ''}`}><span className="label !mb-1">{label}</span>{children}</label>
 
 export default function RentalPage() {
   const [d, setD] = useState<{ buildings: Building[]; floors: Floor[]; tenants: Tenant[]; leases: Lease[]; today: string; perms: Perms } | null>(null)
@@ -103,7 +105,6 @@ export default function RentalPage() {
   const p = d?.perms
   const tile = 'inline-flex h-[54px] min-w-[76px] flex-col items-center justify-center gap-0.5 rounded-[13px] border border-navy-200 bg-white px-3 text-[12.5px] font-bold text-navy-900 shadow-[0_3px_0_#d5deee] transition hover:-translate-y-px disabled:opacity-40 disabled:hover:translate-y-0'
   const inp = 'input h-10 lg:h-9'
-  const F = ({ label, children, full }: { label: string; children: React.ReactNode; full?: boolean }) => <label className={`block ${full ? 'sm:col-span-2' : ''}`}><span className="label !mb-1">{label}</span>{children}</label>
 
   return (
     <div className="flex flex-1 flex-col lg:min-h-0">
