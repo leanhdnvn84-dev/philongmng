@@ -36,8 +36,8 @@ sqldb.prepare(`insert into staff (id, email, merchant_id, branch_id, role, displ
 sqldb.prepare(`insert into staff (id, email, merchant_id, branch_id, role, display_name) values ('m-1', 'manager@test', (select id from merchants), null, 'manager', 'M')`).run();
 check('owner reaches admin', (await call('GET', '/api/admin/me', { as: OWNER })).status === 200);
 check('barista refused from admin', (await call('GET', '/api/admin/menu', { as: 'barista@test' })).status === 403);
-check('no token refused from admin', (await call('GET', '/api/admin/menu')).status === 403);
-check('token for another Access app refused', (await handleApi(new Request('https://w/api/admin/me', { headers: { 'Cf-Access-Jwt-Assertion': jwt(OWNER, 'aud-other') } }), env)).status === 403);
+check('no token refused from admin', (await call('GET', '/api/admin/menu')).status === 401);
+check('token for another Access app refused', (await handleApi(new Request('https://w/api/admin/me', { headers: { 'Cf-Access-Jwt-Assertion': jwt(OWNER, 'aud-other') } }), env)).status === 401);
 
 // menu with photos
 { const { b } = await j(await call('GET', '/api/admin/menu', { as: OWNER }));

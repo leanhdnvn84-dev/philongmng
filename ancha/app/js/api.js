@@ -83,6 +83,8 @@ const ERRORS = {
   phone_blocked: 'Delivery is not available for this phone number. Please choose Pick up or call the shop.',
   already_closed: 'Today is already closed.',
   already_resolved: 'This report was already handled.',
+  wrong_password: 'The current password is wrong.',
+  weak_password: 'Use at least 10 characters, not your email.',
   telegram_unavailable: 'Telegram verification is not available right now.',
   telegram_token_missing: 'Add the bot token in Cloudflare first.',
   telegram_token_invalid: 'Telegram did not accept the bot token. Check it in Cloudflare.',
@@ -108,7 +110,8 @@ async function api(path, { method = 'GET', body, form } = {}) {
   if (res.type === 'opaqueredirect' || (res.status >= 300 && res.status < 400)) { const err = new Error('access_redirect'); err.key = 'access_redirect'; throw err; }
   const data = await res.json().catch(() => null);
   if (!res.ok) {
-    const key = (data && data.error) || (res.status === 401 || res.status === 403 ? 'forbidden' : 'server_error');
+    let key = (data && data.error) || (res.status === 401 || res.status === 403 ? 'forbidden' : 'server_error');
+    if (key === 'staff_login_required') key = 'access_redirect';      // staff pages show their sign-in form
     const err = new Error(key); err.key = key; err.status = res.status; throw err;
   }
   return data;
@@ -130,6 +133,9 @@ export const placeOrder = (payload) => api('/orders', { method: 'POST', body: pa
 export const trackOrder = (code, t) => api(`/orders/${encodeURIComponent(code)}?t=${encodeURIComponent(t)}`);
 export const myOrders = (list) => api('/me/orders', { method: 'POST', body: { orders: list } });
 export const myPoints = (code, t) => api(`/points?code=${encodeURIComponent(code)}&t=${encodeURIComponent(t)}`);
+export const staffLogin = (email, password) => api('/staff/login', { method: 'POST', body: { email, password } });
+export const staffLogout = () => api('/staff/logout', { method: 'POST' });
+export const staffPassword = (current, password) => api('/staff/password', { method: 'POST', body: { current, password } });
 export const tgStart = () => api('/auth/telegram/start', { method: 'POST' });
 export const tgFinish = (nonce) => api('/auth/telegram/finish', { method: 'POST', body: { nonce } });
 export const meInfo = () => api('/me');

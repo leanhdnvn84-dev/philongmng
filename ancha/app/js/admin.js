@@ -2,7 +2,7 @@
 import { money, fmtRiel, tr, esc, friendlyError, adminMe, adminMenu, adminCreateProduct, adminUpdateProduct, adminDeleteProduct,
   adminUpdateOption, adminUpload, adminReport, adminPromos, adminCreatePromo, adminUpdatePromo, adminStore, adminUpdateStore,
   adminStaff, adminAddStaff, adminUpdateStaff, adminOrders, adminOrder, adminRiders, adminAddRider, adminUpdateRider, adminShifts, adminCustomers, adminCustomer, timeOf, dateTimeOf,
-  adminTelegram, adminTelegramDo, adminAudit, adminBackups, adminBackupNow, adminBlocked, adminBlock, adminUnblock, adminTickets, adminResolveTicket, adminRatings, adminDayCloses, adminChannels, adminSaveChannel } from './api.js';
+  staffLogin, staffLogout, staffPassword, adminTelegram, adminTelegramDo, adminAudit, adminBackups, adminBackupNow, adminBlocked, adminBlock, adminUnblock, adminTickets, adminResolveTicket, adminRatings, adminDayCloses, adminChannels, adminSaveChannel } from './api.js';
 import { makeMap, icons } from './map.js';
 
 const $app = document.getElementById('app');
@@ -21,7 +21,7 @@ const FAIL_VI = { not_answering: 'không nghe máy', wrong_address: 'sai địa 
 const stPill = (s) => { const [l, c] = ST_VI[s] || [s, 'grey']; return `<span class="pill ${c}">${l}</span>`; };
 const DAYS = [['mon', 'Thứ 2'], ['tue', 'Thứ 3'], ['wed', 'Thứ 4'], ['thu', 'Thứ 5'], ['fri', 'Thứ 6'], ['sat', 'Thứ 7'], ['sun', 'Chủ nhật']];
 const ROLES = { owner: 'Chủ quán', manager: 'Quản lý', barista: 'Barista' };
-const VI_ERR = { telegram_token_missing: 'Chưa có token. Làm bước 1–2 bên dưới trước.', telegram_token_invalid: 'Telegram không nhận token này. Kiểm tra lại token trong Cloudflare.', telegram_webhook_failed: 'Telegram chưa kết nối được tới app, thử lại sau 1 phút.', telegram_not_linked: 'Chưa liên kết nhóm/chat này.', already_resolved: 'Khiếu nại này đã được xử lý.', already_closed: 'Hôm nay đã chốt két.', shift_open: 'Người giao chưa kết thúc ca.', already_confirmed: 'Ca này đã được xác nhận.', bad_input: 'Thông tin chưa hợp lệ, kiểm tra lại các ô.', duplicate: 'Đã tồn tại, hãy dùng tên hoặc mã khác.', forbidden: 'Tài khoản này không có quyền làm việc này.', bad_file_type: 'Chỉ nhận ảnh JPG, PNG hoặc WebP.', file_too_large: 'Ảnh lớn hơn 2 MB.', cannot_change_self: 'Bạn không thể tự gỡ quyền chủ quán của mình.', network: 'Mất kết nối mạng, thử lại.', not_staff: 'Email này chưa được thêm làm nhân viên.' };
+const VI_ERR = { bad_login: 'Email hoặc mật khẩu không đúng.', locked: 'Sai quá nhiều lần. Đợi 15 phút rồi thử lại.', wrong_password: 'Mật khẩu hiện tại không đúng.', weak_password: 'Mật khẩu cần ít nhất 10 ký tự và không trùng email.', rate_limited: 'Thử quá nhanh. Đợi 1 phút rồi thử lại.', telegram_token_missing: 'Chưa có token. Làm bước 1–2 bên dưới trước.', telegram_token_invalid: 'Telegram không nhận token này. Kiểm tra lại token trong Cloudflare.', telegram_webhook_failed: 'Telegram chưa kết nối được tới app, thử lại sau 1 phút.', telegram_not_linked: 'Chưa liên kết nhóm/chat này.', already_resolved: 'Khiếu nại này đã được xử lý.', already_closed: 'Hôm nay đã chốt két.', shift_open: 'Người giao chưa kết thúc ca.', already_confirmed: 'Ca này đã được xác nhận.', bad_input: 'Thông tin chưa hợp lệ, kiểm tra lại các ô.', duplicate: 'Đã tồn tại, hãy dùng tên hoặc mã khác.', forbidden: 'Tài khoản này không có quyền làm việc này.', bad_file_type: 'Chỉ nhận ảnh JPG, PNG hoặc WebP.', file_too_large: 'Ảnh lớn hơn 2 MB.', cannot_change_self: 'Bạn không thể tự gỡ quyền chủ quán của mình.', network: 'Mất kết nối mạng, thử lại.', not_staff: 'Email này chưa được thêm làm nhân viên.' };
 const viErr = (err) => VI_ERR[err && err.key] || friendlyError(err);
 const dollars = (c) => (c / 100).toFixed(2);
 const toCents = (v) => { const n = Number(String(v).replace(',', '.')); return Number.isFinite(n) ? Math.round(n * 100) : NaN; };
@@ -30,7 +30,7 @@ function toast(msg, bad) { const el = document.createElement('div'); el.classNam
 function shell(inner) {
   return `<div class="adm"><nav class="side" aria-label="Quản trị"><div class="logo"><img class="mark" src="/icons/logo-mark.webp" alt=""><b>An cha</b></div>
     ${SECS.map(([k, l]) => `<button data-sec="${k}" ${S.sec === k ? 'aria-current="page"' : ''}>${l}</button>`).join('')}
-    <div class="who">${esc(S.me.email)}<br>${esc(ROLES[S.me.role] || S.me.role)} · <a href="/cdn-cgi/access/logout" style="color:inherit">Đăng xuất</a></div></nav>
+    <div class="who">${esc(S.me.email)}<br>${esc(ROLES[S.me.role] || S.me.role)} · <button class="linkbtn" data-logout>Đăng xuất</button></div></nav>
     <main class="main">${inner}</main></div>`;
 }
 async function render() {
@@ -380,13 +380,23 @@ async function promos() {
 async function staff() {
   S.staff = await adminStaff();
   const own = S.me.role === 'owner';
+  const me = S.staff.find((s) => s.email === S.me.email) || {};
   return `<div class="mhead"><h1>Nhân viên</h1>${own ? `<button class="btn" data-newstaff>${S.newStaff ? 'Đóng' : '+ Thêm nhân viên'}</button>` : ''}</div>
     ${S.newStaff ? `<form id="staffform" class="panel"><h2>Nhân viên mới</h2><div class="two"><label class="field">Email<input class="inp" type="email" name="email" required></label><label class="field">Tên hiển thị<input class="inp" name="display_name" maxlength="60"></label></div>
       <label class="field">Vai trò<select class="inp" name="role"><option value="barista">Barista (màn quầy)</option><option value="manager">Quản lý (quầy + quản trị, trừ nhân viên)</option><option value="owner">Chủ quán (toàn quyền)</option></select></label>
-      <div class="err" style="background:var(--warn-tint);color:var(--warn)">Sau khi thêm, cũng phải thêm email này vào policy Cloudflare Access của <b>/store*</b> (và <b>/admin*</b> nếu là quản lý) thì họ mới đăng nhập được.</div><button class="btn">Thêm</button></form>` : ''}
-    <div class="tablewrap"><table><thead><tr><th>Email</th><th>Tên</th><th>Vai trò</th><th>Đang làm</th></tr></thead><tbody>
+      <span class="small muted">Sau khi thêm, bấm “Tạo mật khẩu tạm” ở dòng của người đó để họ đăng nhập.</span><button class="btn">Thêm</button></form>` : ''}
+    ${S.staffPw ? `<div class="pinbox"><b>Mật khẩu tạm của ${esc(S.staffPw.email)}: <span class="num">${esc(S.staffPw.password)}</span></b><span class="small">Đưa trực tiếp cho người đó. Mật khẩu chỉ hiện một lần; họ nên tự đổi sau khi đăng nhập (Nhân viên → Mật khẩu của bạn).</span><button class="btn ghost sm" data-pwok>Đã ghi lại</button></div>` : ''}
+    <form id="pwform" class="panel"><h2>Mật khẩu của bạn ${me.password_set_at ? `<span class="pill ok">đã đặt ${esc(dateTimeOf(me.password_set_at))}</span>` : '<span class="pill red">chưa đặt</span>'}</h2>
+      <span class="small muted">Dùng để đăng nhập /admin và /store bằng email ${esc(S.me.email)} mà không cần trang Cloudflare. Ít nhất 10 ký tự.</span>
+      ${me.password_set_at ? '<label class="field">Mật khẩu hiện tại<input class="inp" type="password" name="cur" autocomplete="current-password"></label>' : ''}
+      <div class="two"><label class="field">Mật khẩu mới<input class="inp" type="password" name="pw" autocomplete="new-password" required minlength="10"></label>
+      <label class="field">Nhập lại<input class="inp" type="password" name="pw2" autocomplete="new-password" required minlength="10"></label></div>
+      <div><button class="btn">${me.password_set_at ? 'Đổi mật khẩu' : 'Đặt mật khẩu'}</button></div></form>
+    <div class="tablewrap"><table><thead><tr><th>Email</th><th>Tên</th><th>Vai trò</th><th>Mật khẩu</th><th>Đang làm</th></tr></thead><tbody>
       ${S.staff.map((s) => `<tr><td>${esc(s.email)}${s.email === S.me.email ? ' <span class="pill gold">Bạn</span>' : ''}</td><td>${esc(s.display_name)}</td>
         <td>${own && s.email !== S.me.email ? `<select class="inp" data-role="${esc(s.id)}" style="min-height:36px;width:auto">${Object.entries(ROLES).map(([k, l]) => `<option value="${k}" ${s.role === k ? 'selected' : ''}>${l}</option>`).join('')}</select>` : esc(ROLES[s.role] || s.role)}</td>
+        <td>${s.password_set_at ? '<span class="pill ok">đã đặt</span>' : '<span class="pill grey">chưa</span>'}${s.locked_until && s.locked_until > new Date().toISOString() ? ' <span class="pill red">đang khoá</span>' : ''}
+          ${own && s.email !== S.me.email ? `<button class="btn ghost sm" data-resetpw="${esc(s.id)}" data-email="${esc(s.email)}">${S.confirmPw === s.id ? 'Bấm lần nữa' : 'Tạo mật khẩu tạm'}</button>` : ''}</td>
         <td>${own && s.email !== S.me.email ? `<button class="tg" role="switch" aria-checked="${!!s.is_active}" data-staffact="${esc(s.id)}" aria-label="Đang làm: ${esc(s.email)}"></button>` : (s.is_active ? '<span class="pill ok">Có</span>' : '<span class="pill grey">Nghỉ</span>')}</td></tr>`).join('')}
     </tbody></table></div>`;
 }
@@ -404,9 +414,13 @@ async function store() {
       <div><button class="btn">Lưu cửa hàng</button></div></form>`;
 }
 
-function signIn() {
-  $app.innerHTML = `<div class="card signin"><img class="mark" src="/icons/logo-mark.webp" alt="" style="width:56px;height:56px"><h1 style="margin:0;font-family:var(--font-display)">Đăng nhập trang quản trị</h1>
-    <p class="muted" style="margin:0">Đăng nhập bằng email chủ quán một lần, rồi quay lại trang này.</p><a class="btn block" href="/api/admin/me">Đăng nhập</a><button class="btn ghost block" data-reload>Tôi đã đăng nhập, tải lại</button></div>`;
+function signIn(msg) {
+  $layer.innerHTML = '';
+  $app.innerHTML = `<form class="card signin stack" id="loginform"><img class="mark" src="/icons/logo-mark.webp" alt="" style="width:56px;height:56px"><h1 style="margin:0;font-family:var(--font-display)">Đăng nhập quản trị</h1>
+    <label class="field">Email<input class="inp" id="lemail" type="email" autocomplete="username" required></label>
+    <label class="field">Mật khẩu<input class="inp" id="lpass" type="password" autocomplete="current-password" required></label>
+    ${msg ? `<div class="err" role="alert">${esc(msg)}</div>` : ''}<button class="btn block">Đăng nhập</button>
+    <span class="muted small">Quên mật khẩu? Chủ quán đặt lại ở Nhân viên. Phiên đăng nhập giữ 30 ngày trên máy này.</span></form>`;
 }
 
 // ---------- events ----------
@@ -451,6 +465,12 @@ document.addEventListener('click', async (e) => {
     if (d.rideract) { const on = t.getAttribute('aria-checked') !== 'true'; await adminUpdateRider(d.rideract, { is_active: on }); t.setAttribute('aria-checked', String(on)); toast(on ? 'Đã bật' : 'Đã tắt, máy người này bị đăng xuất'); return; }
     if (d.cashrange) { S.cashRange = d.cashrange; return render(); }
     if (d.chrange) { S.chRange = d.chrange; return render(); }
+    if (t.hasAttribute('data-logout')) { await staffLogout().catch(() => {}); location.reload(); return; }
+    if (t.hasAttribute('data-pwok')) { S.staffPw = null; return render(); }
+    if (d.resetpw) {
+      if (S.confirmPw !== d.resetpw) { S.confirmPw = d.resetpw; render(); setTimeout(() => { if (S.confirmPw === d.resetpw) { S.confirmPw = null; render(); } }, 4000); return; }
+      S.confirmPw = null; const r = await adminUpdateStaff(d.resetpw, { reset_password: true }); S.staffPw = { email: d.email, password: r.password }; return render();
+    }
     if (t.hasAttribute('data-tgsetup')) { t.disabled = true; const r = await adminTelegramDo('setup'); toast('Đã kết nối @' + r.bot); return render(); }
     if (d.tglink) { const r = await adminTelegramDo('link', { purpose: d.tglink }); S.tgCode = { purpose: d.tglink, code: r.code }; return render(); }
     if (d.tgtest) { await adminTelegramDo('test', { purpose: d.tgtest }); toast('Đã gửi tin thử'); return; }
@@ -510,6 +530,10 @@ document.addEventListener('submit', async (e) => {
       toast('Đã lưu'); return render();
     }
     if (f.id === 'blockform') { await adminBlock(F['phone'].value, F['reason'].value.trim() || 'blocked by the shop'); toast('Đã chặn'); return render(); }
+    if (f.id === 'pwform') {
+      if (F['pw'].value !== F['pw2'].value) { toast('Hai lần nhập mật khẩu không giống nhau', true); return; }
+      await staffPassword(F['cur'] ? F['cur'].value : null, F['pw'].value); toast('Đã lưu mật khẩu. Các máy khác phải đăng nhập lại.'); return render();
+    }
     if (f.id === 'cfilter') { S.cf = { q: F['q'].value.trim(), sort: F['sort'].value }; S.cdetail = null; return render(); }
     if (f.id === 'ofilter') { S.of = { ...S.of, q: F['q'].value.trim(), mode: F['mode'].value, status: F['status'].value }; S.odetail = null; return render(); }
     if (f.id === 'riderform') { const r = await adminAddRider({ name: F['name'].value, phone: F['phone'].value }); S.newRider = false; S.newPin = { name: F['name'].value, pin: r.pin }; toast('Đã thêm người giao'); return render(); }
@@ -530,6 +554,13 @@ document.addEventListener('submit', async (e) => {
     }
   } catch (err) { if (err.key === 'access_redirect') return signIn(); toast(viErr(err), true); }
 });
+document.addEventListener('submit', async (e) => {
+  if (e.target.id !== 'loginform') return;
+  e.preventDefault();
+  const btn = e.target.querySelector('button'); btn.disabled = true;
+  try { await staffLogin(document.getElementById('lemail').value, document.getElementById('lpass').value); location.reload(); }
+  catch (err) { signIn(viErr(err)); }
+}, true);
 window.addEventListener('hashchange', () => { const h = location.hash.replace('#', ''); if (h && h !== S.sec && SECS.some(([k]) => k === h)) { S.sec = h; render(); } });
 
 (async function boot() {

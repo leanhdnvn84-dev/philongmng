@@ -128,14 +128,14 @@ const admin = accessJwt({ email: OWNER });
 { await api('POST', '/api/store/sold-out', { body: { branch_id: branch, option_id: pearlTop, sold_out: false }, jwt: admin }); }
 
 // 8. Access: forged, expired, wrong audience, not staff
-check('forged Access token refused', (await api('GET', '/api/store/me', { jwt: accessJwt({ badSig: true }) })).status === 403);
-check('expired Access token refused', (await api('GET', '/api/store/me', { jwt: accessJwt({ exp: 1000 }) })).status === 403);
-check('wrong audience refused', (await api('GET', '/api/store/me', { jwt: accessJwt({ aud: 'other' }) })).status === 403);
-check('no token refused', (await api('GET', '/api/store/me')).status === 403);
+check('forged Access token refused', (await api('GET', '/api/store/me', { jwt: accessJwt({ badSig: true }) })).status === 401);
+check('expired Access token refused', (await api('GET', '/api/store/me', { jwt: accessJwt({ exp: 1000 }) })).status === 401);
+check('wrong audience refused', (await api('GET', '/api/store/me', { jwt: accessJwt({ aud: 'other' }) })).status === 401);
+check('no token refused', (await api('GET', '/api/store/me')).status === 401);
 check('valid token but not staff refused', (await api('GET', '/api/store/me', { jwt: accessJwt({ email: 'stranger@x.test' }) })).status === 403);
 { const envNoAccess = { ...env, ACCESS_TEAM_DOMAIN: undefined };
   const r = await handleApi(new Request('https://w/api/store/me', { headers: { 'Cf-Access-Jwt-Assertion': accessJwt() } }), envNoAccess);
-  check('no Access config fails closed', r.status === 403); }
+  check('no Access config fails closed', r.status === 401); }
 
 // 9. staff: list, status flow, points
 { const me = await (await api('GET', '/api/store/me', { jwt: admin })).json();

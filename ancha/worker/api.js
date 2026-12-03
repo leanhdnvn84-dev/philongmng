@@ -138,6 +138,20 @@ export async function accessEmail(request, env) {
   if (![].concat(payload.aud || []).some((a) => auds.includes(a))) return null;
   return String(payload.email || '').toLowerCase() || null;
 }
+// Staff are recognised by the app's own sign-in (cookie ancha_s) or, during the switch-over, by Cloudflare Access.
+const STAFF_COOKIE = 'ancha_s', STAFF_DAYS = 30, STAFF_MAX_TRIES = 10;
+async function staffBySession(request, env) {
+  const token = cookieValue(request, STAFF_COOKIE);
+  if (!token || !/^[0-9a-f]{64}$/.test(token)) return null;
+  return one(env, `select st.* from staff_sessions ss join staff st on st.id = ss.staff_id where ss.token_hash = ? and ss.expires_at > ? and st.is_active = 1`,
+    await sha256Hex(token), now());
+}
+async function staffAuth(request, env) {
+  const bySession = await staffBySession(request, env);
+  if (bySession) return { staff: bySession, via: 'password' };
+  const email = await accessEmail(request, env);
+  return { staff: await staffFor(env, email), via: 'access', email };
+}
 async function staffFor(env, email) {
   if (!email) return null;
   return one(env, `select * from staff where email = ? and is_active = 1`, email);
@@ -726,9 +740,10 @@ async function shiftRows(env, where, ...args) {
 
 // ---------- staff (Cloudflare Access + staff row) ----------
 async function storeRoute(request, env, url, parts, ctx) {
-  const email = await accessEmail(request, env);
-  const staff = await staffFor(env, email);
-  if (!staff) return fail(403, 'not_staff');
+  const auth = await staffAuth(request, env);
+  const staff = auth.staff;
+  if (!staff) return auth.email ? fail(403, 'not_staff') : fail(401, 'staff_login_required');
+  const email = staff.email;
 
   if (request.method === 'GET' && parts.length === 2 && parts[1] === 'me') {
     const all = await many(env, `select id, name, address from branches where merchant_id = ? order by name`, staff.merchant_id);
@@ -1020,9 +1035,10 @@ async function report(env, merchantId, range) {
 
 // Every change made in admin is written to the audit log (who, what, the request body).
 async function adminRoute(request, env, url, parts) {
-  const email = await accessEmail(request, env);
-  const staff = await staffFor(env, email);
-  if (!staff) return fail(403, 'not_staff');
+  const auth = await staffAuth(request, env);
+  const staff = auth.staff;
+  if (!staff) return auth.email ? fail(403, 'not_staff') : fail(401, 'staff_login_required');
+  const email = staff.email;
   if (!ADMIN_ROLES.includes(staff.role)) return fail(403, 'forbidden');
   const change = request.method !== 'GET';
   const detail = change && parts[1] !== 'upload' ? await request.clone().text().catch(() => '') : null;
@@ -1366,7 +1382,7 @@ async function adminInner(request, env, url, parts, staff) {
     }
 
     if (what === 'staff') {
-      if (m === 'GET') return json(await many(env, `select id, email, role, branch_id, display_name, is_active from staff where merchant_id = ? order by role, email`, mid));
+      if (m === 'GET') return json(await many(env, `select id, email, role, branch_id, display_name, is_active, password_set_at, locked_until from staff where merchant_id = ? order by role, email`, mid));
       if (staff.role !== 'owner') return fail(403, 'forbidden');   // only the owner changes who works here
       if (m === 'POST' && !id) {
         const b = await readJson(request); if (!b) return fail(400, 'bad_json');
@@ -1386,7 +1402,19 @@ async function adminInner(request, env, url, parts, staff) {
         if (target.id === staff.id && (b.is_active === false || (b.role && b.role !== 'owner'))) return fail(400, 'cannot_change_self');
         if (b.role !== undefined && !['owner', 'manager', 'barista'].includes(b.role)) return fail(400, 'bad_input');
         if (b.role !== undefined) await exec(env, `update staff set role = ? where id = ?`, b.role, id);
-        if (b.is_active !== undefined) await exec(env, `update staff set is_active = ? where id = ?`, b.is_active ? 1 : 0, id);
+        if (b.is_active !== undefined) {
+          await exec(env, `update staff set is_active = ? where id = ?`, b.is_active ? 1 : 0, id);
+          if (!b.is_active) await exec(env, `delete from staff_sessions where staff_id = ?`, id);      // signed out at once
+        }
+        if (b.reset_password) {
+          if (target.id === staff.id) return fail(400, 'cannot_change_self');
+          const pw = newStaffPassword(), salt = randHex(16);
+          await env.DB.batch([
+            env.DB.prepare(`update staff set pass_salt = ?, pass_hash = ?, password_set_at = ?, failed_attempts = 0, locked_until = null where id = ?`).bind(salt, await pinHash(pw, salt), now(), id),
+            env.DB.prepare(`delete from staff_sessions where staff_id = ?`).bind(id)
+          ]);
+          return json({ id, password: pw });          // shown once to the owner; only the hash is kept
+        }
         return json({ id });
       }
     }
@@ -1748,6 +1776,63 @@ async function telegramAdmin(request, env, url, parts, staff) {
   return fail(404, 'no_route');
 }
 
+// ---------- staff sign-in with email + password ----------
+const staffCookie = (token, maxAge) => `${STAFF_COOKIE}=${token}; Path=/api; HttpOnly; Secure; SameSite=Strict; Max-Age=${maxAge}`;
+export function newStaffPassword() {             // 12 characters, no look-alikes (0/O, 1/l/I)
+  const abc = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  return [...crypto.getRandomValues(new Uint8Array(12))].map((b) => abc[b % abc.length]).join('');
+}
+const passwordOk = (p, email) => typeof p === 'string' && p.length >= 10 && p.length <= 200 && p.toLowerCase() !== String(email || '').toLowerCase();
+async function staffRoute(request, env, url, parts) {
+  const m = request.method, what = parts[1];
+  if (m === 'POST' && what === 'login') {
+    if (await limited(env.RL_LOGIN, 'slogin:' + clientIp(request))) return slowDown();
+    const b = await readJson(request); if (!b) return fail(400, 'bad_json');
+    const email = String(b.email || '').trim().toLowerCase(), pass = String(b.password || '');
+    const s = email && await one(env, `select * from staff where email = ? and is_active = 1`, email);
+    if (!s || !s.pass_hash) { await pinHash(pass || 'x', '00'.repeat(16)); return fail(401, 'bad_login'); }   // same work either way
+    if (s.locked_until && s.locked_until > now()) return json({ error: 'locked', until: s.locked_until }, 429);
+    if ((await pinHash(pass, s.pass_salt)) !== s.pass_hash) {
+      const tries = s.failed_attempts + 1;
+      if (tries >= STAFF_MAX_TRIES) await exec(env, `update staff set failed_attempts = 0, locked_until = ? where id = ?`, new Date(Date.now() + 15 * 60000).toISOString(), s.id);
+      else await exec(env, `update staff set failed_attempts = ? where id = ?`, tries, s.id);
+      await audit(env, s.merchant_id, email, 'sign-in failed', null, 'from ' + clientIp(request));
+      return json({ error: 'bad_login', tries_left: Math.max(0, STAFF_MAX_TRIES - tries) }, 401);
+    }
+    const token = randHex(32);
+    await env.DB.batch([
+      env.DB.prepare(`update staff set failed_attempts = 0, locked_until = null where id = ?`).bind(s.id),
+      env.DB.prepare(`delete from staff_sessions where staff_id = ? and expires_at <= ?`).bind(s.id, now()),
+      env.DB.prepare(`insert into staff_sessions (token_hash, staff_id, expires_at) values (?, ?, ?)`).bind(await sha256Hex(token), s.id, new Date(Date.now() + STAFF_DAYS * 86400000).toISOString())
+    ]);
+    await audit(env, s.merchant_id, email, 'sign in', null, 'from ' + clientIp(request));
+    return new Response(JSON.stringify({ email: s.email, role: s.role }), { status: 200, headers: { ...JSON_HEADERS, 'set-cookie': staffCookie(token, STAFF_DAYS * 86400) } });
+  }
+  if (m === 'POST' && what === 'logout') {
+    const token = cookieValue(request, STAFF_COOKIE);
+    if (token) await exec(env, `delete from staff_sessions where token_hash = ?`, await sha256Hex(token));
+    return new Response('{"ok":true}', { headers: { ...JSON_HEADERS, 'set-cookie': staffCookie('', 0) } });
+  }
+  if (m === 'POST' && what === 'password') {
+    const auth = await staffAuth(request, env);
+    const s = auth.staff;
+    if (!s) return fail(401, 'staff_login_required');
+    const b = await readJson(request); if (!b) return fail(400, 'bad_json');
+    // signed in by password: the current password is needed to change it (a left-open tablet cannot take over the account)
+    if (auth.via === 'password' && s.pass_hash && (await pinHash(String(b.current || ''), s.pass_salt)) !== s.pass_hash) return fail(400, 'wrong_password');
+    if (!passwordOk(b.password, s.email)) return fail(400, 'weak_password');
+    const salt = randHex(16), token = cookieValue(request, STAFF_COOKIE);
+    await env.DB.batch([
+      env.DB.prepare(`update staff set pass_salt = ?, pass_hash = ?, password_set_at = ?, failed_attempts = 0, locked_until = null where id = ?`).bind(salt, await pinHash(b.password, salt), now(), s.id),
+      // every other signed-in device has to sign in again
+      env.DB.prepare(`delete from staff_sessions where staff_id = ? and token_hash <> ?`).bind(s.id, token ? await sha256Hex(token) : '')
+    ]);
+    await audit(env, s.merchant_id, s.email, 'set own password', null, null);
+    return json({ ok: true });
+  }
+  return fail(404, 'no_route');
+}
+
 // ---------- router ----------
 // Any 5xx is reported to the owner on Telegram (at most one alert per 10 minutes).
 export async function handleApi(request, env, ctx) {
@@ -1803,6 +1888,7 @@ async function routeApi(request, env, ctx) {
       return await reverseGeo(url);
     }
     if (parts[0] === 'rider') return await riderRoute(request, env, url, parts, ctx);
+    if (parts[0] === 'staff') return await staffRoute(request, env, url, parts);
     if (parts[0] === 'store') return await storeRoute(request, env, url, parts, ctx);
     if (parts[0] === 'admin') return await adminRoute(request, env, url, parts);
     return fail(404, 'no_route');

@@ -226,7 +226,7 @@ check('counter: ended shift waiting for confirmation', sh && sh.confirmed_at ===
   const locked = await login('012888431', '123456');
   check('10 wrong PINs lock new sign-ins for 15 min', last.status === 401 && locked.status === 429 && locked.j.error === 'locked', JSON.stringify(locked.j)); }
 { const r = await call('GET', '/api/rider/me', { cookie: 'ancha_rider=' + 'a'.repeat(64) }); check('forged session token refused', r.status === 401); }
-{ const r = await call('POST', '/api/store/orders/' + id1 + '/assign', { body: { rider_id: rid1 } }); check('counter routes need Access', r.status === 403); }
+{ const r = await call('POST', '/api/store/orders/' + id1 + '/assign', { body: { rider_id: rid1 } }); check('counter routes need Access', r.status === 401); }
 { const bar = accessJwt({ email: 'bar@ancha.test' });
   await DB.prepare(`insert into staff (id, email, merchant_id, role, display_name) values ('st-b', 'bar@ancha.test', (select id from merchants), 'barista', 'Bar')`).run();
   const r = await call('POST', '/api/admin/riders', { jwt: bar, body: { name: 'X', phone: '011223344' } }); check('barista cannot add riders', r.status === 403); }
@@ -244,6 +244,6 @@ check('counter: ended shift waiting for confirmation', sh && sh.confirmed_at ===
 { const r = await call('GET', '/api/admin/customers?q=dee', { jwt: owner }); check('customers: search by name', r.j.customers.length === 1 && r.j.customers[0].full_name === 'Dee'); }
 { const r = await call('GET', '/api/admin/customers?sort=spent', { jwt: owner }); check('customers: sort by spent', r.j.customers[0].spent >= r.j.customers[r.j.customers.length - 1].spent); }
 { const r = await call('GET', '/api/admin/customers', { jwt: accessJwt({ email: 'bar@ancha.test' }) }); check('customers: barista cannot see customer data', r.status === 403); }
-{ const r = await call('GET', '/api/admin/customers'); check('customers: needs Access', r.status === 403); }
+{ const r = await call('GET', '/api/admin/customers'); check('customers: needs Access', r.status === 401); }
 console.log(`\nDelivery API result: ${pass} passed, ${fails} failed`);
 process.exit(fails ? 1 : 0);

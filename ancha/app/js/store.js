@@ -1,6 +1,6 @@
 // Counter screen for baristas. Sign-in is done by Cloudflare Access before this page loads.
 import { money, tr, esc, timeOf, friendlyError, loadShop, soldFor, storeMe, storeOrders, storeStats, storePause, storeSetStatus, storeSoldOut,
-  storeRiders, storeAssign, storeConfirmDelivered, storeShifts, storeConfirmShift, storeDayClose, kmBetween } from './api.js';
+  storeRiders, storeAssign, storeConfirmDelivered, storeShifts, storeConfirmShift, storeDayClose, kmBetween, staffLogin, staffLogout } from './api.js';
 import { MERCHANT_SLUG } from './config.js';
 
 const $app = document.getElementById('app');
@@ -104,7 +104,7 @@ function renderBoard() {
       <button class="btn sm line" data-act="stock">Sold out (${S.sold.size + S.soldOpt.size})</button>
       <button class="btn sm line" data-act="riders">Riders & cash${S.shifts.filter((x) => !x.confirmed_at).length ? ` (${S.shifts.filter((x) => !x.confirmed_at).length} to check)` : ''}</button>
       <button class="btn sm ${st.accepting === false ? 'gold' : 'line'}" data-act="pause">${st.accepting === false ? 'Resume orders' : 'Pause new orders'}</button>
-      <a class="btn sm line" href="/cdn-cgi/access/logout">Log out</a></header>
+      <button class="btn sm line" data-act="logout">Log out</button></header>
     <div class="k-stats"><div><strong>${st.waiting ?? waiting}</strong><small>waiting to accept</small></div><div><strong>${st.open ?? S.orders.length}</strong><small>open orders</small></div><div><strong class="num">${st.avg_ready_minutes == null ? '—' : st.avg_ready_minutes + ' min'}</strong><small>avg. time to ready today</small></div><div><strong>${st.today ?? '—'}</strong><small>orders today</small></div>
       <div><strong>${st.on_the_way ?? 0}</strong><small>on the way</small></div><div><strong class="num">${st.riders_on_shift ?? 0}/${st.riders_total ?? 0}</strong><small>riders on shift</small></div><div><strong class="num">${money(st.cash_with_riders_cents || 0)}</strong><small>cash with riders</small></div></div>
     ${st.accepting === false ? '<div class="paused">New orders are paused. Customers see the shop as closed.</div>' : ''}
@@ -162,11 +162,20 @@ function drawer() {
     <b>Toppings</b>${opts.map((o) => row('option', o.id, tr(o.name), o.image, S.soldOpt.has(o.id))).join('')}
   </aside></div>`;
 }
-function renderSignIn() {
-  $app.innerHTML = `<div class="card signin"><img class="mark" src="/icons/logo-mark.webp" alt="" style="width:56px;height:56px"><h1 style="margin:0;font-family:var(--font-display)">Sign in to the counter</h1>
-    <p class="muted" style="margin:0">Sign in with your staff email once, then come back to this page.</p>
-    <a class="btn block" href="/api/store/me">Sign in</a><button class="btn ghost block" data-reload>I have signed in, reload</button></div>`;
+function renderSignIn(msg) {
+  $app.innerHTML = `<form class="card signin stack" id="loginform"><img class="mark" src="/icons/logo-mark.webp" alt="" style="width:56px;height:56px"><h1 style="margin:0;font-family:var(--font-display)">Sign in to the counter</h1>
+    <label class="field">Email<input class="inp" id="lemail" type="email" autocomplete="username" required></label>
+    <label class="field">Password<input class="inp" id="lpass" type="password" autocomplete="current-password" required></label>
+    ${msg ? `<div class="err" role="alert">${esc(msg)}</div>` : ''}<button class="btn block">Sign in</button>
+    <span class="muted small">Forgot your password? Ask the owner to make a temporary one. You stay signed in on this tablet for 30 days.</span></form>`;
 }
+document.addEventListener('submit', async (e) => {
+  if (e.target.id !== 'loginform') return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  e.target.querySelector('button').disabled = true;
+  try { await staffLogin(document.getElementById('lemail').value, document.getElementById('lpass').value); location.reload(); }
+  catch (err) { renderSignIn(err.key === 'bad_login' ? 'Email or password is wrong.' : friendlyError(err)); }
+}, true);
 
 document.addEventListener('click', async (e) => {
   const t = e.target.closest('button, [data-close]'); if (!t) return;
@@ -191,6 +200,7 @@ document.addEventListener('click', async (e) => {
       if (on) set.add(d.id); else set.delete(d.id);
       return renderBoard();
     }
+    if (d.act === 'logout') { await staffLogout().catch(() => {}); location.reload(); return; }
     if (d.act === 'sound') { S.sound = !S.sound; beep(); if (S.sound) keepAwake(); return renderBoard(); }
     if (d.act === 'stock') { await loadStock(); S.drawer = true; return renderBoard(); }
     if (d.act === 'stock-close') { S.drawer = false; return renderBoard(); }
