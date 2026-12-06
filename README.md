@@ -65,7 +65,7 @@ Cột không có trong bảng mới được giữ trong cột `extra`, không b
 ```bash
 docker compose up --build   # đặt các biến môi trường như .env.local
 ```
-Hoặc deploy lên Vercel: thêm 3 biến môi trường Supabase.
+Production chạy trên Cloudflare Workers (worker `philong`, philong.cloud). Build và deploy bằng `npm run cf:deploy`, hoặc tự động qua GitHub Actions khi push nhánh `claude/cloudflare-nguyen-ban` (xem `.github/workflows/cloudflare.yml`). Các khóa chạy nhập trong Cloudflare Dashboard, không commit vào repo.
 
 ## Bảo mật
 `SUPABASE_SERVICE_ROLE_KEY` chỉ dùng ở máy chủ, không bao giờ commit hay đưa lên trình duyệt.

@@ -1,4 +1,4 @@
-// Bản dự phòng trên Cloudflare Workers (worker "philong"). Production vẫn chạy trên Vercel.
+// Production trên Cloudflare Workers (worker "philong").
 // Build + deploy: npm run cf:deploy  (cần CLOUDFLARE_API_TOKEN và CLOUDFLARE_ACCOUNT_ID)
 {
   "$schema": "node_modules/wrangler/config-schema.json",

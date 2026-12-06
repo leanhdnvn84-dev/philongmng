@@ -1,7 +1,7 @@
-# Bản dự phòng trên Cloudflare Workers (worker "philong"). Production vẫn chạy trên Vercel, file này không ảnh hưởng Vercel.
+# Deploy production lên Cloudflare Workers (worker "philong").
 # Cần 2 secret trong GitHub (Settings → Secrets and variables → Actions):
 #   CLOUDFLARE_API_TOKEN           token Cloudflare mẫu "Edit Cloudflare Workers"
-#   NEXT_PUBLIC_SUPABASE_ANON_KEY  anon key Supabase (giống bên Vercel)
+#   NEXT_PUBLIC_SUPABASE_ANON_KEY  anon key Supabase
 # Các khóa chạy (SUPABASE_SERVICE_ROLE_KEY, DRIVE_UPLOAD_URL, DRIVE_UPLOAD_TOKEN, CRON_SECRET, R2_*) nhập trong
 # Cloudflare Dashboard → Workers → philong → Settings → Variables and Secrets (wrangler giữ nguyên nhờ keep_vars).
 name: Deploy Cloudflare (philong)
