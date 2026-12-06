@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { supabase } from '@/lib/supabase'
+import { getSupabase } from '@/lib/supabase'
 
 export default function Home() {
   const [isConnected, setIsConnected] = useState(false)
@@ -10,7 +10,7 @@ export default function Home() {
   useEffect(() => {
     const checkConnection = async () => {
       try {
-        const { data, error: err } = await supabase
+        const { data, error: err } = await getSupabase()
           .from('buildings')
           .select('id')
           .limit(1)

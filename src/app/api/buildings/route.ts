@@ -1,4 +1,4 @@
-import { supabaseAdmin } from '@/lib/supabase'
+import { getSupabaseAdmin } from '@/lib/supabase'
 import { NextRequest, NextResponse } from 'next/server'
 
 // GET /api/buildings
@@ -8,7 +8,7 @@ export async function GET(request: NextRequest) {
     const limit = searchParams.get('limit') || '10'
     const offset = searchParams.get('offset') || '0'
 
-    const { data, error, count } = await supabaseAdmin
+    const { data, error, count } = await getSupabaseAdmin()
       .from('buildings')
       .select('*', { count: 'exact' })
       .range(parseInt(offset), parseInt(offset) + parseInt(limit) - 1)
@@ -35,7 +35,7 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.json()
 
-    const { data, error } = await supabaseAdmin
+    const { data, error } = await getSupabaseAdmin()
       .from('buildings')
       .insert([body])
       .select()
