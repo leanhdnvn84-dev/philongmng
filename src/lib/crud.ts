@@ -50,9 +50,15 @@ export function sanitize(res: Resource, body: any, creating: boolean) {
     }
     out[f.name] = v
   }
-  // "Đơn vị thực hiện" picked from the contractor list: the single contractor link follows the first one picked
+  // contractor link: "Nhà thầu chính" (when sent) is the main one and leads "Đơn vị thực hiện";
+  // otherwise the first contractor code picked in "Đơn vị thực hiện" is the main one
   if ('don_vi_thuc_hien' in out && res.fields.some((f) => f.name === 'don_vi_thuc_hien' && f.multiRef === 'nha_thau') && res.fields.some((f) => f.name === 'id_nha_thau')) {
-    out.id_nha_thau = String(out.don_vi_thuc_hien ?? '').split(',').map((t) => t.trim()).find((t) => /^NT\d{3,}$/.test(t)) ?? null
+    const NT = /^NT\d{3,}$/
+    const picked = String(out.don_vi_thuc_hien ?? '').split(',').map((t) => t.trim()).filter(Boolean)
+    const sent = 'id_nha_thau' in out && NT.test(String(out.id_nha_thau ?? '')) ? String(out.id_nha_thau) : null
+    const main = sent ?? picked.find((t) => NT.test(t)) ?? null
+    out.id_nha_thau = main
+    if (main && picked[0] !== main) out.don_vi_thuc_hien = [main, ...picked.filter((t) => t !== main)].join(', ')
   }
   if (creating) for (const f of res.fields) {
     if (out[f.name] === undefined && f.default !== undefined && !f.ro && !f.createOnly) out[f.name] = f.default
