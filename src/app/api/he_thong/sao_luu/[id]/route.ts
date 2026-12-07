@@ -15,7 +15,7 @@ export async function GET(_: NextRequest, ctx: { params: Promise<{ id: string }>
   if (!ID.test(params.id)) return NextResponse.json({ success: false, error: 'Mã không hợp lệ' }, { status: 400 })
   const b = await loadBackup(params.id)
   if (!b) return NextResponse.json({ success: false, error: 'Không tìm thấy bản sao lưu' }, { status: 404 })
-  const stamp = b.thoi_gian.slice(0, 19).replace(/[-:T]/g, '')
+  const stamp = b.thoi_gian.slice(0, 19).replace(/-|:|T/g, '')
   await audit(a, 'sao_luu', params.id, 'tai_sao_luu', {})
   return new NextResponse(b.gz, { headers: { 'Content-Type': 'application/gzip', 'Content-Disposition': `attachment; filename="philong-sao-luu-${params.id}-${stamp}.json.gz"`, 'Cache-Control': 'no-store' } })
 }
