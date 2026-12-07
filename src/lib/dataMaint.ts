@@ -2,7 +2,7 @@ import 'server-only'
 import { supabaseAdmin } from '@/lib/supabase/admin'
 import { AuthContext } from '@/lib/auth'
 import { audit, todayVN } from '@/lib/crud'
-import { BACKUP_TABLES, KEY_OF } from '@/lib/backup'
+import { BACKUP_TABLES, KEY_OF, fetchAll } from '@/lib/backup'
 
 /* "Bảo trì dữ liệu": every cross-table rule of the system in one place.
  * A check scans live data and lists the rows that break the rule. Depending on its mode it can then
@@ -26,16 +26,6 @@ export class Ctx {
     if (!this.cache.has(table)) this.cache.set(table, fetchAll(table))
     return this.cache.get(table)!
   }
-}
-async function fetchAll(table: string): Promise<Rows> {
-  const db = supabaseAdmin(), rows: Rows = []
-  for (let from = 0; ; from += 1000) {
-    const { data, error } = await db.from(table).select('*').range(from, from + 999)
-    if (error) throw new Error(`${table}: ${error.message}`)
-    rows.push(...(data ?? []))
-    if (!data || data.length < 1000) break
-  }
-  return rows
 }
 
 interface Check {

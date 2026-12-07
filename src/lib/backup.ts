@@ -15,7 +15,7 @@ const NO_RESTORE = new Set(['users'])
 export const KEY_OF: Record<string, string> = { cau_hinh_he_thong: 'khoa' }
 const KEEP_BACKUPS = 30
 
-async function fetchAll(table: string) {
+export async function fetchAll(table: string) {
   const db = supabaseAdmin(), rows: any[] = []
   for (let from = 0; ; from += 1000) {
     const { data, error } = await db.from(table).select('*').range(from, from + 999)
