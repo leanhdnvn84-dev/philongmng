@@ -1696,7 +1696,7 @@ function saveUiFormV20(request) {
   if(page==='users'){const saved=saveUserAccount(request.payload||{},request.authToken);return {ok:true,persisted:true,page:page,sheet:SHEET.TAI_KHOAN,id:saved&&saved.id,action:saved&&saved.action,result:saved};}
   if(page==='handbook'){const hb=request.payload||{},saved=String(hb.STT==null?'':hb.STT).trim()?updateCamNangRecordV865_(hb):saveCamNangRecordV865_(hb);return {ok:true,persisted:true,page:page,sheet:SHEET.CAM_NANG,stt:saved&&saved.stt,result:saved};}
   const route=assertPageWritableV54_(page);
-  const cfg=TABLES[route.write],normalized=normalizeUiPayloadV54_(page,route.write,request.payload||{});
+  const normalized=normalizeUiPayloadV54_(page,route.write,request.payload||{});
   // V5.4.80: nhớ bản ghi nhân sự trước khi sửa để phát hiện đổi phòng ban / nghỉ việc.
   let empBefore=null;
   if(route.write==='NHAN_SU'&&String(normalized.ID_NHAN_SU||'').trim()){
