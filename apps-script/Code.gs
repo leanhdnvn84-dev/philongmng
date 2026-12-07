@@ -271,7 +271,6 @@ function saveRecordV53_(sheetKeyOrName, record) {
       applyAutoFields_(merged,headers,false);
       sh.getRange(rowIndex+1,1,1,headers.length).setValues([headers.map(function(h){return normalizeWriteValue_(merged[h]);})]);
       memoForgetSheetV5477_(cfg.sheet);
-      syncInventoryForDocument_(tableKey,merged);
       writeSystemLog_('UPDATE',cfg.sheet,merged[pk],'V5.4 PATCH UPDATE');
       afterSheetWriteV5477_(cfg.sheet);
       return {ok:true,action:'update',id:merged[pk],row:safeRow_(merged)};
@@ -286,79 +285,12 @@ function saveRecordV53_(sheetKeyOrName, record) {
     applyAutoFields_(clean,headers,true);
     sh.appendRow(headers.map(function(h){return normalizeWriteValue_(clean[h]);}));
     memoForgetSheetV5477_(cfg.sheet);
-    syncInventoryForDocument_(tableKey,clean);
     writeSystemLog_('CREATE',cfg.sheet,clean[pk],'V5.4 CREATE');
     afterSheetWriteV5477_(cfg.sheet);
     return {ok:true,action:'create',id:clean[pk],row:safeRow_(clean)};
   } finally { lock.releaseLock(); }
 }
 
-
-/**
- * V5.4.70 - Cơ chế tồn kho cũ (KHO_TON tách riêng, cột SO_LUONG_VAO/RA) chỉ dùng được
- * khi KHO_TON là sheet riêng. Database hiện tại gộp KHO_TON / KHO_NHAP / NHAP_XUAT_TON
- * vào chung KHO_NHAPXUATTON; tồn kho được tính động bằng buildWarehouseStockV5448_().
- * Khi đó tuyệt đối không xóa/ghi đè sheet sổ nhập - xuất - tồn.
- */
-function legacyInventoryEnabledV5470_() {
-  return SHEET.KHO_TON !== SHEET.NHAP_XUAT_TON && SHEET.KHO_TON !== SHEET.KHO_NHAPXUATTON;
-}
-
-function rebuildStockV53_(writeLog) {
-  if (writeLog === undefined) writeLog = true;
-  if (!legacyInventoryEnabledV5470_()) {
-    return { ok:true, skipped:true, rows:0, message:'Tồn kho được tính động từ ' + SHEET.KHO_NHAPXUATTON + '; không ghi đè sổ nhập - xuất - tồn.' };
-  }
-  const ledger = readTable_('NHAP_XUAT_TON').rows;
-  const sh = getSheet_(SHEET.KHO_TON);
-  const headers = getHeaders_(sh);
-  const map = {};
-
-  ledger.forEach(g => {
-    const key = makeStockKey_(g);
-    if (!key) return;
-    if (!map[key]) {
-      map[key] = {
-        ID_TON_KHO: 'TON-' + Utilities.getUuid().slice(0, 8).toUpperCase(),
-        ID_KHO: g.ID_KHO || '',
-        ID_DANH_MUC: g.ID_DANH_MUC || '',
-        MA_HANG: g.MA_HANG || '',
-        TEN_HANG: g.TEN_HANG || '',
-        ID_THIET_BI: g.ID_THIET_BI || '',
-        LOAI_QUAN_LY: g.LOAI_QUAN_LY || '',
-        DON_VI_TINH: g.DON_VI_TINH || '',
-        SO_LUONG_NHAP: 0,
-        SO_LUONG_CAP_PHAT: 0,
-        SO_LUONG_THU_HOI: 0,
-        SO_LUONG_THANH_LY: 0,
-        SO_LUONG_DIEU_CHINH: 0,
-        SO_LUONG_TON: 0,
-        DON_GIA_BINH_QUAN: 0,
-        GIA_TRI_TON: 0,
-        TINH_TRANG_TON: '',
-        VI_TRI_KHO: '',
-        NGAY_CAP_NHAT: nowText_()
-      };
-    }
-    const vào = toNumber_(g.SO_LUONG_VAO);
-    const ra = toNumber_(g.SO_LUONG_RA);
-    const type = String(g.LOAI_GIAO_DICH || '').toUpperCase();
-    if (type === 'NHAP') map[key].SO_LUONG_NHAP += vào;
-    if (type === 'THU_HOI') map[key].SO_LUONG_THU_HOI += vào;
-    if (type === 'CAP_PHAT') map[key].SO_LUONG_CAP_PHAT += ra;
-    if (type === 'THANH_LY') map[key].SO_LUONG_THANH_LY += ra;
-    if (type === 'DIEU_CHINH') map[key].SO_LUONG_DIEU_CHINH += (vào - ra);
-    map[key].SO_LUONG_TON += (vào - ra);
-    if (toNumber_(g.DON_GIA) > 0) map[key].DON_GIA_BINH_QUAN = toNumber_(g.DON_GIA);
-    map[key].GIA_TRI_TON = map[key].SO_LUONG_TON * map[key].DON_GIA_BINH_QUAN;
-  });
-
-  const rows = Object.keys(map).map(k => headers.map(h => normalizeWriteValue_(map[k][h])));
-  if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow()-1, headers.length).clearContent();
-  if (rows.length) sh.getRange(2, 1, rows.length, headers.length).setValues(rows);
-  if (writeLog) writeSystemLog_('REBUILD_STOCK', SHEET.KHO_TON, '', 'Tính lại tồn kho từ NHAP_XUAT_TON');
-  return { ok:true, rows: rows.length };
-}
 
 /* V5.4.77 - Mỗi lượt gọi server chỉ mở file Spreadsheet 1 lần và nhớ đối tượng sheet theo tên. */
 var DB_MEMO_V5477_ = null, SHEET_MEMO_V5477_ = {};
@@ -766,50 +698,6 @@ function toNumber_(v) {
   return isFinite(n) ? (neg ? -n : n) : 0;
 }
 
-function postInventoryTransaction_(type, doc, docId) {
-  const sh = getSheet_(SHEET.NHAP_XUAT_TON);
-  const headers = getHeaders_(sh);
-  const isOut = ['CAP_PHAT','THANH_LY'].indexOf(type) >= 0;
-  const qty = getDocumentQtyByType_(type, doc);
-  const unit = toNumber_(doc.DON_GIA || doc.GIA_THANH_LY || doc.DON_GIA_DU_KIEN || 0);
-  const row = {
-    ID_GIAO_DICH: generateId_('NHAP_XUAT_TON'),
-    NGAY_GIAO_DICH: nowText_(),
-    LOAI_GIAO_DICH: type,
-    ID_CHUNG_TU: docId,
-    ID_KHO: doc.ID_KHO || doc.ID_KHO_NHAP_LAI || '',
-    ID_THIET_BI: doc.ID_THIET_BI || '',
-    ID_DANH_MUC: doc.ID_DANH_MUC || '',
-    MA_HANG: doc.MA_HANG || '',
-    TEN_HANG: doc.TEN_HANG || doc.TEN_THIET_BI || '',
-    LOAI_QUAN_LY: doc.LOAI_QUAN_LY || (doc.ID_THIET_BI ? 'THEO_TAI_SAN' : 'THEO_SO_LUONG'),
-    DON_VI_TINH: doc.DON_VI_TINH || 'Cái',
-    SO_LUONG_VAO: isOut ? 0 : qty,
-    SO_LUONG_RA: isOut ? qty : 0,
-    DON_GIA: unit,
-    THANH_TIEN: qty * unit,
-    TON_SAU_GIAO_DICH: '',
-    ID_TAI_KHOAN_THUC_HIEN: doc.ID_TAI_KHOAN_NHAP || doc.ID_TAI_KHOAN_CAP_PHAT || doc.ID_TAI_KHOAN_THU_HOI || doc.ID_TAI_KHOAN_THANH_LY || doc.ID_TAI_KHOAN || '',
-    GHI_CHU: doc.GHI_CHU || '',
-    NGAY_TAO: nowText_()
-  };
-  sh.appendRow(headers.map(h => normalizeWriteValue_(row[h])));
-}
-
-function getDocumentQtyByType_(type, doc) {
-  if (type === 'CAP_PHAT') return toNumber_(doc.SO_LUONG_CAP || doc.SO_LUONG || 1);
-  if (type === 'THU_HOI') return toNumber_(doc.SO_LUONG_THU_HOI || doc.SO_LUONG || 1);
-  if (type === 'THANH_LY') return toNumber_(doc.SO_LUONG_THANH_LY || doc.SO_LUONG || 1);
-  return toNumber_(doc.SO_LUONG || 1);
-}
-
-
-function makeStockKey_(g) {
-  if (!g.ID_KHO) return '';
-  if (g.ID_THIET_BI) return [g.ID_KHO, g.ID_THIET_BI].join('|');
-  return [g.ID_KHO, g.ID_DANH_MUC, g.MA_HANG || g.TEN_HANG].join('|');
-}
-
 function normalizeWarehouseDocument_(tableKey, rowObj, headers) {
   if (!isInventoryRelatedSheet_(tableKey)) return;
   if (headers.indexOf('DON_VI_TINH') >= 0 && !rowObj.DON_VI_TINH) rowObj.DON_VI_TINH = 'Cái';
@@ -835,90 +723,6 @@ function defaultWarehouseStatus_(tableKey) {
 
 function isInventoryRelatedSheet_(tableKey) {
   return ['DANH_MUC_KHO','KHO_NHAP','KHO_TON','NHAP_XUAT_TON','THU_HOI_THIET_BI','THANH_LY_THIET_BI'].indexOf(tableKey) >= 0;
-}
-
-function isInventorySheet_(tableKey) {
-  return ['KHO_NHAP','THU_HOI_THIET_BI','THANH_LY_THIET_BI'].indexOf(tableKey) >= 0;
-}
-
-function shouldPostInventory_(tableKey, row) {
-  const s = String(row.TRANG_THAI || '').toLowerCase();
-  if (s.indexOf('hủy') >= 0 || s.indexOf('nháp') >= 0 || s.indexOf('chờ') >= 0) return false;
-  if (tableKey === 'KHO_NHAP') return s.indexOf('đã nhập') >= 0 || s.indexOf('hoàn') >= 0;
-  if (tableKey === 'THU_HOI_THIET_BI') return s.indexOf('hoàn') >= 0 || s.indexOf('đã thu') >= 0 || String(row.TRANG_THAI_NHAP_KHO || '').toLowerCase().indexOf('đã') >= 0;
-  if (tableKey === 'THANH_LY_THIET_BI') return s.indexOf('hoàn') >= 0 || s.indexOf('đã thanh') >= 0;
-  return false;
-}
-
-function inventoryTypeForTable_(tableKey) {
-  if (tableKey === 'KHO_NHAP') return 'NHAP';
-  if (tableKey === 'THU_HOI_THIET_BI') return 'THU_HOI';
-  if (tableKey === 'THANH_LY_THIET_BI') return 'THANH_LY';
-  return '';
-}
-
-function syncInventoryForDocument_(tableKey, rowObj) {
-  if (!isInventorySheet_(tableKey)) return;
-  if (!legacyInventoryEnabledV5470_()) return;
-  const cfg = TABLES[tableKey];
-  const docId = rowObj[cfg.pk];
-  if (!docId) return;
-
-  // Cập nhật giao dịch theo kiểu idempotent: xóa giao dịch cũ của chứng từ rồi ghi lại nếu trạng thái hợp lệ.
-  deleteInventoryTransactionsByDoc_(docId);
-  rebuildStockV53_(false);
-
-  if (!shouldPostInventory_(tableKey, rowObj)) return;
-
-  const type = inventoryTypeForTable_(tableKey);
-  const qty = getDocumentQty_(tableKey, rowObj);
-  if (qty <= 0) throw new Error('Số lượng phải lớn hơn 0.');
-
-  if (['CAP_PHAT','THANH_LY'].indexOf(type) >= 0) {
-    validateStockAvailable_(rowObj, qty);
-  }
-
-  postInventoryTransaction_(type, rowObj, docId);
-  rebuildStockV53_(false);
-}
-
-function getDocumentQty_(tableKey, row) {
-  if (tableKey === 'THU_HOI_THIET_BI') return toNumber_(row.SO_LUONG_THU_HOI || row.SO_LUONG || 1);
-  if (tableKey === 'THANH_LY_THIET_BI') return toNumber_(row.SO_LUONG_THANH_LY || row.SO_LUONG || 1);
-  return toNumber_(row.SO_LUONG || 1);
-}
-
-function validateStockAvailable_(row, qty) {
-  const key = makeStockKey_({
-    ID_KHO: row.ID_KHO || '',
-    ID_THIET_BI: row.ID_THIET_BI || '',
-    ID_DANH_MUC: row.ID_DANH_MUC || '',
-    MA_HANG: row.MA_HANG || '',
-    TEN_HANG: row.TEN_HANG || row.TEN_THIET_BI || ''
-  });
-  const stock = readTable_('KHO_TON').rows;
-  const found = stock.find(r => makeStockKey_(r) === key);
-  const remain = found ? toNumber_(found.SO_LUONG_TON) : 0;
-  if (remain < qty) {
-    throw new Error('Tồn kho không đủ. Hiện còn ' + remain + ', yêu cầu xuất ' + qty + '.');
-  }
-}
-
-function deleteInventoryTransactionsByDoc_(docId) {
-  if (!docId) return 0;
-  const sh = getSheet_(SHEET.NHAP_XUAT_TON);
-  const headers = getHeaders_(sh);
-  const idIdx = headers.indexOf('ID_CHUNG_TU');
-  if (idIdx < 0 || sh.getLastRow() < 2) return 0;
-  const values = sh.getRange(2, 1, sh.getLastRow() - 1, headers.length).getValues();
-  let deleted = 0;
-  for (let i = values.length - 1; i >= 0; i--) {
-    if (String(values[i][idIdx]) === String(docId)) {
-      sh.deleteRow(i + 2);
-      deleted++;
-    }
-  }
-  return deleted;
 }
 
 function findNaturalKey_(tableKey, rowObj) {

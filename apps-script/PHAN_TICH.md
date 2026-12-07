@@ -13,7 +13,7 @@ Kiểm tra cú pháp (node vm): Code.gs đạt; 54/54 khối `<script>` nội tu
 | 1–145 | `APP_CONFIG`, `SHEET` (tên sheet), `TABLES` (pk, prefix ID, cột ẩn), `PAGE_DATA_ROUTES` (trang UI → sheet đọc/ghi + feature), `UI_CONTAINER_PAGE` |
 | 148–216 | Định tuyến trang, `normalizeUiPayloadV54_` (đổi tên trường cũ → mới theo từng sheet), lọc payload theo header |
 | 218 | `doGet` — trả `index`; chỉ cho nhúng iframe khi Script property `ALLOW_IFRAME_EMBED=true` |
-| 246–365 | `saveRecordV53_`, `rebuildStockV53_`, `getDb_`, `getSheet_` |
+| 246–365 | `saveRecordV53_`, `getDb_`, `getSheet_` |
 | 416–655 | CẨM NANG (sheet `CAM_NANG`, tối đa 5 ảnh `HINH_ANH_1..5`, thư mục Drive `116gIdzEn1FdSJXybN4R7_jofeorvhhBb`) |
 | 656–1010 | Tiện ích bảng: `readTable_`, `generateId_`, kho/tồn kho cũ, `writeSystemLog_` |
 | 1060–1370 | **Xác thực V5467/V5470/V5475**: token gửi như tham số chuỗi `PLAUTH_V5475:<token>` cuối danh sách đối số; `authCallUserV5470_`, `authCallAdminOrOwnerV5470_`, `authCallPermV5471_`; RBAC theo bảng `PHAN_QUYEN` (XEM/THEM/SUA/XOA/DUYET/XUAT_FILE), tắt bằng `RBAC_ENFORCE=false`; chống dò mật khẩu (đếm lỗi), khóa ghi `withScriptLockV5471_`; hash mật khẩu + pepper; quên/đặt lại mật khẩu qua email |
