@@ -711,13 +711,6 @@ function findSheetRowByValueV5477_(sh, colIndex, value) {
   return -1;
 }
 
-function findRowIndexByPk_(data, pkIndex, id) {
-  for (let i = 1; i < data.length; i++) {
-    if (String(data[i][pkIndex]) === String(id)) return i;
-  }
-  return -1;
-}
-
 function generateId_(tableKey) {
   // V5.4.77: không đọc cả sheet để kiểm tra trùng; thời gian đến giây + 8 ký tự UUID đủ duy nhất.
   const cfg = TABLES[tableKey];
@@ -771,20 +764,6 @@ function toNumber_(v) {
   if ((s.match(/\./g) || []).length > 1) return 0;
   const n = Number(s);
   return isFinite(n) ? (neg ? -n : n) : 0;
-}
-
-function countBy_(rows, field) {
-  const m = {};
-  rows.forEach(r => {
-    const key = String(r[field] || 'Chưa có').trim() || 'Chưa có';
-    m[key] = (m[key] || 0) + 1;
-  });
-  return Object.keys(m).map(k => ({ label:k, value:m[k] })).sort((a,b) => b.value - a.value);
-}
-
-function isDoneStatus_(status) {
-  const s = String(status || '').toLowerCase();
-  return s.indexOf('hoàn thành') >= 0 || s.indexOf('đã duyệt') >= 0 || s.indexOf('từ chối') >= 0 || s.indexOf('hủy') >= 0 || s.indexOf('đã mua') >= 0;
 }
 
 function postInventoryTransaction_(type, doc, docId) {
@@ -961,15 +940,6 @@ function isDuplicateNaturalKey_(tableKey, rowObj) {
   const cfg = TABLES[tableKey];
   const sh = getSheet_(cfg.sheet);
   return findSheetRowByValueV5477_(sh, getHeaders_(sh).indexOf(nk.field), nk.value) > 1;
-}
-
-function findRowIndexByField_(data, headers, field, value) {
-  const idx = headers.indexOf(field);
-  if (idx < 0 || !value) return -1;
-  for (let i = 1; i < data.length; i++) {
-    if (String(data[i][idx]) === String(value)) return i;
-  }
-  return -1;
 }
 
 function nextDocumentNo_(prefix) {
@@ -1772,7 +1742,6 @@ function runMaintenanceDataRepairV79(mode,authToken) {
   };
 }
 
-function resolveSheetByUiPageV513_(page) { const r=getPageRouteV54_(page);return r?(r.write||r.read||''):''; }
 
 
 
@@ -2477,7 +2446,7 @@ function setRecordStatusV5482(page,ids,status,reason) {
   return withScriptLockV5471_(function(){return setRecordStatusV5482_(page,ids,status,reason,user);});
 }
 
-/** Đề xuất: Từ chối / Hủy (tìm trong 3 sheet đề xuất như approveProposal_). */
+/** Đề xuất: Từ chối / Hủy (tìm trong 3 sheet đề xuất). */
 function proposalStatusV5482_(ids,status,reason,user) {
   ids=(Array.isArray(ids)?ids:[ids]).map(function(x){return String(x||'').trim();}).filter(Boolean);
   if(!ids.length)throw new Error('Chưa chọn đề xuất.');if(ids.length>STATUS_BATCH_MAX_V5482_)throw new Error('Mỗi lần tối đa '+STATUS_BATCH_MAX_V5482_+' đề xuất.');
@@ -3021,19 +2990,6 @@ function getProposalPrintDataV548_(proposalId) {
   };
 }
 function getProposalPrintDataV548() { return authCallPermV5471_('DE_XUAT_QUAN_LY','XEM',getProposalPrintDataV548_,arguments); }
-
-function approveProposal_(id){
-  id=String(id||'').trim();if(!id)throw new Error('Thiếu mã đề xuất.');
-  const targets=['DE_XUAT_MUA_THIET_BI','DE_XUAT_THANH_LY','BAO_TRI_THIET_BI'];
-  for(let t=0;t<targets.length;t++){
-    const key=targets[t],cfg=TABLES[key],sh=getSheet_(cfg.sheet),headers=getHeaders_(sh);
-    const cols=[cfg.pk,'ID_DE_XUAT','MA_PHIEU'];let sheetRow=-1;
-    // V5.4.84: tìm bằng TextFinder, chỉ đọc 1 dòng (trước đây đọc cả 3 sheet cho mỗi đề xuất).
-    for(let c=0;c<cols.length&&sheetRow<2;c++){const idx=headers.indexOf(cols[c]);if(idx>=0)sheetRow=findSheetRowByValueV5477_(sh,idx,id);}
-    if(sheetRow>1){const row=rowArrayToObject_(headers,sh.getRange(sheetRow,1,1,headers.length).getValues()[0]);if(headers.indexOf('TRANG_THAI')>=0)row.TRANG_THAI='Đã duyệt';if(headers.indexOf('NGAY_CAP_NHAT')>=0)row.NGAY_CAP_NHAT=nowText_();sh.getRange(sheetRow,1,1,headers.length).setValues([headers.map(function(h){return normalizeWriteValue_(row[h]);})]);memoForgetSheetV5477_(cfg.sheet);writeSystemLog_('APPROVE',cfg.sheet,row[cfg.pk]||id,'Duyệt đề xuất');return{ok:true,id:id,status:'Đã duyệt'};}
-  }
-  throw new Error('Không tìm thấy đề xuất: '+id);
-}
 function approveProposal() { const user=authRequireUserV5470_(authTokenFromArgsV5470_(arguments));authAssertPermissionV5471_(user,'DE_XUAT_QUAN_LY','DUYET');const id=authStripArgsV5470_(arguments)[0];return withScriptLockV5471_(function(){return approveProposalRouteV5485_(id,user);}); }
 function getEmailAlertConfig(authToken){authAssertPageAccessV5467_('emailConfig',authToken);const p=PropertiesService.getScriptProperties();let rows=[];try{rows=JSON.parse(p.getProperty('EMAIL_ALERT_CONFIG_V54')||'[]');}catch(e){rows=[];}if(!rows.length)rows=[{ID:'MAINTENANCE_DUE',BAT:'TẮT',SO_NGAY_BAO_TRUOC:7,GIO_GUI:'07:00',EMAIL_QUAN_TRI:''}];return{ok:true,rows:rows,logs:[]};}
 function saveEmailAlertConfig(payload,authToken){authAssertPageAccessV5467_('emailConfig',authToken);payload=payload||{};const id=String(payload.ID||'').trim();if(!id)throw new Error('Thiếu ID cấu hình email.');const rows=getEmailAlertConfig(authToken).rows||[],i=rows.findIndex(function(r){return String(r.ID)===id;});if(i>=0)rows[i]=Object.assign({},rows[i],payload);else rows.push(payload);PropertiesService.getScriptProperties().setProperty('EMAIL_ALERT_CONFIG_V54',JSON.stringify(rows));return{ok:true,rows:rows,logs:[]};}
@@ -3326,7 +3282,6 @@ function proposalKindV5485_(r){const h=String(r&&r.HINH_THUC_DE_XUAT||'').toUppe
 function proposalPendingV5485_(r){const t=normalizeTextV543_(r&&r.TRANG_THAI);return !t||/CHO DUYET|MOI TAO|CHUA DUYET/.test(t);}
 function proposalQtyV5485_(r){return Math.max(0,toNumber_(r.SO_LUONG_DUYET)||toNumber_(r.SO_LUONG)||0);}
 function appendNoteV5485_(old,text){old=String(old||'').trim();return (old?old+' | ':'')+text;}
-function docNoV5485_(prefix,seq){return nextDocumentNo_(prefix)+(seq?'-'+String(seq).padStart(2,'0'):'');}
 /** Số phiếu duy nhất trong sổ kho / sheet đề xuất (thêm hậu tố khi trùng). */
 function uniqueDocV5485_(ctx,prefix){
   if(!ctx.usedDocs){ctx.usedDocs={};safeReadRowsV513_('KHO_NHAPXUATTON').forEach(function(r){ctx.usedDocs[String(r.SO_PHIEU||'')]=1;});safeReadRowsV513_('DE_XUAT_MUA_THIET_BI').forEach(function(r){ctx.usedDocs[String(r.MA_PHIEU||'')]=1;});}
@@ -3743,7 +3698,6 @@ function pendingReceiveV5485_(){
 }
 
 /** Duyệt 1 đề xuất bất kỳ: Xuất dùng / Mua mới → luồng V5.4.85; Thanh lý / Bảo trì → như cũ. */
-function isPurchaseProposalIdV5485_(id){id=String(id||'').trim();return !!id&&safeReadRowsV513_('DE_XUAT_MUA_THIET_BI').some(function(r){return String(r.ID_DE_XUAT||'')===id||String(r.MA_PHIEU||'')===id;});}
 function approveProposalRouteV5485_(id,user){
   const loc=proposalLocateV5486_(id);if(!loc)throw new Error('Không tìm thấy đề xuất: '+id);
   if(loc.table!=='DE_XUAT_MUA_THIET_BI'){const rr=(loc.table==='DE_XUAT_THANH_LY'?approveDisposalsV5486_:approveMaintenanceV5486_)([loc.id],user,''),x=rr.results[0]||{};if(!x.ok)throw new Error(x.reason||'Không duyệt được.');return {ok:true,id:id,status:x.status,devicePatch:rr.touched.length?devicePatchV5484_(rr.touched):null};}
