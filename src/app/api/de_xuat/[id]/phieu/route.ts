@@ -7,7 +7,7 @@ import { audit } from '@/lib/crud'
 export const dynamic = 'force-dynamic'
 
 /** Data for the printed "Phiếu đề xuất" (V191 template): header, requester, lines and how many times it was printed. */
-export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
+export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   const params = await ctx.params
   const g = await guard('de_xuat', 'view')
   if (g instanceof Response) return g

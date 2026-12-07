@@ -1,16 +1,16 @@
 // "Phiếu đề xuất" template (ported from V191): builds the printable HTML, prints it from a hidden frame,
 // and downloads it as a Word-compatible .doc. PDF = the browser's "Save as PDF" in the print dialog.
 
-export interface PhieuLine { name: string; unit: string; qty: number | string | null; price: number | string | null; amount: number | string | null; supplier: string; reason: string; note: string; extra: Record<string, any> }
+interface PhieuLine { name: string; unit: string; qty: number | string | null; price: number | string | null; amount: number | string | null; supplier: string; reason: string; note: string; extra: Record<string, any> }
 export interface Phieu { code: string; kind: string; date: string | null; requester: string; department: string; content: string; reason: string; note: string; status: string | null; printedBefore: number; lines: PhieuLine[] }
 
-export const KIND_LABEL: Record<string, string> = {
+const KIND_LABEL: Record<string, string> = {
   MUA_VAT_TU: 'Đề xuất mua vật tư', MUA_THIET_BI: 'Đề xuất mua thiết bị', BAO_TRI: 'Đề xuất bảo trì', THANH_LY: 'Đề xuất thanh lý',
 }
-export const COMPANY = { address: '52 Nguyễn Văn Linh, Đà Nẵng', phone: '(0236) 3 888 000', email: 'philong@philong.com.vn', web: 'www.philong.com.vn' }
+const COMPANY = { address: '52 Nguyễn Văn Linh, Đà Nẵng', phone: '(0236) 3 888 000', email: 'philong@philong.com.vn', web: 'www.philong.com.vn' }
 
 export const esc = (v: unknown) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!))
-export const nl = (v: unknown) => esc(v).replace(/\n/g, '<br>')
+const nl = (v: unknown) => esc(v).replace(/\n/g, '<br>')
 export const money = (v: unknown) => { const n = Number(v ?? 0); return Number.isFinite(n) && n !== 0 ? String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',') : '' }
 export const dmy = (iso: string | null) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '')
 
@@ -68,7 +68,7 @@ hr{border:0;border-top:1.5px solid #111;margin:6px 0 8px}
 `
 
 // print: the footer sits at the bottom of every page; pdf: the page is exactly A4 with the footer at its bottom edge
-export const PRINT_CSS = `.pfoot{position:fixed;left:0;right:0;bottom:0}body{padding-bottom:9mm}`
+const PRINT_CSS = `.pfoot{position:fixed;left:0;right:0;bottom:0}body{padding-bottom:9mm}`
 const PDF_CSS = `td,th{line-height:1.35;box-sizing:content-box}.grid td,.grid th{padding:3px 6px 9px}body{width:794px;margin:0;background:#fff}.WordSection1{position:relative;min-height:1122px;padding:42px 45px 64px}.pfoot{position:absolute;left:0;right:0;bottom:24px}`
 
 /** Full HTML document of the proposal form (one template per kind, as in V191). */

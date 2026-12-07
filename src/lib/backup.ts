@@ -13,7 +13,7 @@ export const BACKUP_TABLES = [
 const NO_RESTORE = new Set(['users'])
 /** tables whose key column is not `id` */
 export const KEY_OF: Record<string, string> = { cau_hinh_he_thong: 'khoa' }
-export const KEEP_BACKUPS = 30
+const KEEP_BACKUPS = 30
 
 async function fetchAll(table: string) {
   const db = supabaseAdmin(), rows: any[] = []

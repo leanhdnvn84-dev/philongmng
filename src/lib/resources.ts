@@ -1,7 +1,7 @@
 // Single source of truth for every module: drives the API (whitelisting, search,
 // permissions), the tables, the forms and the sidebar. Mirrors the V191 menu.
 
-export type FieldType =
+type FieldType =
   | 'text' | 'email' | 'number' | 'money' | 'date' | 'datetime' | 'textarea' | 'select' | 'ref' | 'password' | 'bool' | 'month' | 'files'
 
 export interface Field {
@@ -106,10 +106,10 @@ export const MODULE_INFO: { key: string; label: string; group: string; pages: st
   { key: 'VAI_TRO', label: 'Vai trò', group: 'Hệ thống', pages: 'Thêm / sửa / xóa vai trò' },
   { key: 'PHAN_QUYEN', label: 'Phân quyền', group: 'Hệ thống', pages: 'Bảng phân quyền theo vai trò' },
 ]
-export const MODULES: { key: string; label: string }[] = MODULE_INFO.map(({ key, label }) => ({ key, label }))
+const MODULES: { key: string; label: string }[] = MODULE_INFO.map(({ key, label }) => ({ key, label }))
 
 const ACTIVE = ['Hoạt động', 'Ngưng hoạt động']
-export const URGENCY = ['QUÁ HẠN', 'ĐẾN HẠN HÔM NAY', 'SẮP ĐẾN HẠN', 'CẦN LÀM NGAY', 'ĐANG LÀM', 'CHƯA BẮT ĐẦU', 'HOÀN THÀNH']
+const URGENCY = ['QUÁ HẠN', 'ĐẾN HẠN HÔM NAY', 'SẮP ĐẾN HẠN', 'CẦN LÀM NGAY', 'ĐANG LÀM', 'CHƯA BẮT ĐẦU', 'HOÀN THÀNH']
 const WORK_STATES = ['Chưa thực hiện', 'Đang thực hiện', 'Hoàn thành', 'Tạm hoãn']
 export const STAGES = ['Khảo sát', 'Báo giá', 'Duyệt', 'Thi công', 'Chờ', 'Hoàn thành']
 const ASSET_STATES = ['Trong kho', 'Đang sử dụng', 'Bảo trì', 'Chờ thanh lý', 'Đã thanh lý']
@@ -938,8 +938,6 @@ export const NAV: { group: string; items: NavItem[] }[] = [
 export const visibleInList = (f: Field) =>
   f.inList ?? !(f.type === 'textarea' || f.type === 'password')
 
-export const formatMoney = (n: number | string | null | undefined) =>
-  n == null || n === '' ? '' : new Intl.NumberFormat('vi-VN').format(Number(n)) + ' ₫'
 
 export const formatDate = (iso: string | null | undefined) => {
   if (!iso) return ''

@@ -6,10 +6,10 @@ import { getAuth, TransientAuthError, AuthContext } from '@/lib/auth'
 export const GROUP = '__GROUP__'
 export const KEY = /^[A-Za-z0-9:_-]{1,80}$/
 
-export interface Contact { key: string; name: string; role: string }
+interface Contact { key: string; name: string; role: string }
 
 /** Chat identity: the linked employee code (NV0008…) so V191 history keeps working; accounts without one use USER:<uuid>. */
-export const keyOf = (u: { id: string; id_nhan_vien: string | null }) => u.id_nhan_vien || `USER:${u.id}`
+const keyOf = (u: { id: string; id_nhan_vien: string | null }) => u.id_nhan_vien || `USER:${u.id}`
 
 let cache: { at: number; contacts: Contact[]; names: Map<string, string>; photos: Map<string, string> } | null = null
 

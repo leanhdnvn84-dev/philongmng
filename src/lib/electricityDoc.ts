@@ -2,7 +2,7 @@
 // laid out like the company's DNTT_Dien form (title left, logo + contact right, cost table, two signatures, print date at the bottom).
 import { esc, money, dmy, moneyWords } from '@/lib/proposalDoc'
 
-export interface MeterLine { code: string; name: string; floor: string; old: number | null; now: number | null; kwh: number; price: number; amount: number; from?: string | null; to?: string | null }
+interface MeterLine { code: string; name: string; floor: string; old: number | null; now: number | null; kwh: number; price: number; amount: number; from?: string | null; to?: string | null }
 export interface Invoice { id: string; customerId: string; customer: string; address?: string; lines: MeterLine[]; sub: number; vatRate: number; vat: number; total: number; paid?: number }
 
 const kyLabel = (ky: string) => `Tháng ${ky.slice(5, 7)}/${ky.slice(0, 4)}`

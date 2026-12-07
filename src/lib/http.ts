@@ -27,7 +27,7 @@ export function dbError(e: { message: string; code?: string; details?: string })
   return fail('Lỗi cơ sở dữ liệu', 500)
 }
 
-export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const TEXT_ID = /^[A-Za-z0-9_.-]{1,64}$/
 /** users are keyed by auth UUID, everything else by the V191 text code (CV0001…) */
 export const validId = (res: Resource, id: string) => (res.key === 'users' ? UUID : TEXT_ID).test(id)

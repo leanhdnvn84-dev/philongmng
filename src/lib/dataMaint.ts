@@ -11,12 +11,12 @@ import { BACKUP_TABLES, KEY_OF } from '@/lib/backup'
  *  - act:  offer per-row buttons for cases that need a person's decision (old row kept in the audit log),
  *  - xem:  only point to the page where the row is fixed by hand. */
 
-export type Level = 'loi' | 'canh_bao' | 'thong_tin'
-export type Mode = 'auto' | 'map' | 'act' | 'xem'
-export interface Item { id: string; label: string; detail?: string; href?: string }
-export interface Act { key: string; label: string; danger?: boolean; confirm: string }
-export interface MapRow { text: string; count: number; suggest: string }
-export interface MapInfo { what: string; rows: MapRow[]; options: { value: string; label: string }[] }
+type Level = 'loi' | 'canh_bao' | 'thong_tin'
+type Mode = 'auto' | 'map' | 'act' | 'xem'
+interface Item { id: string; label: string; detail?: string; href?: string }
+interface Act { key: string; label: string; danger?: boolean; confirm: string }
+interface MapRow { text: string; count: number; suggest: string }
+interface MapInfo { what: string; rows: MapRow[]; options: { value: string; label: string }[] }
 
 type Rows = any[]
 export class Ctx {
@@ -173,7 +173,7 @@ async function categoryFixes(c: Ctx) {
 async function activeLeases(c: Ctx) { return (await c.get('thue_mat_bang')).filter((l) => l.trang_thai === ACTIVE) }
 
 /* ───────────────────────── the checks ───────────────────────── */
-export const CHECKS: Check[] = [
+const CHECKS: Check[] = [
   // ── Liên kết giữa các bảng ──
   multiMapCheck({ key: 'lk_don_vi', title: 'Đơn vị thực hiện ghi bằng chữ, chưa gắn nhà thầu', col: 'don_vi_thuc_hien', ref: 'nha_thau', what: 'Đơn vị thực hiện', loose: true,
     drop: ['chưa cập nhật'], hint: 'Ghép từng tên với danh mục nhà thầu để lọc, thống kê và báo cáo theo nhà thầu được đúng.' }),
@@ -505,7 +505,7 @@ export async function scanAll(c = new Ctx()): Promise<ScanResult[]> {
 export const findCheck = (key: string) => CHECKS.find((k) => k.key === key)
 
 /** what the bell and the nightly job remember about the last scan */
-export const SUMMARY_KEY = 'bao_tri_du_lieu'
+const SUMMARY_KEY = 'bao_tri_du_lieu'
 export async function saveSummary(rs: ScanResult[]) {
   const open = rs.filter((r) => r.count > 0 && r.level !== 'thong_tin')
   // counted in checks (not rows) so 140 typed names do not flood the bell

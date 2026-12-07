@@ -1,6 +1,6 @@
 import 'server-only'
 import { supabaseAdmin } from '@/lib/supabase/admin'
-import { ALERT_CODES, ALERT_MODULES } from '@/lib/resources'
+import { ALERT_CODES } from '@/lib/resources'
 import { todayVN } from '@/lib/crud'
 import { driveConfigured, sendMailViaScript } from '@/lib/driveUpload'
 import { guiThongBaoDay } from '@/lib/push'

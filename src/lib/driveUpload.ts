@@ -33,7 +33,7 @@ export async function sendMailViaScript(to: string[], subject: string, html: str
 }
 
 /** Google Drive folder that receives the V27 Excel backups (owner's choice); DRIVE_BACKUP_FOLDER overrides it. */
-export const BACKUP_FOLDER = process.env.DRIVE_BACKUP_FOLDER || '1AQKcVuQJGOdT-Mryqsl6JdhlgC0Nsmw2'
+const BACKUP_FOLDER = process.env.DRIVE_BACKUP_FOLDER || '1AQKcVuQJGOdT-Mryqsl6JdhlgC0Nsmw2'
 
 async function script(body: Record<string, unknown>) {
   const url = process.env.DRIVE_UPLOAD_URL, token = process.env.DRIVE_UPLOAD_TOKEN

@@ -72,9 +72,9 @@ const huyLuot: Handler = async ({ auth, id, row }) => {
 }
 
 // ── Đề xuất ──
-export const LEVEL2 = 'Chờ duyệt cấp 2'
+const LEVEL2 = 'Chờ duyệt cấp 2'
 /** Proposals above this amount (đ) need a second approval by a Super Admin; 0 = one level only. */
-export async function level2Threshold() {
+async function level2Threshold() {
   const { data } = await supabaseAdmin().from('cau_hinh_he_thong').select('gia_tri').eq('khoa', 'nguong_duyet_2_cap').maybeSingle()
   const n = Number(data?.gia_tri ?? 0); return Number.isFinite(n) && n > 0 ? n : 0
 }

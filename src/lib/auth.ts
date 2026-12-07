@@ -4,7 +4,7 @@ import { supabaseServer } from '@/lib/supabase/server'
 import { supabaseAdmin } from '@/lib/supabase/admin'
 import type { Perm } from '@/lib/resources'
 
-export type Perms = Record<string, Record<Perm, boolean>>
+type Perms = Record<string, Record<Perm, boolean>>
 
 export interface AuthContext {
   userId: string
