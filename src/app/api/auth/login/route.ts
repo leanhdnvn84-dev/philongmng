@@ -10,6 +10,8 @@ const BAD = 'Tên đăng nhập / email hoặc mật khẩu không đúng'
 
 // account lock: 5 wrong passwords within 15 minutes locks that login name for 15 minutes (kept in the database, so it holds on every server)
 const LIMIT = 5, WINDOW_MIN = 15
+// giới hạn theo IP: 20 lần sai trong 15 phút từ cùng một địa chỉ
+const IP_LIMIT = 20
 
 const same = (a: string, b: string) => {
   const x = Buffer.from(a), y = Buffer.from(b)
@@ -26,6 +28,12 @@ export async function POST(req: Request) {
 
   const admin = supabaseAdmin()
   const since = new Date(Date.now() - WINDOW_MIN * 60_000).toISOString()
+  // một IP đoán nhiều tên đăng nhập khác nhau: chặn theo IP (giới hạn riêng, cao hơn giới hạn theo tài khoản)
+  const ip = (req.headers.get('x-forwarded-for') ?? '').split(',')[0].trim() || null
+  if (ip) {
+    const { count: byIp } = await admin.from('dang_nhap_sai').select('*', { count: 'exact', head: true }).eq('ip', ip).gte('at', since)
+    if ((byIp ?? 0) >= IP_LIMIT) return NextResponse.json({ success: false, error: `Quá nhiều lần đăng nhập sai từ thiết bị này. Thử lại sau ${WINDOW_MIN} phút.` }, { status: 429 })
+  }
   const { data: recent } = await admin.from('dang_nhap_sai').select('at').eq('ident', ident).gte('at', since).order('at', { ascending: false }).limit(LIMIT)
   if ((recent?.length ?? 0) >= LIMIT) {
     const left = Math.max(1, Math.ceil((Date.parse(recent![LIMIT - 1].at) + WINDOW_MIN * 60_000 - Date.now()) / 60_000))
@@ -37,7 +45,6 @@ export async function POST(req: Request) {
   const user = u?.length === 1 ? u[0] : null
 
   const miss = async () => {
-    const ip = (req.headers.get('x-forwarded-for') ?? '').split(',')[0].trim() || null
     await admin.from('dang_nhap_sai').insert({ ident, ip }).then(() => {}, () => {})
     const left = LIMIT - 1 - (recent?.length ?? 0)
     return NextResponse.json({ success: false, error: left > 0 && left <= 2 ? `${BAD}. Còn ${left} lần thử trước khi tài khoản bị khóa ${WINDOW_MIN} phút.` : left <= 0 ? `${BAD}. Tài khoản tạm khóa ${WINDOW_MIN} phút.` : BAD }, { status: 401 })
