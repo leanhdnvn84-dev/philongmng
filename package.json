@@ -48,7 +48,7 @@
   },
   "overrides": {
     "dompurify": "3.5.1",
-    "sharp": "0.35.6",
-    "postcss": "^8.5.34"
+    "postcss": "^8.5.34",
+    "sharp": "0.34.5"
   }
 }
