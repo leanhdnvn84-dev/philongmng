@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { CheckCircle2, CircleAlert, Loader2 } from 'lucide-react'
 import type { TelegramChat } from '@/lib/telegramChats'
 
-/** Cài đặt hệ thống (chỉ xem): trạng thái tích hợp, lần chạy gần nhất, ngưỡng duyệt. Khóa bí mật nhập trong Cloudflare, không hiện ở đây. */
+/** Cài đặt hệ thống (chỉ xem), gọn trong một màn hình. Khóa bí mật nhập trong Cloudflare, không hiện ở đây. */
 type Check = { key: string; label: string; ok: boolean; cach_bat: string }
 type Status = {
   tich_hop: Check[]
@@ -14,8 +14,7 @@ type Status = {
 
 const dmyHm = (iso?: string | null) => {
   if (!iso) return '—'
-  const d = new Date(iso)
-  return new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(d)
+  return new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(iso))
 }
 const money = (s?: string | null) => new Intl.NumberFormat('vi-VN').format(Number(s ?? 0))
 
@@ -33,48 +32,42 @@ export default function SystemSettings() {
 
   const chua = d.tich_hop.filter((c) => !c.ok).length
   return (
-    <div className="mx-auto max-w-[900px] space-y-4 px-4 py-4 lg:px-5">
-      <div>
-        <div className="text-[12.5px] text-ink-mute">Hệ thống / <b className="text-navy-800">Cài đặt hệ thống</b></div>
-        <h1 className="text-[22px] font-black text-navy-900">Cài đặt hệ thống</h1>
-        <p className="text-[13px] text-ink-soft">{chua === 0 ? 'Tất cả tích hợp đã được cấu hình.' : `${chua} tích hợp chưa được cấu hình.`} Đây là trang chỉ xem. Khóa bí mật nhập trong Cloudflare Dashboard.</p>
+    <div className="mx-auto flex max-w-[1100px] flex-col gap-3 px-4 py-3 lg:h-full lg:px-5">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h1 className="text-[20px] font-black text-navy-900">Cài đặt hệ thống</h1>
+        <span className="text-[12.5px] text-ink-soft">{chua === 0 ? 'Tất cả tích hợp đã cấu hình' : `${chua} tích hợp chưa cấu hình`} · chỉ xem · khóa nhập trong Cloudflare</span>
       </div>
 
-      <section className="rounded-xl border border-navy-200 bg-white p-4">
-        <h2 className="mb-3 text-[13px] font-black uppercase tracking-wide text-[#c4121f]">Tích hợp</h2>
-        <ul className="divide-y divide-navy-100">
-          {d.tich_hop.map((c) => (
-            <li key={c.key} className="flex items-start gap-3 py-2.5">
-              {c.ok ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-green-700" aria-label="Đã cấu hình" /> : <CircleAlert className="mt-0.5 h-4 w-4 shrink-0 text-[#c4121f]" aria-label="Chưa cấu hình" />}
-              <div className="min-w-0">
-                <div className="text-[14px] font-semibold text-navy-900">{c.label}</div>
-                <div className="text-[12.5px] text-ink-soft">{c.ok ? 'Đã cấu hình' : `Chưa cấu hình · ${c.cach_bat}`}</div>
-              </div>
-            </li>
-          ))}
-        </ul>
-      </section>
+      <div className="grid min-h-0 grid-cols-1 gap-3 md:grid-cols-2">
+        <section className="rounded-xl border border-navy-200 bg-white p-3">
+          <h2 className="mb-1.5 text-[12px] font-black uppercase tracking-wide text-[#c4121f]">Tích hợp</h2>
+          <ul className="divide-y divide-navy-100">
+            {d.tich_hop.map((c) => (
+              <li key={c.key} className="flex items-start gap-2 py-1.5">
+                {c.ok ? <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-green-700" aria-label="Đã cấu hình" /> : <CircleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#c4121f]" aria-label="Chưa cấu hình" />}
+                <div className="min-w-0 text-[13px]">
+                  <div className="font-semibold text-navy-900">{c.label}</div>
+                  {!c.ok && <div className="text-[12px] text-ink-soft">{c.cach_bat}</div>}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
 
-      <section className="rounded-xl border border-navy-200 bg-white p-4">
-        <h2 className="mb-3 text-[13px] font-black uppercase tracking-wide text-[#c4121f]">Lần chạy gần nhất</h2>
-        <dl className="grid grid-cols-1 gap-3 text-[13.5px] sm:grid-cols-2">
-          <div><dt className="text-ink-mute">Sao lưu</dt><dd className="font-semibold text-navy-900">{d.lan_chay.sao_luu ? `${dmyHm(d.lan_chay.sao_luu.thoi_gian)} · ${d.lan_chay.sao_luu.loai}` : 'Chưa có'}</dd></div>
-          <div><dt className="text-ink-mute">Email cảnh báo</dt><dd className="font-semibold text-navy-900">{d.lan_chay.email_canh_bao ? `${dmyHm(d.lan_chay.email_canh_bao.ngay_gui)} · ${d.lan_chay.email_canh_bao.trang_thai}` : 'Chưa có'}</dd></div>
-          <div><dt className="text-ink-mute">Số người dùng</dt><dd className="font-semibold text-navy-900">{d.so_nguoi_dung}</dd></div>
-        </dl>
-      </section>
+        <div className="flex flex-col gap-3">
+          <section className="rounded-xl border border-navy-200 bg-white p-3">
+            <h2 className="mb-1.5 text-[12px] font-black uppercase tracking-wide text-[#c4121f]">Lần chạy gần nhất</h2>
+            <dl className="space-y-1 text-[13px]">
+              <div className="flex justify-between gap-2"><dt className="text-ink-mute">Sao lưu</dt><dd className="text-right font-semibold text-navy-900">{d.lan_chay.sao_luu ? `${dmyHm(d.lan_chay.sao_luu.thoi_gian)} · ${d.lan_chay.sao_luu.loai}` : 'Chưa có'}</dd></div>
+              <div className="flex justify-between gap-2"><dt className="text-ink-mute">Email cảnh báo</dt><dd className="text-right font-semibold text-navy-900">{d.lan_chay.email_canh_bao ? `${dmyHm(d.lan_chay.email_canh_bao.ngay_gui)} · ${d.lan_chay.email_canh_bao.trang_thai}` : 'Chưa có'}</dd></div>
+              <div className="flex justify-between gap-2"><dt className="text-ink-mute">Số người dùng</dt><dd className="font-semibold text-navy-900">{d.so_nguoi_dung}</dd></div>
+              <div className="flex justify-between gap-2"><dt className="text-ink-mute">Ngưỡng duyệt 2 cấp</dt><dd className="font-semibold text-navy-900">{d.nguong_duyet_2_cap ? `${money(d.nguong_duyet_2_cap.gia_tri)} đ` : 'Chưa đặt'}</dd></div>
+            </dl>
+          </section>
 
-      <section className="rounded-xl border border-navy-200 bg-white p-4">
-        <h2 className="mb-3 text-[13px] font-black uppercase tracking-wide text-[#c4121f]">Tham số</h2>
-        <div className="text-[13.5px]">
-          <div className="text-ink-mute">Ngưỡng duyệt 2 cấp</div>
-          <div className="font-black text-navy-900">{d.nguong_duyet_2_cap ? `${money(d.nguong_duyet_2_cap.gia_tri)} đ` : 'Chưa đặt (0 = tắt)'}</div>
-          {d.nguong_duyet_2_cap?.nguoi_sua && <div className="text-[12px] text-ink-mute">Sửa bởi {d.nguong_duyet_2_cap.nguoi_sua} · {dmyHm(d.nguong_duyet_2_cap.updated_at)}</div>}
-          <div className="mt-1 text-[12px] text-ink-soft">Đổi ngưỡng trong màn hình Đề xuất (chỉ Super Admin).</div>
+          <TelegramFinder />
         </div>
-      </section>
-
-      <TelegramFinder />
+      </div>
     </div>
   )
 }
@@ -93,17 +86,19 @@ function TelegramFinder() {
     } catch { setErr('Mất kết nối') } finally { setBusy(false) }
   }
   return (
-    <section className="rounded-xl border border-navy-200 bg-white p-4">
-      <h2 className="mb-2 text-[13px] font-black uppercase tracking-wide text-[#c4121f]">Tìm chat ID Telegram</h2>
-      <p className="mb-3 text-[12.5px] text-ink-soft">Bot phải đã ở trong nhóm, và có ít nhất một tin nhắn có nhắc tên bot. Công cụ chỉ đọc, không gửi hay xóa gì.</p>
-      <button type="button" className="btn-secondary h-9" disabled={busy} onClick={tim}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}Tìm nhóm</button>
-      {err && <p role="alert" className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[13px] font-semibold text-red-800">{err}</p>}
+    <section className="rounded-xl border border-navy-200 bg-white p-3">
+      <div className="mb-1.5 flex items-center justify-between gap-2">
+        <h2 className="text-[12px] font-black uppercase tracking-wide text-[#c4121f]">Tìm chat ID Telegram</h2>
+        <button type="button" className="btn-secondary h-8 px-3 text-[13px]" disabled={busy} onClick={tim}>{busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}Tìm nhóm</button>
+      </div>
+      <p className="text-[12px] text-ink-soft">Bot phải ở trong nhóm và đã có tin nhắn nhắc tên bot. Chỉ đọc.</p>
+      {err && <p role="alert" className="mt-2 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-[12.5px] font-semibold text-red-800">{err}</p>}
       {chats && chats.length > 0 && (
-        <ul className="mt-3 divide-y divide-navy-100">
-          {chats.map((c) => <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-[13.5px]"><span className="font-semibold text-navy-900">{c.title}</span><code className="rounded bg-navy-50 px-2 py-0.5 text-[13px]">{c.id}</code></li>)}
+        <ul className="mt-2 divide-y divide-navy-100">
+          {chats.map((c) => <li key={c.id} className="flex items-center justify-between gap-2 py-1 text-[13px]"><span className="truncate font-semibold text-navy-900">{c.title}</span><code className="shrink-0 rounded bg-navy-50 px-1.5 py-0.5 text-[12.5px]">{c.id}</code></li>)}
         </ul>
       )}
-      {goi && <p className="mt-3 text-[12.5px] text-ink-soft">{goi}</p>}
+      {goi && <p className="mt-2 text-[12px] text-ink-soft">{goi}</p>}
     </section>
   )
 }
