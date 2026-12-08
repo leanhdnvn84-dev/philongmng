@@ -57,3 +57,48 @@ export async function sendOverdueDigest(fetchImpl?: typeof fetch): Promise<{ sen
     return { sent: false, count: 0, error: String(e?.message ?? e) }
   }
 }
+
+export interface MorningRow { id: string; noi_dung: string | null; deadline: string | null; so_ngay_con_lai: number | null; phu_trach: string | null }
+
+const SECTION_LIMIT = 10
+
+/** Tóm tắt buổi sáng: việc quá hạn, việc đến hạn hôm nay, việc sắp đến hạn trong 3 ngày. Trả về null khi không có việc nào. */
+export function morningSummaryMessage(rows: MorningRow[], day = todayVN()): string | null {
+  const late = rows.filter((r) => (r.so_ngay_con_lai ?? 0) < 0)
+  const today = rows.filter((r) => r.so_ngay_con_lai === 0)
+  const soon = rows.filter((r) => (r.so_ngay_con_lai ?? -1) > 0 && (r.so_ngay_con_lai ?? 99) <= 3)
+  if (!late.length && !today.length && !soon.length) return null
+  const line = (r: MorningRow) => `• <b>${escHtml(r.id)}</b> · ${escHtml(cut(r.noi_dung, 70))} · ${escHtml(r.phu_trach || 'Chưa giao')}`
+  const section = (title: string, list: MorningRow[]) => {
+    if (!list.length) return []
+    const more = list.length > SECTION_LIMIT ? `\n… và ${list.length - SECTION_LIMIT} mục khác` : ''
+    return [`\n${title} (${list.length})`, ...list.slice(0, SECTION_LIMIT).map(line)].join('\n') + more
+  }
+  return [
+    `☀️ <b>Việc cần chú ý</b> · ngày ${dmy(day)}`,
+    section('⚠️ Quá hạn', late),
+    section('📅 Đến hạn hôm nay', today),
+    section('⏳ Sắp đến hạn (trong 3 ngày)', soon),
+  ].filter(Boolean).join('\n')
+}
+
+/** Gửi tóm tắt buổi sáng lên Telegram. Không gửi tin rỗng. Không bao giờ ném lỗi. */
+export async function sendMorningSummary(fetchImpl?: typeof fetch): Promise<{ sent: boolean; count: number; error?: string }> {
+  try {
+    const db = supabaseAdmin()
+    const { data: rowsDb, error } = await db.from('v_cong_viec').select('id, noi_dung, deadline, so_ngay_con_lai, id_nguoi_thuc_hien').lte('so_ngay_con_lai', 3).neq('canh_bao', 'HOÀN THÀNH').order('deadline').limit(1000)
+    if (error) return { sent: false, count: 0, error: error.message }
+    const { data: nv } = await db.from('nhan_vien').select('id, ho_ten').limit(2000)
+    const names = new Map((nv ?? []).map((x: any) => [x.id, x.ho_ten as string]))
+    const rows: MorningRow[] = (rowsDb ?? []).map((r: any) => ({
+      id: r.id, noi_dung: r.noi_dung, deadline: r.deadline, so_ngay_con_lai: r.so_ngay_con_lai,
+      phu_trach: names.get(r.id_nguoi_thuc_hien) ?? null,
+    }))
+    const text = morningSummaryMessage(rows)
+    if (!text) return { sent: false, count: 0 }
+    const r = await sendTelegram(text, fetchImpl)
+    return { sent: r.ok, count: rows.length, error: r.error }
+  } catch (e: any) {
+    return { sent: false, count: 0, error: String(e?.message ?? e) }
+  }
+}

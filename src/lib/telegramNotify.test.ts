@@ -3,7 +3,7 @@ import { describe, it, expect, vi } from 'vitest'
 vi.mock('server-only', () => ({}))
 vi.mock('@/lib/supabase/admin', () => ({ supabaseAdmin: () => ({}) }))
 vi.mock('@/lib/crud', () => ({ todayVN: () => '2026-12-08' }))
-import { statusMessage, overdueMessage, notifyStatusChange } from './telegramNotify'
+import { statusMessage, overdueMessage, notifyStatusChange, morningSummaryMessage } from './telegramNotify'
 
 describe('thông báo Telegram', () => {
   it('tin đổi trạng thái có mã, hai trạng thái, người cập nhật và hạn', () => {
@@ -28,5 +28,18 @@ describe('thông báo Telegram', () => {
     expect(m.startsWith('⚠️ <b>Việc quá hạn: 17 mục</b>')).toBe(true)
     expect(m).toContain('trễ 68 ngày')
     expect(m).toContain('… và 2 mục khác')
+  })
+
+  it('tóm tắt buổi sáng: không có việc thì null; có thì chia ba nhóm', () => {
+    expect(morningSummaryMessage([])).toBeNull()
+    const m = morningSummaryMessage([
+      { id: 'CV1', noi_dung: 'Sơn', deadline: '2026-12-01', so_ngay_con_lai: -7, phu_trach: 'A' },
+      { id: 'CV2', noi_dung: 'Vệ sinh', deadline: '2026-12-08', so_ngay_con_lai: 0, phu_trach: 'B' },
+      { id: 'CV3', noi_dung: 'Kiểm tra', deadline: '2026-12-10', so_ngay_con_lai: 2, phu_trach: null },
+    ])!
+    expect(m).toContain('⚠️ Quá hạn (1)')
+    expect(m).toContain('📅 Đến hạn hôm nay (1)')
+    expect(m).toContain('⏳ Sắp đến hạn (trong 3 ngày) (1)')
+    expect(m).toContain('Chưa giao')
   })
 })
