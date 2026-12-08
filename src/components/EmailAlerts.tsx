@@ -4,21 +4,22 @@ import { Loader2, RotateCw, Save, Send, Eye, CopyCheck } from 'lucide-react'
 import { ALERT_CODES } from '@/lib/resources'
 import { useConfirm } from '@/components/ConfirmDialog'
 
-/** V191 "Cấu hình gửi email": every alert on one screen, edited in place, with the latest send log underneath. */
+/** V191 "Cấu hình gửi email", gọn trong một màn hình: mỗi cảnh báo một dòng, sửa tại chỗ, nhật ký gửi bên dưới. */
 type Cfg = {
   id: string; ma_canh_bao: string; ten_canh_bao: string | null; bat: boolean; so_ngay_bao_truoc: number | null; gio_gui: string | null
-  email_gui: string | null; email_nhan: string | null; gui_nguoi_thuc_hien: string | null; gui_nguoi_lam_cung: string | null; gui_nguoi_giao: string | null; ghi_chu: string | null
+  email_nhan: string | null; gui_nguoi_thuc_hien: string | null; gui_nguoi_lam_cung: string | null; gui_nguoi_giao: string | null; ghi_chu: string | null
 }
 type Log = { id: string; ngay_gui: string | null; ma_canh_bao: string | null; nguoi_nhan: string | null; trang_thai: string | null; tieu_de: string | null; noi_dung: string | null }
-const FLAGS = [['gui_nguoi_thuc_hien', 'Người thực hiện'], ['gui_nguoi_lam_cung', 'Người làm cùng'], ['gui_nguoi_giao', 'Người giao việc']] as const
-const EDIT = ['bat', 'so_ngay_bao_truoc', 'gio_gui', 'email_gui', 'email_nhan', 'gui_nguoi_thuc_hien', 'gui_nguoi_lam_cung', 'gui_nguoi_giao'] as const
-// only the work alerts know who is involved; the three boxes do nothing on the others
+
+const STAFF = [['gui_nguoi_thuc_hien', 'Thực hiện'], ['gui_nguoi_lam_cung', 'Làm cùng'], ['gui_nguoi_giao', 'Giao việc']] as const
+const EDIT = ['bat', 'so_ngay_bao_truoc', 'email_nhan', 'gui_nguoi_thuc_hien', 'gui_nguoi_lam_cung', 'gui_nguoi_giao'] as const
+// chỉ các cảnh báo việc mới biết ai liên quan; ba ô này không làm gì với loại khác
 const HAS_STAFF = new Set(['CONG_VIEC_QUA_HAN', 'CONG_VIEC_CU_CHUA_XONG', 'CVHN_CHUA_XONG'])
-// alerts the system can evaluate today (the rest are kept from V191 but not checked yet)
+// cảnh báo hệ thống kiểm tra được hôm nay (các loại còn lại giữ từ V191 nhưng chưa kiểm tra)
 const SUPPORTED = new Set(['CONG_VIEC_QUA_HAN', 'CONG_VIEC_CU_CHUA_XONG', 'CVHN_CHUA_XONG', 'BAO_TRI_SAP_HAN', 'BAO_TRI_DEN_HAN', 'DE_XUAT_CHO_DUYET', 'KHO_VAT_TU_SAP_HET', 'KHACH_THUE_SAP_HET_HAN'])
 const on = (v: unknown) => /^(bật|bat|true|1|có|co|x)$/i.test(String(v ?? '').trim())
-const STATE: Record<string, [string, string]> = { DA_GUI: ['Đã gửi', 'pill-green'], LOI: ['Lỗi', 'pill-red'], GUI: ['Đã gửi', 'pill-green'] }
-const when = (iso: string | null) => { if (!iso) return '—'; const d = new Date(iso); return isNaN(d.getTime()) ? iso : new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(d) }
+const STATE: Record<string, [string, string]> = { DA_GUI: ['Đã gửi', 'pill-green'], GUI: ['Đã gửi', 'pill-green'], LOI: ['Lỗi', 'pill-red'] }
+const when = (iso: string | null) => { if (!iso) return '—'; const d = new Date(iso); return isNaN(d.getTime()) ? iso : new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(d) }
 
 async function api(url: string, init?: RequestInit) {
   const r = await fetch(url, { ...init, headers: { 'Content-Type': 'application/json' } })
@@ -35,15 +36,15 @@ export default function EmailAlerts({ canEdit }: { canEdit: boolean }) {
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState('')
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
-  const [from, setFrom] = useState(''), [to, setTo] = useState('')
+  const [chung, setChung] = useState('')
   const [confirm, dialog] = useConfirm()
 
   const load = useCallback(async () => {
     setLoading(true)
     try {
-      const [c, l] = await Promise.all([api('/api/cau_hinh_email_canh_bao?pageSize=200'), api('/api/nhat_ky_email_canh_bao?pageSize=30')])
+      const [c, l] = await Promise.all([api('/api/cau_hinh_email_canh_bao?pageSize=200'), api('/api/nhat_ky_email_canh_bao?pageSize=200')])
       setSaved(c.data); setRows(c.data); setLogs(l.data)
-      setFrom((f) => f || c.data[0]?.email_gui || ''); setTo((t) => t || c.data[0]?.email_nhan || '')
+      setChung((x) => x || c.data[0]?.email_nhan || '')
     } catch (e: any) { setMsg({ ok: false, text: e.message }) } finally { setLoading(false) }
   }, [])
   useEffect(() => { load() }, [load])
@@ -51,6 +52,8 @@ export default function EmailAlerts({ canEdit }: { canEdit: boolean }) {
   const set = (id: string, k: keyof Cfg, v: any) => setRows((rs) => rs.map((r) => (r.id === id ? { ...r, [k]: v } : r)))
   const dirty = useMemo(() => rows.filter((r) => { const s = saved.find((x) => x.id === r.id); return !s || EDIT.some((k) => String(r[k] ?? '') !== String(s[k] ?? '')) }), [rows, saved])
   const onCount = rows.filter((r) => r.bat).length
+  const lanCuoi = (code: string) => logs.find((l) => l.ma_canh_bao === code && (l.trang_thai === 'DA_GUI' || l.trang_thai === 'GUI'))
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date())
 
   async function saveAll() {
     if (!dirty.length) { setMsg({ ok: true, text: 'Không có thay đổi nào cần lưu.' }); return true }
@@ -67,116 +70,95 @@ export default function EmailAlerts({ canEdit }: { canEdit: boolean }) {
   }
   async function run(send: boolean) {
     if (dirty.length && !(await saveAll())) return
-    if (send && !(await confirm(`Gửi email ngay cho ${onCount} cảnh báo đang bật?\n\nMỗi cảnh báo chỉ gửi một lần trong ngày; cảnh báo đã gửi hôm nay sẽ được bỏ qua.`, { title: 'Gửi ngay', okLabel: 'Gửi ngay' }))) return
+    if (send && !(await confirm(`Gửi email ngay cho ${onCount} cảnh báo đang bật?\n\nMỗi loại chỉ gửi một lần trong ngày. Loại đã gửi hôm nay sẽ được bỏ qua.`, { title: 'Gửi ngay', okLabel: 'Gửi ngay' }))) return
     setBusy(send ? 'send' : 'preview'); setMsg(null)
     try {
       const j = await api('/api/cau_hinh_email_canh_bao/_/chay_ngay', { method: 'POST', body: JSON.stringify({ che_do: send ? 'Gửi thật ngay bây giờ' : 'Xem trước (không gửi mail)' }) })
       setMsg({ ok: true, text: j.data?.message ?? 'Đã chạy.' }); if (send) await load()
     } catch (e: any) { setMsg({ ok: false, text: e.message }) } finally { setBusy('') }
   }
-  const applyAll = () => { setRows((rs) => rs.map((r) => ({ ...r, email_gui: from.trim() || r.email_gui, email_nhan: to.trim() || r.email_nhan }))); setMsg({ ok: true, text: 'Đã điền email gửi và email nhận cho tất cả cảnh báo. Bấm “Lưu tất cả” để lưu.' }) }
+  const applyAll = () => { setRows((rs) => rs.map((r) => ({ ...r, email_nhan: chung.trim() || r.email_nhan }))); setMsg({ ok: true, text: 'Đã điền email nhận cho tất cả cảnh báo. Bấm “Lưu tất cả” để lưu.' }) }
 
-  const inp = 'input h-9 lg:h-8 lg:!py-0 text-[13px] w-full'
-  const btn = 'btn-secondary h-9 lg:h-8 whitespace-nowrap text-[13px]'
   const lastErr = logs.find((l) => l.trang_thai === 'LOI')
-  const lastOk = logs.find((l) => l.trang_thai === 'DA_GUI')
+  const lastOk = logs.find((l) => l.trang_thai === 'DA_GUI' || l.trang_thai === 'GUI')
   const failing = lastErr && (!lastOk || String(lastErr.ngay_gui) > String(lastOk.ngay_gui))
+  const btn = 'btn-secondary h-8 whitespace-nowrap px-2.5 text-[12.5px]'
 
   return (
-    <div className="flex flex-1 flex-col lg:min-h-0">
+    <div className="flex min-h-0 flex-1 flex-col gap-2 px-4 py-2 lg:px-5">
       {dialog}
-      <div className="flex shrink-0 flex-wrap items-baseline gap-x-5 gap-y-1 border-b border-navy-200 bg-white px-4 py-2 lg:px-5">
-        <span className="text-[12.5px] text-ink-mute">PHI LONG / <b className="text-navy-800">Cấu hình gửi email</b></span>
-        <h1 className="text-[22px] font-black text-navy-900">Cấu hình gửi email</h1>
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-baseline gap-x-3">
+          <h1 className="text-[20px] font-black text-navy-900">Cấu hình gửi email</h1>
+          <span className={`text-[12.5px] font-bold ${failing ? 'text-red-700' : 'text-green-700'}`}>● Tự động 08:00 mỗi ngày · {onCount}/{rows.length} bật{failing ? ' · lần gửi gần nhất lỗi' : ''}</span>
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {canEdit && <button className={btn} onClick={applyAll}><CopyCheck className="h-3.5 w-3.5" />Áp dụng email nhận</button>}
+          {canEdit && <button className="btn-primary h-8 whitespace-nowrap px-2.5 text-[12.5px]" onClick={saveAll} disabled={busy === 'save'}>{busy === 'save' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}Lưu{dirty.length ? ` (${dirty.length})` : ''}</button>}
+          {canEdit && <button className={btn} onClick={() => run(true)} disabled={!!busy}>{busy === 'send' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}Gửi ngay</button>}
+          {canEdit && <button className={btn} onClick={() => run(false)} disabled={!!busy}>{busy === 'preview' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Eye className="h-3.5 w-3.5" />}Xem trước</button>}
+          <button className={btn} onClick={load} disabled={loading} aria-label="Làm mới"><RotateCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /></button>
+        </div>
       </div>
 
-      <div className="flex flex-col gap-3 px-4 py-3 lg:min-h-0 lg:flex-1 lg:px-5">
-        <div className="card flex flex-col lg:min-h-0 lg:flex-[3]">
-          <div className="shrink-0 space-y-2 border-b border-navy-100 p-3">
-            <p className={`text-[13px] font-bold ${failing ? 'text-red-700' : 'text-green-700'}`}>
-              ● Tự động gửi mỗi ngày lúc 08:00 · {onCount}/{rows.length} cảnh báo bật
-              {failing && <span className="font-semibold"> · lần gửi gần nhất bị lỗi: {/cannot be null: data|chưa được cập nhật/i.test(String(lastErr!.noi_dung)) ? 'Apps Script chưa được cập nhật phần gửi thư nên thư chưa đi' : lastErr!.noi_dung || 'không rõ'}</span>}
-            </p>
-            <div className="grid grid-cols-1 gap-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
-              <input className={inp} aria-label="Email gửi dùng chung" placeholder="Email gửi dùng chung" value={from} onChange={(e) => setFrom(e.target.value)} disabled={!canEdit} />
-              <input className={inp} aria-label="Email nhận dùng chung" placeholder="Email nhận dùng chung (cách nhau dấu ;)" value={to} onChange={(e) => setTo(e.target.value)} disabled={!canEdit} />
-              <div className="flex flex-wrap gap-2">
-                {canEdit && <button className={btn} onClick={applyAll}><CopyCheck className="h-4 w-4" />Áp dụng cho tất cả</button>}
-                {canEdit && <button className="btn-primary h-9 lg:h-8 whitespace-nowrap text-[13px]" onClick={saveAll} disabled={busy === 'save'}>{busy === 'save' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}Lưu tất cả{dirty.length ? ` (${dirty.length})` : ''}</button>}
-                {canEdit && <button className={btn} onClick={() => run(true)} disabled={!!busy}>{busy === 'send' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}Gửi ngay</button>}
-                {canEdit && <button className={btn} onClick={() => run(false)} disabled={!!busy}>{busy === 'preview' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Eye className="h-4 w-4" />}Xem trước</button>}
-                <button className={btn} onClick={load} disabled={loading}><RotateCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />Làm mới</button>
-              </div>
-            </div>
-            {msg && <p role="status" className={`rounded-[8px] border px-3 py-2 text-[13px] font-semibold ${msg.ok ? 'border-green-200 bg-green-50 text-green-800' : 'border-red-200 bg-red-50 text-red-800'}`}>{msg.text}</p>}
-          </div>
+      <div className="flex shrink-0 items-center gap-2">
+        <input className="input h-8 flex-1 text-[13px]" aria-label="Email nhận dùng chung" placeholder="Email nhận dùng chung (cách nhau bằng dấu ;)" value={chung} onChange={(e) => setChung(e.target.value)} disabled={!canEdit} />
+        <span className="hidden text-[12px] text-ink-mute md:inline">Thư gửi từ hộp Gmail của hệ thống. Giờ gửi cố định 08:00.</span>
+      </div>
 
-          <div className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
-            {/* header row (desktop) */}
-            <div className="sticky top-0 z-[1] hidden grid-cols-[44px_minmax(0,2.1fr)_84px_124px_minmax(0,1.3fr)_minmax(0,1.5fr)_minmax(0,2fr)] gap-x-3 border-b border-navy-200 bg-navy-50 px-3 py-2 text-[12.5px] font-extrabold text-navy-900 lg:grid">
-              <span>Bật</span><span>Cảnh báo</span><span>Báo trước (ngày)</span><span>Giờ gửi</span><span>Email gửi</span><span>Email nhận</span><span>Gửi cho nhân viên</span>
-            </div>
-            {loading && !rows.length && <p className="p-6 text-center text-sm text-ink-mute"><Loader2 className="mr-2 inline h-4 w-4 animate-spin" />Đang tải…</p>}
-            {rows.map((r) => {
-              const changed = dirty.some((d) => d.id === r.id), name = r.ten_canh_bao || ALERT_CODES[r.ma_canh_bao] || r.ma_canh_bao
-              return (
-                <div key={r.id} className={`grid grid-cols-2 items-center gap-x-3 gap-y-2 border-b border-navy-100 px-3 py-2.5 lg:grid-cols-[44px_minmax(0,2.1fr)_84px_124px_minmax(0,1.3fr)_minmax(0,1.5fr)_minmax(0,2fr)] lg:py-1 ${changed ? 'bg-amber-50' : ''}`}>
-                  <label className="col-span-2 flex items-center gap-3 lg:contents">
-                    <input type="checkbox" className="h-[18px] w-[18px] accent-[#d91828]" aria-label={`Bật ${name}`} checked={!!r.bat} disabled={!canEdit} onChange={(e) => set(r.id, 'bat', e.target.checked)} />
-                    <span className="min-w-0">
-                      <span className="block text-[14.5px] font-extrabold leading-snug text-navy-900">{name}</span>
-                      {!SUPPORTED.has(r.ma_canh_bao) ? <span className="block text-[12px] text-amber-700">Hệ thống mới chưa kiểm tra được loại này, bật cũng chưa gửi.</span>
-                        : r.ghi_chu && <span className="block text-[12px] text-ink-mute">{r.ghi_chu}</span>}
-                    </span>
-                  </label>
-                  <label className="min-w-0"><span className="mb-0.5 block text-[11px] font-bold uppercase text-ink-mute lg:hidden">Báo trước (ngày)</span>
-                    <input type="number" min={0} max={365} className={inp} aria-label={`Báo trước (ngày) · ${name}`} value={r.so_ngay_bao_truoc ?? ''} disabled={!canEdit} onChange={(e) => set(r.id, 'so_ngay_bao_truoc', e.target.value === '' ? null : Number(e.target.value))} /></label>
-                  <label className="min-w-0"><span className="mb-0.5 block text-[11px] font-bold uppercase text-ink-mute lg:hidden">Giờ gửi</span>
-                    <input type="time" className={inp} aria-label={`Giờ gửi · ${name}`} value={(r.gio_gui ?? '').slice(0, 5)} disabled={!canEdit} onChange={(e) => set(r.id, 'gio_gui', e.target.value)} /></label>
-                  <label className="col-span-2 min-w-0 lg:col-span-1"><span className="mb-0.5 block text-[11px] font-bold uppercase text-ink-mute lg:hidden">Email gửi</span>
-                    <input className={inp} aria-label={`Email gửi · ${name}`} value={r.email_gui ?? ''} disabled={!canEdit} onChange={(e) => set(r.id, 'email_gui', e.target.value)} /></label>
-                  <label className="col-span-2 min-w-0 lg:col-span-1"><span className="mb-0.5 block text-[11px] font-bold uppercase text-ink-mute lg:hidden">Email nhận</span>
-                    <input className={inp} aria-label={`Email nhận · ${name}`} title={r.email_nhan ?? ''} value={r.email_nhan ?? ''} disabled={!canEdit} onChange={(e) => set(r.id, 'email_nhan', e.target.value)} /></label>
-                  <div className="col-span-2 flex flex-wrap gap-x-4 gap-y-1.5 lg:col-span-1">
-                    {FLAGS.map(([k, lab]) => (
-                      <label key={k} className={`flex items-center gap-1.5 text-[12.5px] font-semibold ${HAS_STAFF.has(r.ma_canh_bao) ? 'text-navy-900' : 'text-navy-300'}`}>
-                        <input type="checkbox" className="h-4 w-4 accent-[#2563eb]" checked={on(r[k])} disabled={!canEdit || !HAS_STAFF.has(r.ma_canh_bao)} onChange={(e) => set(r.id, k, e.target.checked ? 'BẬT' : 'TẮT')} />{lab}
-                      </label>
-                    ))}
-                  </div>
-                </div>
-              )
-            })}
-          </div>
-          <p className="shrink-0 border-t border-navy-100 px-3 py-2 text-[12px] leading-relaxed text-ink-mute">
-            Hệ thống gửi một lần mỗi ngày lúc 08:00 cho mọi cảnh báo đang bật; ô “Giờ gửi” và “Email gửi” được giữ như V191 nhưng thư luôn đi từ hộp Gmail của hệ thống. “Gửi cho nhân viên” thêm email của người thực hiện, người làm cùng, người giao việc có trong các mục được báo.
-          </p>
+      {msg && <p role="status" className={`shrink-0 rounded-[8px] border px-3 py-1.5 text-[12.5px] font-semibold ${msg.ok ? 'border-green-200 bg-green-50 text-green-800' : 'border-red-200 bg-red-50 text-red-800'}`}>{msg.text}</p>}
+
+      <div className="card flex min-h-0 flex-1 flex-col">
+        <div className="grid shrink-0 grid-cols-[28px_minmax(0,2.3fr)_64px_minmax(0,1.6fr)_minmax(0,1.6fr)_112px] gap-x-2 border-b border-navy-200 bg-navy-50 px-2.5 py-1.5 text-[11.5px] font-extrabold uppercase text-navy-900">
+          <span>Bật</span><span>Cảnh báo</span><span>Báo trước</span><span>Gửi cho nhân viên</span><span>Email nhận</span><span>Lần gửi cuối</span>
         </div>
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          {loading && !rows.length && <p className="p-4 text-center text-[13px] text-ink-mute"><Loader2 className="mr-2 inline h-4 w-4 animate-spin" />Đang tải…</p>}
+          {rows.map((r) => {
+            const name = r.ten_canh_bao || ALERT_CODES[r.ma_canh_bao] || r.ma_canh_bao
+            const changed = dirty.some((d) => d.id === r.id)
+            const last = lanCuoi(r.ma_canh_bao)
+            const homNay = last && String(last.ngay_gui ?? '').slice(0, 10) === today
+            return (
+              <div key={r.id} className={`grid grid-cols-[28px_minmax(0,2.3fr)_64px_minmax(0,1.6fr)_minmax(0,1.6fr)_112px] items-center gap-x-2 border-b border-navy-100 px-2.5 py-1.5 ${changed ? 'bg-amber-50' : ''}`}>
+                <input type="checkbox" className="h-4 w-4 accent-[#d91828]" aria-label={`Bật ${name}`} checked={!!r.bat} disabled={!canEdit} onChange={(e) => set(r.id, 'bat', e.target.checked)} />
+                <div className="min-w-0">
+                  <div className="truncate text-[13px] font-bold leading-tight text-navy-900" title={name}>{name}</div>
+                  {!SUPPORTED.has(r.ma_canh_bao) && <div className="truncate text-[11.5px] text-amber-700">Chưa kiểm tra được loại này</div>}
+                </div>
+                <input type="number" min={0} className="input h-7 w-full px-2 text-[12.5px]" aria-label={`Báo trước ${name}`} value={r.so_ngay_bao_truoc ?? ''} disabled={!canEdit} onChange={(e) => set(r.id, 'so_ngay_bao_truoc', e.target.value === '' ? null : Number(e.target.value))} />
+                <div className="flex flex-wrap gap-x-2.5 gap-y-0.5 text-[12px] text-navy-900">
+                  {STAFF.map(([k, lab]) => (
+                    <label key={k} className={`flex items-center gap-1 ${HAS_STAFF.has(r.ma_canh_bao) ? '' : 'opacity-40'}`}>
+                      <input type="checkbox" className="h-3.5 w-3.5 accent-[#d91828]" checked={on(r[k])} disabled={!canEdit || !HAS_STAFF.has(r.ma_canh_bao)} onChange={(e) => set(r.id, k, e.target.checked ? 'BẬT' : 'TẮT')} />{lab}
+                    </label>
+                  ))}
+                </div>
+                <input className="input h-7 w-full truncate px-2 text-[12.5px]" aria-label={`Email nhận ${name}`} value={r.email_nhan ?? ''} disabled={!canEdit} onChange={(e) => set(r.id, 'email_nhan', e.target.value)} />
+                <div className="text-[12px] tabular-nums text-ink-soft">
+                  {last ? <>{when(last.ngay_gui)} {homNay && <span className="pill-green ml-0.5">hôm nay</span>}</> : '—'}
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      </div>
 
-        <div className="card flex flex-col lg:min-h-0 lg:flex-[2]">
-          <h2 className="shrink-0 border-b border-navy-100 px-3 py-2 text-[14px] font-extrabold text-navy-900">Nhật ký gửi gần đây</h2>
-          <div className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
-            <table className="w-full table-fixed text-[13px]">
-              <thead className="hidden lg:table-header-group"><tr className="sticky top-0 bg-navy-50 text-left text-[12.5px] font-extrabold text-navy-900">
-                <th className="w-[128px] px-3 py-2">Thời gian</th><th className="w-[19%] px-3 py-2">Cảnh báo</th><th className="px-3 py-2">Người nhận</th><th className="w-[84px] px-3 py-2">Trạng thái</th><th className="w-[24%] px-3 py-2">Tiêu đề</th>
-              </tr></thead>
-              <tbody>
-                {!logs.length && <tr><td colSpan={5} className="px-3 py-6 text-center text-ink-mute">Chưa có lần gửi nào.</td></tr>}
-                {logs.map((l) => {
-                  const st = STATE[String(l.trang_thai)] ?? [l.trang_thai || '—', 'pill-amber']
-                  return (
-                    <tr key={l.id} className="block border-b border-navy-100 px-3 py-2 align-top lg:table-row lg:p-0">
-                      <td className="block tabular-nums text-ink-mute lg:table-cell lg:px-3 lg:py-2">{when(l.ngay_gui)}</td>
-                      <td className="block font-bold text-navy-900 lg:table-cell lg:px-3 lg:py-2">{ALERT_CODES[String(l.ma_canh_bao)] ?? l.ma_canh_bao}</td>
-                      <td className="block break-words text-[12.5px] lg:table-cell lg:px-3 lg:py-2">{l.nguoi_nhan || '—'}</td>
-                      <td className="block lg:table-cell lg:px-3 lg:py-2"><span className={st[1]}>{st[0]}</span></td>
-                      <td className="block break-words lg:table-cell lg:px-3 lg:py-2">{l.tieu_de || '—'}{l.trang_thai === 'LOI' && l.noi_dung && <span className="block text-[12px] text-red-700">{l.noi_dung}</span>}</td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
+      <div className="card shrink-0">
+        <h2 className="border-b border-navy-100 px-2.5 py-1 text-[12px] font-extrabold uppercase text-navy-900">Nhật ký gửi gần đây</h2>
+        <div className="max-h-[150px] overflow-y-auto">
+          {!logs.length && <p className="px-2.5 py-2 text-[12.5px] text-ink-mute">Chưa có lần gửi nào.</p>}
+          {logs.slice(0, 12).map((l) => {
+            const st = STATE[String(l.trang_thai)] ?? [l.trang_thai || '—', 'pill-amber']
+            return (
+              <div key={l.id} className="grid grid-cols-[96px_minmax(0,1.4fr)_76px_minmax(0,2fr)] items-center gap-x-2 border-b border-navy-50 px-2.5 py-1 text-[12px]">
+                <span className="tabular-nums text-ink-mute">{when(l.ngay_gui)}</span>
+                <span className="truncate font-semibold text-navy-900">{ALERT_CODES[String(l.ma_canh_bao)] ?? l.ma_canh_bao}</span>
+                <span><span className={st[1]}>{st[0]}</span></span>
+                <span className="truncate text-ink-soft" title={l.noi_dung ?? undefined}>{l.trang_thai === 'LOI' && l.noi_dung ? l.noi_dung : l.tieu_de || '—'}</span>
+              </div>
+            )
+          })}
         </div>
       </div>
     </div>

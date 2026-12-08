@@ -143,12 +143,21 @@ ${detail}
 </div>`
 }
 
+/** Giữ chỗ gửi cảnh báo trong ngày. Trả về true nếu lượt này là người giữ được chỗ. Cần bảng canh_bao_ngay (migration 2026-12-canh-bao-ngay.sql). */
+async function claimToday(db: ReturnType<typeof supabaseAdmin>, code: string): Promise<boolean> {
+  const { data, error } = await db.from('canh_bao_ngay').upsert({ ma_canh_bao: code, ngay: todayVN() }, { onConflict: 'ma_canh_bao,ngay', ignoreDuplicates: true }).select('ma_canh_bao')
+  if (error) throw error
+  return (data ?? []).length > 0
+}
+async function releaseToday(db: ReturnType<typeof supabaseAdmin>, code: string) {
+  await db.from('canh_bao_ngay').delete().eq('ma_canh_bao', code).eq('ngay', todayVN())
+}
+
 /** Evaluate every enabled alert. With send=true, all alerts that still have items (and were not sent today) go out in ONE combined email; each record is logged. */
 export async function runAlerts({ send, onlyCode }: { send: boolean; onlyCode?: string }): Promise<AlertResult[]> {
   const db = supabaseAdmin()
   const { data: cfgs } = await db.from('cau_hinh_email_canh_bao').select('*').eq('bat', true)
   const out: AlertResult[] = []
-  const startToday = new Date(`${todayVN()}T00:00:00+07:00`).toISOString()
   const sections: Section[] = []
   for (const cfg of (cfgs ?? []).filter((c: any) => !onlyCode || c.ma_canh_bao === onlyCode)) {
     const code = String(cfg.ma_canh_bao), name = ALERT_CODES[code] ?? cfg.ten_canh_bao ?? code
@@ -159,8 +168,10 @@ export async function runAlerts({ send, onlyCode }: { send: boolean; onlyCode?: 
     const to = Array.from(new Set([...recipients(cfg), ...(await staffMails(cfg, found.items))]))
     if (!found.items.length) { out.push({ code, name, count: 0, to: to.length, status: 'KHONG_CO' }); continue }
     if (!send) { out.push({ code, name, count: found.items.length, to: to.length, status: 'XEM_TRUOC' }); continue }
-    const { count: already } = await db.from('nhat_ky_email_canh_bao').select('*', { count: 'exact', head: true }).eq('ma_canh_bao', code).eq('trang_thai', 'DA_GUI').gte('ngay_gui', startToday)
-    if ((already ?? 0) > 0) { out.push({ code, name, count: found.items.length, to: to.length, status: 'DA_GUI_TRUOC', note: 'Hôm nay đã gửi' }); continue }
+    // giữ chỗ nguyên tử: chỉ một lượt chạy được giữ chỗ cho mỗi loại trong ngày (tránh gửi trùng khi hai lượt chạy cùng lúc)
+    let giuDuoc: boolean
+    try { giuDuoc = await claimToday(db, code) } catch (e: any) { out.push({ code, name, count: found.items.length, to: to.length, status: 'LOI', note: e.message }); continue }
+    if (!giuDuoc) { out.push({ code, name, count: found.items.length, to: to.length, status: 'DA_GUI_TRUOC', note: 'Hôm nay đã gửi hoặc đang gửi' }); continue }
     sections.push({ code, name, found, to })
   }
   if (!send || !sections.length) return out
@@ -171,7 +182,7 @@ export async function runAlerts({ send, onlyCode }: { send: boolean; onlyCode?: 
   const subject = `[Phi Long] Cảnh báo vận hành ngày ${dmy(todayVN())} — ${total} mục`
   const html = buildHtml(sections, total)
   if (!all.length) {
-    for (const s of sections) out.push({ code: s.code, name: s.name, count: s.found.items.length, to: 0, status: 'LOI', note: 'Chưa có email người nhận' })
+    for (const s of sections) { await releaseToday(db, s.code); out.push({ code: s.code, name: s.name, count: s.found.items.length, to: 0, status: 'LOI', note: 'Chưa có email người nhận' }) }
     return out
   }
   try {
@@ -183,6 +194,7 @@ export async function runAlerts({ send, onlyCode }: { send: boolean; onlyCode?: 
       await pushStaff(s.found, s.name)
     }
   } catch (e: any) {
+    for (const s of sections) await releaseToday(db, s.code) // gửi lỗi thì cho phép thử lại trong ngày
     for (const s of sections) {
       await db.from('nhat_ky_email_canh_bao').insert({ ngay_gui: new Date().toISOString(), ma_canh_bao: s.code, module: s.found.module, id_ban_ghi: '—', nguoi_nhan: all.join('; '), tieu_de: subject, trang_thai: 'LOI', noi_dung: String(e.message).slice(0, 500) })
       out.push({ code: s.code, name: s.name, count: s.found.items.length, to: all.length, status: 'LOI', note: e.message })
