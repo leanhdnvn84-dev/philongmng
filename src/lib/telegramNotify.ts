@@ -1,0 +1,59 @@
+import 'server-only'
+import { supabaseAdmin } from '@/lib/supabase/admin'
+import { todayVN } from '@/lib/crud'
+import { sendTelegram, escHtml } from '@/lib/telegram'
+
+/** Các thông báo Telegram của Giai đoạn 1: đổi trạng thái công việc và tóm tắt việc quá hạn. */
+
+const dmy = (iso?: string | null) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '—')
+const cut = (s: unknown, n = 90) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t }
+
+export interface StatusChange { id: string; noi_dung?: string | null; before?: string | null; after: string; by: string; deadline?: string | null }
+
+export function statusMessage(c: StatusChange): string {
+  return [
+    `🔔 <b>${escHtml(c.id)}</b> · ${escHtml(cut(c.noi_dung, 120))}`,
+    `Trạng thái: ${escHtml(c.before || '(chưa có)')} → <b>${escHtml(c.after)}</b>`,
+    `Cập nhật bởi: ${escHtml(c.by)}${c.deadline ? ` · hạn ${dmy(c.deadline)}` : ''}`,
+  ].join('\n')
+}
+
+/** Gửi thông báo đổi trạng thái. Không bao giờ ném lỗi: thao tác lưu chính vẫn thành công nếu Telegram lỗi. */
+export async function notifyStatusChange(c: StatusChange, fetchImpl?: typeof fetch) {
+  if (!c.after || c.before === c.after) return { ok: true as const, skipped: true as const }
+  try { return await sendTelegram(statusMessage(c), fetchImpl) } catch (e: any) { return { ok: false as const, error: String(e?.message ?? e) } }
+}
+
+export interface OverdueRow { id: string; noi_dung: string | null; deadline: string | null; so_ngay_con_lai: number | null; phu_trach: string | null }
+
+const LIST_LIMIT = 15
+
+/** Tin tóm tắt việc quá hạn. Trả về null khi không có việc nào quá hạn (không gửi tin rỗng). */
+export function overdueMessage(rows: OverdueRow[], day = todayVN()): string | null {
+  if (!rows.length) return null
+  const lines = rows.slice(0, LIST_LIMIT).map((r) =>
+    `• <b>${escHtml(r.id)}</b> · ${escHtml(cut(r.noi_dung))} · hạn ${dmy(r.deadline)} (trễ ${Math.abs(r.so_ngay_con_lai ?? 0)} ngày) · ${escHtml(r.phu_trach || 'Chưa giao')}`)
+  const more = rows.length > LIST_LIMIT ? `\n… và ${rows.length - LIST_LIMIT} mục khác trong hệ thống` : ''
+  return [`⚠️ <b>Việc quá hạn: ${rows.length} mục</b> · ngày ${dmy(day)}`, ...lines].join('\n') + more
+}
+
+/** Đọc việc quá hạn từ hệ thống và gửi một tin. Dùng trong cron 08:00. Không bao giờ ném lỗi. */
+export async function sendOverdueDigest(fetchImpl?: typeof fetch): Promise<{ sent: boolean; count: number; error?: string }> {
+  try {
+    const db = supabaseAdmin()
+    const { data: late, error } = await db.from('v_cong_viec').select('id, noi_dung, deadline, so_ngay_con_lai, id_nguoi_thuc_hien').eq('canh_bao', 'QUÁ HẠN').order('deadline').limit(1000)
+    if (error) return { sent: false, count: 0, error: error.message }
+    const { data: nv } = await db.from('nhan_vien').select('id, ho_ten').limit(2000)
+    const names = new Map((nv ?? []).map((x: any) => [x.id, x.ho_ten as string]))
+    const rows: OverdueRow[] = (late ?? []).map((r: any) => ({
+      id: r.id, noi_dung: r.noi_dung, deadline: r.deadline, so_ngay_con_lai: r.so_ngay_con_lai,
+      phu_trach: names.get(r.id_nguoi_thuc_hien) ?? null,
+    }))
+    const text = overdueMessage(rows)
+    if (!text) return { sent: false, count: 0 }
+    const r = await sendTelegram(text, fetchImpl)
+    return { sent: r.ok, count: rows.length, error: r.error }
+  } catch (e: any) {
+    return { sent: false, count: 0, error: String(e?.message ?? e) }
+  }
+}

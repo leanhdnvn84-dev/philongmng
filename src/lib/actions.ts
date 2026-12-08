@@ -5,6 +5,7 @@ import type { AuthContext } from '@/lib/auth'
 import type { Resource } from '@/lib/resources'
 import { runAlerts, summarize } from '@/lib/alerts'
 import { audit, dayMonthVN, timeVN, todayVN } from '@/lib/crud'
+import { notifyStatusChange } from '@/lib/telegramNotify'
 
 export class ActionError extends Error { constructor(msg: string, public status = 400) { super(msg) } }
 const bad = (m: string, s = 400): never => { throw new ActionError(m, s) }
@@ -37,6 +38,8 @@ const ghiTienDo: Handler = async ({ res, auth, id, row, input }) => {
   if (stage === 'Hoàn thành') { patch.trang_thai = 'Hoàn thành'; if (!row.ngay_hoan_thanh) patch.ngay_hoan_thanh = todayVN() }
   else if (stage && (!row.trang_thai || row.trang_thai === 'Chưa thực hiện')) patch.trang_thai = 'Đang thực hiện'
   if (Object.keys(patch).length) await db.from(res.table).update(patch).eq('id', id)
+  if (res.key === 'cong_viec' && patch.trang_thai)
+    await notifyStatusChange({ id, noi_dung: row.noi_dung, before: row.trang_thai, after: patch.trang_thai, by: auth.name, deadline: row.deadline })
   if (photoIds.length) {
     const { error: pe } = await db.from('hinh_anh_tien_do').insert(photoIds.map((fid) => ({
       nguon: 'WEB', id_cong_viec: id, ngay: todayVN(), gio: timeVN(), giai_doan: stage || row.giai_doan_hien_tai || null,
