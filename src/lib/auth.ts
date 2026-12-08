@@ -69,5 +69,10 @@ async function loadAuth(userId: string): Promise<AuthContext | null> {
   }
 }
 
+/** Quyền của một tài khoản theo id, không cần phiên đăng nhập (dùng cho lệnh Telegram). Trả về null nếu tài khoản bị khóa hoặc không còn. */
+export async function authForUserId(userId: string): Promise<AuthContext | null> {
+  return loadAuth(userId)
+}
+
 export const can = (auth: AuthContext, module: string, action: Perm) =>
   auth.superAdmin || auth.perms[module]?.[action] === true

@@ -66,6 +66,7 @@ export default function SystemSettings() {
           </section>
 
           <TelegramFinder />
+          <TelegramLink />
         </div>
       </div>
     </div>
@@ -78,6 +79,14 @@ function TelegramFinder() {
   const [err, setErr] = useState('')
   const [chats, setChats] = useState<TelegramChat[] | null>(null)
   const [goi, setGoi] = useState('')
+  const [bat, setBat] = useState('')
+  async function batLenh() {
+    setBusy(true); setErr(''); setBat('')
+    try {
+      const j = await fetch('/api/he_thong/telegram_webhook', { method: 'POST' }).then((r) => r.json())
+      if (j?.success) setBat(j.data.goi_y); else setErr(j?.error || 'Không bật được')
+    } catch { setErr('Mất kết nối') } finally { setBusy(false) }
+  }
   async function tim() {
     setBusy(true); setErr(''); setChats(null)
     try {
@@ -113,6 +122,36 @@ function TelegramFinder() {
         </ul>
       )}
       {goi && <p className="mt-2 text-[12px] text-ink-soft">{goi}</p>}
+      <div className="mt-2 flex items-center justify-between gap-2 border-t border-navy-100 pt-2">
+        <span className="text-[12px] text-ink-soft">Lệnh trong nhóm: /lienket, /tiendo, /hoanthanh</span>
+        <button type="button" className="btn-secondary h-8 px-3 text-[13px]" disabled={busy} onClick={batLenh}>Bật lệnh Telegram</button>
+      </div>
+      {bat && <p className="mt-2 text-[12px] text-ink-soft">{bat}</p>}
+    </section>
+  )
+}
+
+/** Liên kết tài khoản của tôi với Telegram: tạo mã 6 số rồi gõ /lienket MÃ trong nhóm. */
+function TelegramLink() {
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const [ma, setMa] = useState<{ ma: string; het_han: string } | null>(null)
+  async function tao() {
+    setBusy(true); setErr('')
+    try {
+      const j = await fetch('/api/he_thong/telegram_lien_ket', { method: 'POST' }).then((r) => r.json())
+      if (j?.success) setMa(j.data); else setErr(j?.error || 'Không tạo được mã')
+    } catch { setErr('Mất kết nối') } finally { setBusy(false) }
+  }
+  return (
+    <section className="rounded-xl border border-navy-200 bg-white p-3">
+      <div className="mb-1.5 flex items-center justify-between gap-2">
+        <h2 className="text-[12px] font-black uppercase tracking-wide text-[#c4121f]">Liên kết Telegram của tôi</h2>
+        <button type="button" className="btn-secondary h-8 px-3 text-[13px]" disabled={busy} onClick={tao}>Tạo mã</button>
+      </div>
+      <p className="text-[12px] text-ink-soft">Gõ <b>/lienket MÃ</b> trong nhóm trong 10 phút. Sau đó dùng <b>/tiendo MÃ_CV nội dung</b> hoặc <b>/hoanthanh MÃ_CV</b>.</p>
+      {err && <p role="alert" className="mt-2 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-[12.5px] font-semibold text-red-800">{err}</p>}
+      {ma && <p className="mt-2 text-[13px]">Mã của bạn: <code className="rounded bg-navy-50 px-2 py-0.5 text-[15px] font-bold">{ma.ma}</code> <span className="text-ink-soft">· hết hạn {dmyHm(ma.het_han)}</span></p>}
     </section>
   )
 }
