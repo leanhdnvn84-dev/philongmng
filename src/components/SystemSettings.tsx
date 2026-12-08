@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { CheckCircle2, CircleAlert, Loader2 } from 'lucide-react'
+import type { TelegramChat } from '@/lib/telegramChats'
 
 /** Cài đặt hệ thống (chỉ xem): trạng thái tích hợp, lần chạy gần nhất, ngưỡng duyệt. Khóa bí mật nhập trong Cloudflare, không hiện ở đây. */
 type Check = { key: string; label: string; ok: boolean; cach_bat: string }
@@ -72,6 +73,37 @@ export default function SystemSettings() {
           <div className="mt-1 text-[12px] text-ink-soft">Đổi ngưỡng trong màn hình Đề xuất (chỉ Super Admin).</div>
         </div>
       </section>
+
+      <TelegramFinder />
     </div>
+  )
+}
+
+/** Công cụ đọc chat ID Telegram (chỉ Super Admin, chỉ đọc). Chạy khi bấm nút, không tự chạy. */
+function TelegramFinder() {
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const [chats, setChats] = useState<TelegramChat[] | null>(null)
+  const [goi, setGoi] = useState('')
+  async function tim() {
+    setBusy(true); setErr(''); setChats(null)
+    try {
+      const j = await fetch('/api/he_thong/telegram_chat').then((r) => r.json())
+      if (j?.success) { setChats(j.data.chats); setGoi(j.data.goi_y) } else setErr(j?.error || 'Không tải được')
+    } catch { setErr('Mất kết nối') } finally { setBusy(false) }
+  }
+  return (
+    <section className="rounded-xl border border-navy-200 bg-white p-4">
+      <h2 className="mb-2 text-[13px] font-black uppercase tracking-wide text-[#c4121f]">Tìm chat ID Telegram</h2>
+      <p className="mb-3 text-[12.5px] text-ink-soft">Bot phải đã ở trong nhóm, và có ít nhất một tin nhắn có nhắc tên bot. Công cụ chỉ đọc, không gửi hay xóa gì.</p>
+      <button type="button" className="btn-secondary h-9" disabled={busy} onClick={tim}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}Tìm nhóm</button>
+      {err && <p role="alert" className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[13px] font-semibold text-red-800">{err}</p>}
+      {chats && chats.length > 0 && (
+        <ul className="mt-3 divide-y divide-navy-100">
+          {chats.map((c) => <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-[13.5px]"><span className="font-semibold text-navy-900">{c.title}</span><code className="rounded bg-navy-50 px-2 py-0.5 text-[13px]">{c.id}</code></li>)}
+        </ul>
+      )}
+      {goi && <p className="mt-3 text-[12.5px] text-ink-soft">{goi}</p>}
+    </section>
   )
 }
