@@ -85,12 +85,26 @@ function TelegramFinder() {
       if (j?.success) { setChats(j.data.chats); setGoi(j.data.goi_y) } else setErr(j?.error || 'Không tải được')
     } catch { setErr('Mất kết nối') } finally { setBusy(false) }
   }
+  const [thu, setThu] = useState<{ ok: boolean; text: string } | null>(null)
+  const [dangGui, setDangGui] = useState(false)
+  async function guiThu() {
+    setDangGui(true); setThu(null)
+    try {
+      const r = await fetch('/api/he_thong/telegram_thu', { method: 'POST' })
+      const j = await r.json().catch(() => null)
+      setThu(j?.success ? { ok: true, text: 'Đã gửi tin thử vào nhóm.' } : { ok: false, text: j?.error || 'Không gửi được' })
+    } catch { setThu({ ok: false, text: 'Mất kết nối' }) } finally { setDangGui(false) }
+  }
   return (
     <section className="rounded-xl border border-navy-200 bg-white p-3">
       <div className="mb-1.5 flex items-center justify-between gap-2">
-        <h2 className="text-[12px] font-black uppercase tracking-wide text-[#c4121f]">Tìm chat ID Telegram</h2>
-        <button type="button" className="btn-secondary h-8 px-3 text-[13px]" disabled={busy} onClick={tim}>{busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}Tìm nhóm</button>
+        <h2 className="text-[12px] font-black uppercase tracking-wide text-[#c4121f]">Telegram</h2>
+        <div className="flex gap-1.5">
+          <button type="button" className="btn-secondary h-8 px-3 text-[13px]" disabled={dangGui} onClick={guiThu}>{dangGui ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}Gửi tin thử</button>
+          <button type="button" className="btn-secondary h-8 px-3 text-[13px]" disabled={busy} onClick={tim}>{busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}Tìm nhóm</button>
+        </div>
       </div>
+      {thu && <p role="status" className={`mb-2 rounded-lg border px-2.5 py-1.5 text-[12.5px] font-semibold ${thu.ok ? 'border-green-200 bg-green-50 text-green-800' : 'border-red-200 bg-red-50 text-red-800'}`}>{thu.text}</p>}
       <p className="text-[12px] text-ink-soft">Bot phải ở trong nhóm và đã có tin nhắn nhắc tên bot. Chỉ đọc.</p>
       {err && <p role="alert" className="mt-2 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-[12.5px] font-semibold text-red-800">{err}</p>}
       {chats && chats.length > 0 && (
