@@ -932,6 +932,7 @@ export const NAV: { group: string; items: NavItem[] }[] = [
     { label: 'Nhật ký thao tác', href: '/audit_logs', resource: 'audit_logs', module: 'NGUOI_SU_DUNG' },
     { label: 'Bảo trì dữ liệu & sao lưu', href: '/kiem-tra-du-lieu', module: 'NGUOI_SU_DUNG' },
     { label: 'Thùng rác', href: '/thung-rac', module: 'NGUOI_SU_DUNG' },
+    { label: 'Cài đặt hệ thống', href: '/cai-dat-he-thong', module: 'NGUOI_SU_DUNG' },
   ] },
 ]
 
