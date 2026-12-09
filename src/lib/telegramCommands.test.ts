@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { parseCommand, isValidWebhookSecret, linkCode, confirmCode } from './telegramCommands'
+import { parseCommand, isValidWebhookSecret, linkCode, confirmCode, webhookSecretProblem, botTokenProblem } from './telegramCommands'
 
 describe('parseCommand', () => {
   it('đọc lệnh và tham số', () => {
@@ -34,5 +34,21 @@ describe('mã', () => {
     const code = confirmCode(new Uint8Array(8).map((_, i) => i * 37))
     expect(code).toHaveLength(8)
     expect(code).toMatch(/^[A-HJ-NP-Z2-9]{8}$/)
+  })
+})
+
+describe('kiểm tra cấu hình Telegram trước khi gọi', () => {
+  it('bí mật webhook: nhận chữ, số, _ và -; báo lỗi ký tự khác', () => {
+    expect(webhookSecretProblem('abcdefghij_KLMNOP-1234')).toBeNull()
+    expect(webhookSecretProblem('abc')).toMatch(/16 ký tự/)
+    expect(webhookSecretProblem('abcdefghij klmnop12')).toMatch(/chỉ được gồm/)
+    expect(webhookSecretProblem('abcdefghij+klmnop12')).toMatch(/chỉ được gồm/)
+    expect(webhookSecretProblem(undefined)).toMatch(/Chưa có/)
+  })
+  it('token bot: đúng dạng số:chuỗi; báo khoảng trắng hoặc sai dạng, không hiển thị token', () => {
+    expect(botTokenProblem('123456:ABC-def_GHI')).toBeNull()
+    expect(botTokenProblem('123456:ABC def')).toMatch(/khoảng trắng/)
+    expect(botTokenProblem('123456-ABC')).toMatch(/sai định dạng/)
+    expect(botTokenProblem(undefined)).toMatch(/Chưa có/)
   })
 })

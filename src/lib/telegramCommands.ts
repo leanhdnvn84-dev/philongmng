@@ -31,3 +31,19 @@ export function confirmCode(bytes: Uint8Array): string {
   const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
   return Array.from(bytes.slice(0, 8), (b) => alphabet[b % alphabet.length]).join('')
 }
+
+/** Telegram chỉ nhận bí mật webhook gồm chữ không dấu, số, "_" và "-", dài 1 đến 256 ký tự. */
+export function webhookSecretProblem(secret: string | undefined): string | null {
+  if (!secret) return 'Chưa có TELEGRAM_WEBHOOK_SECRET trên Cloudflare'
+  if (secret.length < 16) return 'TELEGRAM_WEBHOOK_SECRET phải dài ít nhất 16 ký tự'
+  if (!/^[A-Za-z0-9_-]{16,256}$/.test(secret)) return 'TELEGRAM_WEBHOOK_SECRET chỉ được gồm chữ không dấu, số, dấu gạch dưới _ hoặc gạch ngang -, không có khoảng trắng'
+  return null
+}
+
+/** Token bot có dạng "số:chuỗi", không có khoảng trắng hay xuống dòng. Chỉ kiểm tra định dạng, không hiển thị token. */
+export function botTokenProblem(token: string | undefined): string | null {
+  if (!token) return 'Chưa có TELEGRAM_BOT_TOKEN trên Cloudflare'
+  if (/\s/.test(token)) return 'TELEGRAM_BOT_TOKEN có khoảng trắng hoặc xuống dòng. Dán lại token, không kèm dấu cách'
+  if (!/^\d+:[A-Za-z0-9_-]+$/.test(token)) return 'TELEGRAM_BOT_TOKEN sai định dạng (phải có dạng số, dấu hai chấm, rồi chuỗi chữ và số)'
+  return null
+}
