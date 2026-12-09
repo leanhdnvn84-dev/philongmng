@@ -95,7 +95,11 @@ export default function MonthReport() {
     setBusy(true)
     try {
       const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import('html2canvas'), import('jspdf')])
-      const c = await html2canvas(paper.current, { scale: 2, backgroundColor: '#ffffff', windowWidth: 1100 })
+      // trên màn hình báo cáo trải hết chiều rộng; khi xuất PDF tạm giữ khổ 1100px để trang A4 dễ đọc
+      const el = paper.current, oldW = el.style.width
+      el.style.width = '1100px'
+      let c: HTMLCanvasElement
+      try { c = await html2canvas(el, { scale: 2, backgroundColor: '#ffffff', windowWidth: 1100 }) } finally { el.style.width = oldW }
       const doc = new jsPDF({ unit: 'mm', format: 'a4' }), W = 190, H = (c.height * W) / c.width, pageH = 277
       if (H <= pageH) doc.addImage(c.toDataURL('image/jpeg', 0.92), 'JPEG', 10, 10, W, H)
       else { // long report: slice the image over several pages
@@ -139,11 +143,11 @@ export default function MonthReport() {
         </div>
       </div>
       <div className="relative px-4 py-4 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:px-5 print:overflow-visible print:p-0">
-        {err && <p role="alert" className="mx-auto mb-3 max-w-[1100px] rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[13px] font-semibold text-red-800 print:hidden">{err}</p>}
+        {err && <p role="alert" className="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[13px] font-semibold text-red-800 print:hidden">{err}</p>}
         {personMode && !nguoi && <p className="py-16 text-center text-ink-mute">Chọn một nhân viên để xem báo cáo của người đó.</p>}
         {!d && !err && qs && <p className="py-16 text-center text-ink-mute"><Loader2 className="mr-2 inline h-4 w-4 animate-spin" />Đang tổng hợp…</p>}
         {d && (
-          <div ref={paper} className="mx-auto max-w-[1100px] space-y-3 bg-[#f6f8fc] p-1 print:max-w-none print:bg-white">
+          <div ref={paper} className="w-full space-y-3 bg-[#f6f8fc] p-1 print:max-w-none print:bg-white">
             <div className="flex items-end justify-between rounded-xl bg-[#0b1b40] px-5 py-4 text-white">
               <div><div className="text-[12px] font-bold uppercase tracking-wide text-[#c3cde3]">PHILONG BUILDING · Báo cáo vận hành{personMode ? ' · theo nhân viên' : ''}</div><div className="text-[24px] font-black">{title}</div></div>
               <div className="text-right text-[12px] text-[#c3cde3]">Lập ngày {dmy(todayVn())}</div>
