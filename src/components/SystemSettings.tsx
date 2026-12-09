@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react'
 import { CheckCircle2, CircleAlert, Loader2 } from 'lucide-react'
 import type { TelegramChat } from '@/lib/telegramChats'
+import { LENH_TELEGRAM, TIN_TU_DONG, GHI_CHU_TELEGRAM } from '@/lib/telegramGuide'
 
 /** Cài đặt hệ thống (chỉ xem), gọn trong một màn hình. Khóa bí mật nhập trong Cloudflare, không hiện ở đây. */
 type Check = { key: string; label: string; ok: boolean; cach_bat: string }
@@ -69,6 +70,8 @@ export default function SystemSettings() {
           <TelegramLink />
         </div>
       </div>
+
+      <TelegramHuongDan />
     </div>
   )
 }
@@ -153,5 +156,41 @@ function TelegramLink() {
       {err && <p role="alert" className="mt-2 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-[12.5px] font-semibold text-red-800">{err}</p>}
       {ma && <p className="mt-2 text-[13px]">Mã của bạn: <code className="rounded bg-navy-50 px-2 py-0.5 text-[15px] font-bold">{ma.ma}</code> <span className="text-ink-soft">· hết hạn {dmyHm(ma.het_han)}</span></p>}
     </section>
+  )
+}
+
+/** Hướng dẫn lệnh Telegram. Lấy từ lib/telegramGuide.ts: cập nhật ở đó khi thêm hoặc đổi lệnh. */
+function TelegramHuongDan() {
+  return (
+    <details className="rounded-xl border border-navy-200 bg-white p-3">
+      <summary className="cursor-pointer text-[12px] font-black uppercase tracking-wide text-[#c4121f]">Hướng dẫn lệnh Telegram</summary>
+      <div className="mt-2 grid grid-cols-1 gap-3 md:grid-cols-2">
+        <div>
+          <h3 className="mb-1 text-[12.5px] font-bold text-navy-900">Lệnh gõ trong nhóm</h3>
+          <ul className="divide-y divide-navy-100">
+            {LENH_TELEGRAM.map((l) => (
+              <li key={l.lenh} className="py-1.5 text-[12.5px]">
+                <code className="rounded bg-navy-50 px-1.5 py-0.5 font-semibold">{l.cu_phap}</code>
+                <div className="mt-0.5 text-ink-soft">{l.mo_ta} <span className="text-ink-mute">Quyền: {l.quyen}.</span></div>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className="flex flex-col gap-3">
+          <div>
+            <h3 className="mb-1 text-[12.5px] font-bold text-navy-900">Tin tự động gửi vào nhóm</h3>
+            <ul className="list-disc space-y-0.5 pl-4 text-[12.5px] text-ink-soft">
+              {TIN_TU_DONG.map((t) => <li key={t}>{t}</li>)}
+            </ul>
+          </div>
+          <div>
+            <h3 className="mb-1 text-[12.5px] font-bold text-navy-900">Lưu ý</h3>
+            <ul className="list-disc space-y-0.5 pl-4 text-[12.5px] text-ink-soft">
+              {GHI_CHU_TELEGRAM.map((t) => <li key={t}>{t}</li>)}
+            </ul>
+          </div>
+        </div>
+      </div>
+    </details>
   )
 }
