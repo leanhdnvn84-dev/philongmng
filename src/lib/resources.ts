@@ -888,8 +888,8 @@ export interface NavItem { label: string; href: string; resource?: string; modul
 export const NAV: { group: string; items: NavItem[] }[] = [
   { group: 'Công việc', items: [
     { label: 'Công việc', href: '/cong_viec', resource: 'cong_viec', module: 'CONG_VIEC' },
-    { label: 'Tiến độ công trình', href: '/bao-cao-tien-do', module: 'BAO_CAO' },
     { label: 'Công việc hằng ngày', href: '/cong_viec_hang_ngay', resource: 'cong_viec_hang_ngay', module: 'CVHN' },
+    { label: 'Tiến độ công trình', href: '/bao-cao-tien-do', module: 'BAO_CAO' },
     { label: 'Khách ra/vào', href: '/khach_ra_vao', resource: 'khach_ra_vao', module: 'KHACH_RA_VAO' },
     { label: 'Báo cáo', href: '/bao-cao-cong-viec', module: 'BAO_CAO' },
   ] },
