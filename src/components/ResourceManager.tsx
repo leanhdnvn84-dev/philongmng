@@ -3,10 +3,11 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   Plus, Search, X, Pencil, Trash2, ChevronLeft, ChevronRight, Inbox, Loader2, Lock, Zap, Eye, List, Printer,
-  RotateCw, CheckCircle2, History, Monitor, FileText, FileDown, PackageCheck, PackageX, Boxes, AlertTriangle,
+  RotateCw, CheckCircle2, History, Monitor, FileText, FileDown, PackageCheck, PackageX, Boxes, AlertTriangle, UserX,
 } from 'lucide-react'
 import Portal from '@/components/Portal'
 import ProposalForm from '@/components/ProposalForm'
+import NghiViecDialog from '@/components/NghiViecDialog'
 import { ProposalStats } from '@/components/ProposalExtras'
 import RecordHistory from '@/components/RecordHistory'
 import { dedupeGet, clearDedupe } from '@/lib/getDedupe'
@@ -23,7 +24,7 @@ import { ALERT_CODES, ALERT_MODULES, Action, Field, getResource, visibleInList, 
 import { useAutoRefresh } from '@/lib/useAutoRefresh'
 
 type Row = Record<string, any>
-type Option = { value: string; label: string }
+type Option = { value: string; label: string; off?: boolean } // off: nhân viên đã nghỉ việc, không chọn được nữa
 export type UiPerms = { create: boolean; edit: boolean; delete: boolean; approve: boolean; admin?: boolean }
 
 const RED = /QUÁ HẠN|TRỄ|HẾT HẠN|DƯỚI TỒN|Từ chối|Hủy|Đã thanh lý|THIẾU/i
@@ -282,6 +283,8 @@ export default function ResourceManager({
   const [day, setDay] = useState<string | null>(() => (res.openToday && !compact && !initialSearch ? todayVn() : null))
   const todayTried = useRef(false)
   const [unfinished, setUnfinished] = useState(false) // daily work: "Chưa xong"
+  const [daNghi, setDaNghi] = useState(false) // danh bạ: Super Admin xem nhân viên đã nghỉ việc để cho đi làm lại
+  const [nghi, setNghi] = useState<Row | null>(null)
   const [month, setMonth] = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1) })
   const [calField, setCalField] = useState(res.dateField ?? '')
   const [calLoading, setCalLoading] = useState(false)
@@ -392,10 +395,12 @@ export default function ResourceManager({
     if (isDev && devF.nsd) sp.set('id_nguoi_su_dung', devF.nsd)
     if (side && sideName) sp.set(sideName, side)
     if (unfinished) sp.set('ne_trang_thai', 'Hoàn thành')
+    // nhân viên nghỉ việc bị ẩn khỏi danh bạ; chỉ hiện khi Super Admin bật "Đã nghỉ việc"
+    if (res.key === 'nhan_vien') sp.set(daNghi ? 'trang_thai' : 'ne_trang_thai', 'Nghỉ việc')
     for (const [k, v] of Object.entries(pf)) if (v) sp.set(k, v)
     if (day && !omit.day) { sp.set('from', day); sp.set('to', day); sp.set('dateField', calField) }
     return sp
-  }, [filterKey, query, status, alertSel, res.urgency, res.quick, quickSel, compact, side, sideName, pf, day, calField, isDev, devF, unfinished])
+  }, [filterKey, query, status, alertSel, res.urgency, res.quick, quickSel, compact, side, sideName, pf, day, calField, isDev, devF, unfinished, daNghi, res.key])
 
   const load = useCallback(async (q?: unknown) => {
     const quiet = q === true
@@ -547,7 +552,7 @@ export default function ResourceManager({
   const editLock = (r: any) => (res.key === 'de_xuat' && perms.admin && r?.trang_thai === 'Đã duyệt' ? null : res.locked?.(r) ?? null)
   const editLockedMsg = selected ? editLock(selected) : null
   const withRow = (fn: (r: Row) => void) => () => { if (selected) fn(selected) }
-  const doAction = (a: Action, r: Row | null) => (a.fields?.length ? setActing({ action: a, row: r }) : run(a, r).catch(() => {}))
+  const doAction = (a: Action, r: Row | null) => (res.key === 'nhan_vien' && a.key === 'nghi_viec' && r ? setNghi(r) : a.fields?.length ? setActing({ action: a, row: r }) : run(a, r).catch(() => {}))
   const refLabel = (f: Field | undefined, v: string) => v === '__NULL__' ? (res.sideNone ?? 'Chưa cập nhật') : (f?.type === 'ref' ? labels[f.ref!]?.get(v) ?? v : v)
 
 
@@ -886,6 +891,8 @@ export default function ResourceManager({
           </div>
         </Drawer>
       )}
+      {nghi && <NghiViecDialog nv={{ id: String(nghi.id), ho_ten: nghi.ho_ten }} onClose={() => setNghi(null)}
+        onDone={(m) => { setNghi(null); flash(m); optCache.clear(); clearDedupe(); load(); if (viewing) setViewing(null) }} />}
       {editing && res.key === 'de_xuat' && (
         <ProposalForm kind={filters.loai_de_xuat} row={editing.id ? editing : null} onClose={() => setEditing(null)}
           onSaved={(id) => { setEditing(null); flash('Đã lưu đề xuất'); load(); if (viewing) refreshViewing(id) }} />
@@ -956,7 +963,7 @@ export default function ResourceManager({
           <label key={f.name} className="text-[12px] font-bold text-ink-mute">{f.label}
             <select className="input mt-0.5 !h-8 !py-0 !text-[13px]" value={pf[f.name] ?? ''} onChange={(e) => setPf((o) => ({ ...o, [f.name]: e.target.value }))}>
               <option value="">{f.name === 'id_khu_vuc' ? 'Tất cả khu vực' : `Tất cả ${f.label.toLowerCase()}`}</option>
-              {(refs[f.ref!] ?? []).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+              {(refs[f.ref!] ?? []).filter((o) => !o.off || o.value === pf[f.name]).map((o) => <option key={o.value} value={o.value}>{o.label}{o.off ? ' (nghỉ việc)' : ''}</option>)}
             </select>
           </label>
         ))}
@@ -996,6 +1003,7 @@ export default function ResourceManager({
           <Tile icon={FileText} label="In Word" color="blue" disabled={!selected} onClick={withRow((r) => phieu(r, 'word'))} />
         </>}
         <Tile icon={RotateCw} label="Làm mới" color="blue" onClick={() => load()} />
+        {res.key === 'nhan_vien' && perms.admin && <Tile icon={UserX} label={daNghi ? 'Đang làm việc' : 'Đã nghỉ việc'} color="slate" title={daNghi ? 'Quay lại danh bạ nhân viên đang làm việc' : 'Xem nhân viên đã nghỉ việc (để cho đi làm lại)'} onClick={() => { setDaNghi((v) => !v); setPage(1) }} />}
         {res.key === 'cong_viec_hang_ngay' && !compact && <Tile icon={AlertTriangle} label="Chưa xong" color="amber" title="Chỉ hiện các việc chưa hoàn thành (mọi ngày)" onClick={() => { setUnfinished((u) => !u); setDay(null); setPage(1) }} />}
         {vtSide && <Tile icon={History} label="Lịch sử" color="slate" disabled={!selected} onClick={withRow((r) => setHistOpen(r))} />}
         {res.key === 'de_xuat' && perms.admin && <Tile icon={Scale} label="Duyệt 2 cấp" color="violet" title="Ngưỡng tiền cần Super Admin duyệt cấp 2"
@@ -1378,7 +1386,7 @@ function FormModal({ title, subtitle, fields, sections, initial, isNew, refs, on
                   ) : f.type === 'ref' ? (
                     <select {...common}>
                       <option value="">— Chọn —</option>
-                      {(refs[rk(f)] ?? []).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                      {(refs[rk(f)] ?? []).filter((o) => !o.off || o.value === form[f.name]).map((o) => <option key={o.value} value={o.value}>{o.label}{o.off ? ' (nghỉ việc)' : ''}</option>)}
                     </select>
                   ) : f.type === 'password' ? (
                     <input type="password" autoComplete="new-password" minLength={8} placeholder={isNew ? '' : 'Để trống nếu không đổi'} {...common} />
@@ -1487,7 +1495,7 @@ function PhotoPicker({ files, onChange }: { files: File[]; onChange: (f: File[])
 function MultiPick({ id, what, value, options, onChange }: { id: string; what: string; value: string; options: Option[]; onChange: (v: string) => void }) {
   const picked = value.split(/\s*,\s*/).map((x) => x.trim()).filter(Boolean)
   const name = new Map(options.map((o) => [o.value, o.label]))
-  const rest = options.filter((o) => !picked.includes(o.value))
+  const rest = options.filter((o) => !picked.includes(o.value) && !o.off)
   const put = (list: string[]) => onChange(Array.from(new Set(list)).join(','))
   return (
     <div className="rounded-[10px] border border-navy-200 bg-white p-2">

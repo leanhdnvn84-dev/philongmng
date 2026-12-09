@@ -127,8 +127,10 @@ export default function ProposalForm({ kind: kindIn, row, onClose, onSaved }: { 
     ;(async () => {
       const [nv, vt, tb] = await Promise.all([get('/api/nhan_vien?pageSize=1000'), get('/api/vat_tu?pageSize=2000'), get('/api/thiet_bi?pageSize=1500')])
       if (dead) return
-      if (nv) setStaff((nv.data as Row[]).map((r) => ({ value: r.id, label: r.ho_ten, sub: [r.phong_ban, r.chuc_vu, r.trang_thai === 'Ngưng hoạt động' ? 'ngưng hoạt động' : ''].filter(Boolean).join(' · '), phong_ban: r.phong_ban })))
-      else { const o = await get('/api/nhan_vien?options=1'); if (o && !dead) setStaff(o.data) }
+      // nhân viên nghỉ việc không chọn được; người đề xuất cũ của đề xuất đang sửa vẫn giữ để hiện tên
+      const cu = row?.id_nguoi_de_xuat
+      if (nv) setStaff((nv.data as Row[]).filter((r) => r.trang_thai !== 'Nghỉ việc' || r.id === cu).map((r) => ({ value: r.id, label: r.ho_ten, sub: [r.phong_ban, r.chuc_vu, r.trang_thai === 'Nghỉ việc' ? 'nghỉ việc' : ''].filter(Boolean).join(' · '), phong_ban: r.phong_ban })))
+      else { const o = await get('/api/nhan_vien?options=1'); if (o && !dead) setStaff((o.data as (Opt & { off?: boolean })[]).filter((x) => !x.off || x.value === cu)) }
       if (vt) setItems((vt.data as Row[]).map((r) => ({ value: r.id, label: r.ten_vat_tu, dvt: r.dvt ?? '', sub: `${r.id}${r.dvt ? ` · ${r.dvt}` : ''}${r.ton_hien_tai != null ? ` · tồn ${r.ton_hien_tai}` : ''}` })))
       else { const o = await get('/api/vat_tu?options=1'); if (o && !dead) setItems(o.data) }
       if (tb) setDevices((tb.data as Row[]).map((r) => ({ value: r.id, label: r.ten_thiet_bi, sub: `${r.id}${r.serial ? ` · ${r.serial}` : ''}` })))

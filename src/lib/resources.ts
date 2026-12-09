@@ -58,6 +58,7 @@ export interface Resource {
   quick?: { chips: { key: string; label: string; params: Record<string, string> }[]; def: string }
   fields: Field[]
   optionSelect?: string
+  retired?: (row: any) => boolean // bản ghi không còn được chọn trong form (vẫn hiện tên trên dữ liệu cũ)
   optionLabel: (row: any) => string
   actions?: Action[]
   noCreate?: boolean
@@ -109,6 +110,9 @@ export const MODULE_INFO: { key: string; label: string; group: string; pages: st
 const MODULES: { key: string; label: string }[] = MODULE_INFO.map(({ key, label }) => ({ key, label }))
 
 const ACTIVE = ['Hoạt động', 'Ngưng hoạt động']
+/** Nhân viên: chỉ đổi sang nghỉ việc bằng thao tác "Cho nghỉ việc" (có bàn giao), không sửa tay. */
+export const NV_NGHI = 'Nghỉ việc'
+const NV_STATES = ['Đang làm việc', NV_NGHI]
 const URGENCY = ['QUÁ HẠN', 'ĐẾN HẠN HÔM NAY', 'SẮP ĐẾN HẠN', 'CẦN LÀM NGAY', 'ĐANG LÀM', 'CHƯA BẮT ĐẦU', 'HOÀN THÀNH']
 const WORK_STATES = ['Chưa thực hiện', 'Đang thực hiện', 'Hoàn thành', 'Tạm hoãn']
 export const STAGES = ['Khảo sát', 'Báo giá', 'Duyệt', 'Thi công', 'Chờ', 'Hoàn thành']
@@ -633,10 +637,17 @@ export const RESOURCES: Resource[] = [
       { name: 'email', label: 'Email', type: 'email' },
       { name: 'doi_pccc', label: 'Đội PCCC', type: 'bool', default: false },
       { name: 'nhiem_vu_pccc', label: 'Nhiệm vụ PCCC', type: 'text', inList: false },
-      { name: 'trang_thai', label: 'Trạng thái', type: 'select', options: ACTIVE, default: 'Hoạt động' },
+      { name: 'trang_thai', label: 'Trạng thái', type: 'select', options: NV_STATES, default: 'Đang làm việc', ro: true },
       { name: 'ghi_chu', label: 'Ghi chú', type: 'textarea', inList: false },
     ],
     optionLabel: (r) => r.ho_ten,
+    retired: (r) => r?.trang_thai === NV_NGHI,
+    actions: [
+      { key: 'nghi_viec', label: 'Cho nghỉ việc', perm: 'edit', show: (r) => r.trang_thai !== NV_NGHI },
+      { key: 'ds_ban_giao', label: 'Danh sách bàn giao', perm: 'edit', show: () => false },
+      { key: 'di_lam_lai', label: 'Đi làm lại', perm: 'edit', adminOnly: true, show: (r) => r.trang_thai === NV_NGHI,
+        confirm: 'Cho nhân viên này đi làm lại? Tài khoản đăng nhập (nếu có) vẫn khóa, mở lại trong mục Người dùng.' },
+    ],
   },
   {
     key: 'nha_thau', table: 'nha_thau', module: 'DANH_MUC', title: 'Danh bạ nhà thầu', singular: 'nhà thầu',

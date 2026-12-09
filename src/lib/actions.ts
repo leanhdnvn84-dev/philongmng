@@ -4,7 +4,7 @@ import { supabaseAdmin } from '@/lib/supabase/admin'
 import type { AuthContext } from '@/lib/auth'
 import type { Resource } from '@/lib/resources'
 import { runAlerts, summarize } from '@/lib/alerts'
-import { audit, dayMonthVN, timeVN, todayVN } from '@/lib/crud'
+import { audit, dayMonthVN, kiemTraNhanVienNghi, timeVN, todayVN } from '@/lib/crud'
 import { notifyKho, notifyStatusChange, notifySuaDeXuat } from '@/lib/telegramNotify'
 import { loiDeXuatSua } from '@/lib/deXuatSua'
 
@@ -396,7 +396,47 @@ const chotKy: Handler = async ({ auth, input }) => {
   return { message: `Đã chốt ${n} công tơ kỳ ${ky}` }
 }
 
+// ── Nhân viên nghỉ việc ──
+const LOI_NGHI_VIEC: [RegExp, string][] = [
+  [/CAN_BAN_GIAO/, 'Nhân viên còn việc đang giữ, chọn người nhận bàn giao'],
+  [/NGUOI_NHAN_KHONG_HOP_LE/, 'Người nhận bàn giao không hợp lệ hoặc đã nghỉ việc'],
+  [/NHAN_LA_CHINH_MINH/, 'Người nhận bàn giao phải là người khác'],
+  [/NV_DA_NGHI/, 'Nhân viên này đã nghỉ việc'],
+  [/THIEU_LY_DO/, 'Nhập lý do nghỉ việc'],
+]
+
+const dsBanGiao: Handler = async ({ id }) => {
+  const { data, error } = await supabaseAdmin().rpc('ds_ban_giao_nhan_vien', { p_id: id })
+  if (error) throw error
+  return { items: (data ?? []) as any[] }
+}
+
+const nghiViec: Handler = async ({ auth, id, row, input }) => {
+  if (row.trang_thai === 'Nghỉ việc') bad('Nhân viên này đã nghỉ việc', 409)
+  const ly_do = one(input.ly_do), ngay = one(input.ngay) || todayVN(), nhan = one(input.id_nguoi_nhan) || null
+  if (!ly_do) bad('Nhập lý do nghỉ việc')
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(ngay)) bad('Ngày nghỉ không đúng định dạng')
+  const { data, error } = await supabaseAdmin().rpc('nghi_viec_nhan_vien', { p_id: id, p_nhan: nhan, p_ngay: ngay, p_ly_do: ly_do, p_nguoi: auth.name })
+  if (error) {
+    const hit = LOI_NGHI_VIEC.find(([re]) => re.test(error.message))
+    if (hit) bad(hit[1], 409)
+    throw error
+  }
+  const so_viec = Number((data as any)?.so_viec ?? 0), tk = Number((data as any)?.tai_khoan_khoa ?? 0)
+  await audit(auth, 'nhan_vien', id, 'resign', { ngay, ly_do, ban_giao_cho: nhan, so_viec, tai_khoan_khoa: tk })
+  return { message: [`${row.ho_ten} đã chuyển sang nghỉ việc`, so_viec ? `bàn giao ${so_viec} việc` : '', tk ? 'đã khóa tài khoản đăng nhập' : ''].filter(Boolean).join(', ') + '.' }
+}
+
+const diLamLai: Handler = async ({ auth, id, row }) => {
+  if (row.trang_thai !== 'Nghỉ việc') bad('Nhân viên đang làm việc', 409)
+  const { data } = await supabaseAdmin().from('nhan_vien').update({ trang_thai: 'Đang làm việc' }).eq('id', id).eq('trang_thai', 'Nghỉ việc').select('id')
+  if (!data?.length) bad('Nhân viên vừa được cập nhật bởi người khác', 409)
+  await audit(auth, 'nhan_vien', id, 'rehire', { from: 'Nghỉ việc' })
+  return { message: `${row.ho_ten} đã đi làm lại. Tài khoản đăng nhập (nếu có) vẫn khóa, mở lại trong mục Người dùng.` }
+}
+
 const HANDLERS: Record<string, Record<string, Handler>> = {
+  nhan_vien: { ds_ban_giao: dsBanGiao, nghi_viec: nghiViec, di_lam_lai: diLamLai },
   cong_viec: { tien_do: ghiTienDo },
   cong_viec_hang_ngay: { tien_do: ghiTienDo },
   khach_ra_vao: { checkout, check_in: checkIn, huy: huyLuot },
@@ -413,6 +453,10 @@ export async function runAction(res: Resource, actionKey: string, id: string, au
   if (!handler) bad('Thao tác không tồn tại', 404)
   if (res.actions?.find((a) => a.key === actionKey)?.adminOnly && !auth.superAdmin) bad('Chỉ Super Admin được thực hiện thao tác này', 403)
   const scope = res.actions?.find((a) => a.key === actionKey)?.scope ?? 'row'
+  // không gán nhân viên đã nghỉ việc qua ô chọn người trong hộp thoại thao tác (chuyển thiết bị, thu hồi…)
+  const ids = (res.actions?.find((a) => a.key === actionKey)?.fields ?? []).filter((f) => f.ref === 'nhan_vien' && input[f.name]).map((f) => String(input[f.name]))
+  const nghi = await kiemTraNhanVienNghi(ids)
+  if (nghi) bad(nghi, 409)
   const row = scope === 'row' ? await loadRow(res, id) : null
   return handler!({ res, auth, id, row, input })
 }

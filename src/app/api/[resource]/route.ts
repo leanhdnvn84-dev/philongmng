@@ -33,7 +33,7 @@ export async function GET(req: NextRequest, ctx: Ctx) {
   if (optionsMode) {
     const { data, error } = await rangeAll(db.from(res.table).select(res.optionSelect ?? '*').order('id'), 0, 4999)
     if (error) return dbError(error)
-    const options = (data as any[]).map((r) => ({ value: r.id, label: res.optionLabel(r) }))
+    const options = (data as any[]).map((r) => ({ value: r.id, label: res.optionLabel(r), ...(res.retired?.(r) ? { off: true } : {}) }))
       .sort((a, b) => String(a.label).localeCompare(String(b.label), 'vi'))
     return ok({ data: options })
   }

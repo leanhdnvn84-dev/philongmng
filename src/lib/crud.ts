@@ -1,7 +1,7 @@
 import 'server-only'
 import { supabaseAdmin } from '@/lib/supabase/admin'
 import type { AuthContext } from '@/lib/auth'
-import type { Resource } from '@/lib/resources'
+import { RESOURCES, type Resource } from '@/lib/resources'
 
 // ---------- Vietnam time helpers ----------
 const vnParts = () => {
@@ -80,6 +80,8 @@ export async function validate(
 ): Promise<string | null> {
   const admin = supabaseAdmin()
   const merged = { ...existing, ...data }
+  const nghi = await nhanVienNghiTrong(res, data, existing)
+  if (nghi) return nghi
 
   switch (res.key) {
     case 'cong_viec':
@@ -157,8 +159,41 @@ export async function validate(
   return null
 }
 
+/** Mã nhân viên trong một giá trị ô chọn một hoặc nhiều người. */
+const maNhanVien = (v: unknown) => String(v ?? '').split(/\s*,\s*/).map((x) => x.trim()).filter(Boolean)
+
+/** Báo lỗi nếu dữ liệu mới gán một nhân viên đã nghỉ việc. Chỉ xét giá trị thay đổi, nên sửa bản ghi cũ vẫn lưu được. */
+export async function nhanVienNghiTrong(res: Resource, data: Record<string, any>, existing: any | null): Promise<string | null> {
+  const ids = new Set<string>()
+  for (const f of res.fields) {
+    if (!(f.name in data) || (f.ref !== 'nhan_vien' && f.multiRef !== 'nhan_vien')) continue
+    const old = new Set(maNhanVien(existing?.[f.name]))
+    for (const id of maNhanVien(data[f.name])) if (!old.has(id)) ids.add(id)
+  }
+  return kiemTraNhanVienNghi([...ids])
+}
+
+export async function kiemTraNhanVienNghi(ids: string[]): Promise<string | null> {
+  if (!ids.length) return null
+  const { data } = await supabaseAdmin().from('nhan_vien').select('ho_ten').in('id', ids).eq('trang_thai', 'Nghỉ việc')
+  return data?.length ? `Nhân viên ${data.map((r: any) => r.ho_ten).join(', ')} đã nghỉ việc, không gán được` : null
+}
+
+/** Nhân viên đã xuất hiện trong bản ghi nào đó thì không xóa (tên trên dữ liệu cũ sẽ mất); dùng "Cho nghỉ việc". */
+async function nhanVienDaCoDuLieu(id: string): Promise<boolean> {
+  const db = supabaseAdmin()
+  const checks: PromiseLike<{ count: number | null }>[] = [db.from('users').select('id', { count: 'exact', head: true }).eq('id_nhan_vien', id)]
+  for (const r of RESOURCES) for (const f of r.fields) {
+    if (f.ro || r.key === 'nhan_vien') continue
+    if (f.ref === 'nhan_vien') checks.push(db.from(r.table).select('id', { count: 'exact', head: true }).eq(f.name, id))
+    else if (f.multiRef === 'nhan_vien') checks.push(db.from(r.table).select('id', { count: 'exact', head: true }).ilike(f.name, `%${id}%`))
+  }
+  return (await Promise.all(checks)).some((c) => (c.count ?? 0) > 0)
+}
+
 /** Rules that must also run before deleting. */
 export async function validateDelete(res: Resource, existing: any): Promise<string | null> {
+  if (res.key === 'nhan_vien' && await nhanVienDaCoDuLieu(existing.id)) return 'Nhân viên đã có dữ liệu (công việc, thiết bị, tài khoản…), không xóa được. Dùng "Cho nghỉ việc" để ẩn.'
   if (res.key === 'de_xuat_chi_tiet') {
     const { data: dx } = await supabaseAdmin().from('de_xuat').select('trang_thai').eq('id', existing.id_de_xuat).maybeSingle()
     if (dx?.trang_thai === 'Đã duyệt') return 'Đề xuất đã duyệt, không thể xóa dòng'

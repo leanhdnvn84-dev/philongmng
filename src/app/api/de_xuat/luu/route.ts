@@ -2,7 +2,7 @@ import { NextRequest } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabase/admin'
 import { guard, ok, fail } from '@/lib/http'
 import { PROPOSAL_KINDS } from '@/lib/resources'
-import { audit } from '@/lib/crud'
+import { audit, kiemTraNhanVienNghi } from '@/lib/crud'
 import { notifyCreated, notifySuaDeXuat } from '@/lib/telegramNotify'
 import { loiDeXuatSua, tomTatKeHoach, type DongKeHoach } from '@/lib/deXuatSua'
 
@@ -32,7 +32,7 @@ export async function POST(req: NextRequest) {
   const lyDoSua = txt(body.ly_do_sua, 500)
   if (editId) {
     if (!ID.test(editId)) return fail('Mã không hợp lệ')
-    const { data } = await db.from('de_xuat').select('id, trang_thai, loai_de_xuat').eq('id', editId).maybeSingle()
+    const { data } = await db.from('de_xuat').select('id, trang_thai, loai_de_xuat, id_nguoi_de_xuat').eq('id', editId).maybeSingle()
     existing = data; if (!existing) return fail('Không tìm thấy đề xuất', 404)
     if (existing.trang_thai === 'Đã duyệt') {
       // chỉ Super Admin sửa được đề xuất đã duyệt; kho được điều chỉnh theo chênh lệch trong cùng giao dịch
@@ -42,6 +42,8 @@ export async function POST(req: NextRequest) {
       daDuyet = true
     }
   }
+
+  if (!existing || existing.id_nguoi_de_xuat !== who) { const nghi = await kiemTraNhanVienNghi([who]); if (nghi) return fail(nghi) }
 
   // resolve catalogue names / units
   const vtIds = [...new Set(raw.map((l: any) => String(l.id_vat_tu ?? '')).filter(Boolean))], tbIds = [...new Set(raw.map((l: any) => String(l.id_thiet_bi ?? '')).filter(Boolean))]
