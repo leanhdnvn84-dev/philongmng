@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server'
+import { NextRequest, NextResponse } from 'next/server'
 import 'server-only'
 import { getAuth } from '@/lib/auth'
 import { telegramApi } from '@/lib/telegramBot'
@@ -6,7 +6,7 @@ import { telegramApi } from '@/lib/telegramBot'
 export const dynamic = 'force-dynamic'
 
 /** Chỉ Super Admin. Đăng ký webhook trỏ về ứng dụng, kèm bí mật để Telegram ký mỗi lần gọi. */
-export async function POST(req: Request) {
+export async function POST(req: NextRequest) {
   const auth = await getAuth().catch(() => null)
   if (!auth) return NextResponse.json({ success: false, error: 'Chưa đăng nhập' }, { status: 401 })
   if (!auth.superAdmin) return NextResponse.json({ success: false, error: 'Chỉ Super Admin' }, { status: 403 })

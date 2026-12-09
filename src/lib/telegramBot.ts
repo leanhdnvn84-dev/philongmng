@@ -11,12 +11,12 @@ import { parseCommand, linkCode, confirmCode } from '@/lib/telegramCommands'
  * Chỉ nhận tin từ đúng nhóm TELEGRAM_CHAT_ID. Người gửi phải đã liên kết tài khoản và có quyền sửa công việc trên web.
  */
 
-const TOKEN = () => process.env.TELEGRAM_BOT_TOKEN
-const GROUP = () => process.env.TELEGRAM_CHAT_ID
+const botToken = () => process.env.TELEGRAM_BOT_TOKEN
+const groupChat = () => process.env.TELEGRAM_CHAT_ID
 const XAC_NHAN_PHUT = 10
 
 export async function telegramApi(method: string, body: Record<string, unknown>, fetchImpl: typeof fetch = fetch): Promise<any> {
-  const token = TOKEN()
+  const token = botToken()
   if (!token) return null
   try {
     const res = await fetchImpl(`https://api.telegram.org/bot${token}/${method}`, {
@@ -28,7 +28,7 @@ export async function telegramApi(method: string, body: Record<string, unknown>,
   }
 }
 
-const reply = (text: string) => telegramApi('sendMessage', { chat_id: GROUP(), text: text.slice(0, 4000), parse_mode: 'HTML', disable_web_page_preview: true })
+const reply = (text: string) => telegramApi('sendMessage', { chat_id: groupChat(), text: text.slice(0, 4000), parse_mode: 'HTML', disable_web_page_preview: true })
 const rand = (n: number) => crypto.getRandomValues(new Uint8Array(n))
 
 async function authOf(telegramId: number | string): Promise<AuthContext | null> {
@@ -112,11 +112,11 @@ async function xacNhan(cb: any) {
 export async function handleUpdate(update: any) {
   try {
     if (update?.callback_query) {
-      if (String(update.callback_query.message?.chat?.id) !== String(GROUP())) return
+      if (String(update.callback_query.message?.chat?.id) !== String(groupChat())) return
       return await xacNhan(update.callback_query)
     }
     const msg = update?.message
-    if (!msg || String(msg.chat?.id) !== String(GROUP())) return
+    if (!msg || String(msg.chat?.id) !== String(groupChat())) return
     const cmd = parseCommand(msg.text)
     if (!cmd) return
     if (cmd.name === 'lienket') return await lienket(msg.from, cmd.args)
