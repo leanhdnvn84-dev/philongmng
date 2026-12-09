@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { parseCommand, isValidWebhookSecret, linkCode, confirmCode, webhookSecretProblem, botTokenProblem, parseKhoArgs, parseTuChoiArgs, hasAmount } from './telegramCommands'
+import { parseCommand, isValidWebhookSecret, linkCode, confirmCode, webhookSecretProblem, botTokenProblem, parseKhoArgs, parseTuChoiArgs, hasAmount, bangTheoMa, parseNgay, tuKhoa } from './telegramCommands'
 
 describe('parseCommand', () => {
   it('đọc lệnh và tham số', () => {
@@ -69,5 +69,26 @@ describe('cú pháp lệnh nghiệp vụ', () => {
     expect(hasAmount([{ don_gia: 0 }, { don_gia: null }])).toBe(false)
     expect(hasAmount([{ don_gia: 0 }, { don_gia: 15000 }])).toBe(true)
     expect(hasAmount([])).toBe(false)
+  })
+})
+
+describe('tra cứu công việc hằng ngày', () => {
+  it('mã HN là việc hằng ngày, mã khác là công việc', () => {
+    expect(bangTheoMa('HN1604')).toBe('cong_viec_hang_ngay')
+    expect(bangTheoMa('hn12')).toBe('cong_viec_hang_ngay')
+    expect(bangTheoMa('CV0001')).toBe('cong_viec')
+  })
+  it('đọc ngày: trống là hôm nay, dd/mm lấy năm nay, ngày sai trả null', () => {
+    expect(parseNgay('', '2026-12-09')).toBe('2026-12-09')
+    expect(parseNgay('8/12', '2026-12-09')).toBe('2026-12-08')
+    expect(parseNgay('31/01/2025', '2026-12-09')).toBe('2025-01-31')
+    expect(parseNgay('31/02', '2026-12-09')).toBeNull()
+    expect(parseNgay('hôm qua', '2026-12-09')).toBeNull()
+  })
+  it('từ khóa bỏ ký tự đặc biệt của bộ lọc và cần ít nhất 2 ký tự', () => {
+    expect(tuKhoa('  thấm  tầng 15 ')).toBe('thấm tầng 15')
+    expect(tuKhoa('a,b(c)%')).toBe('a b c')
+    expect(tuKhoa('"thấm" tầng')).toBe('thấm tầng')
+    expect(tuKhoa('x')).toBeNull()
   })
 })

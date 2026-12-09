@@ -159,3 +159,14 @@ export function khoMessage(loai: 'NHAP' | 'XUAT', id: string, qty: number, by: s
 export async function notifyKho(loai: 'NHAP' | 'XUAT', id: string, qty: number, by: string, ghi?: string | null, fetchImpl?: typeof fetch) {
   try { return await sendTelegram(khoMessage(loai, id, qty, by, ghi), fetchImpl) } catch (e: any) { return { ok: false as const, error: String(e?.message ?? e) } }
 }
+
+export interface DongTraCuu { id: string; noi_dung: string | null; trang_thai: string | null; nguoi: string | null }
+
+/** Danh sách việc trả về cho lệnh tra cứu. Tối đa 20 dòng, ghi số còn lại. */
+export function danhSachMessage(title: string, rows: DongTraCuu[]): string {
+  if (!rows.length) return `${escHtml(title)}: không có việc nào.`
+  const max = 20
+  const lines = rows.slice(0, max).map((r) => `• <b>${escHtml(r.id)}</b> · ${escHtml(cut(r.noi_dung, 70))} · ${escHtml(r.trang_thai || 'Chưa cập nhật')}${r.nguoi ? ` · ${escHtml(r.nguoi)}` : ''}`)
+  const more = rows.length > max ? `\n… và ${rows.length - max} việc khác, xem trên web` : ''
+  return [`<b>${escHtml(title)}</b> (${rows.length})`, ...lines].join('\n') + more
+}

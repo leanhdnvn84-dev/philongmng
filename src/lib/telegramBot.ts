@@ -4,7 +4,9 @@ import { authForUserId, can, type AuthContext } from '@/lib/auth'
 import { getResource, type Perm } from '@/lib/resources'
 import { runAction, ActionError } from '@/lib/actions'
 import { escHtml } from '@/lib/telegram'
-import { parseCommand, linkCode, confirmCode, parseKhoArgs, parseTuChoiArgs, hasAmount } from '@/lib/telegramCommands'
+import { todayVN } from '@/lib/crud'
+import { danhSachMessage, type DongTraCuu } from '@/lib/telegramNotify'
+import { parseCommand, linkCode, confirmCode, parseKhoArgs, parseTuChoiArgs, hasAmount, bangTheoMa, parseNgay, tuKhoa } from '@/lib/telegramCommands'
 
 /**
  * Lệnh Telegram trong nhóm chung. Mọi thao tác ghi đều đi qua runAction (cùng quyền, ngưỡng và kiểm tra như trên web)
@@ -44,6 +46,11 @@ const HANH_DONG: Record<string, {
     input: () => ({ giai_doan: 'Hoàn thành', noi_dung: 'Hoàn thành (xác nhận qua Telegram)' }),
     done: (id) => `${escHtml(id)} đã hoàn thành.`,
   },
+  hoan_thanh_hn: {
+    module: 'CVHN', perm: 'edit', resource: 'cong_viec_hang_ngay', action: 'tien_do',
+    input: () => ({ giai_doan: 'Hoàn thành', noi_dung: 'Hoàn thành (xác nhận qua Telegram)' }),
+    done: (id) => `${escHtml(id)} đã hoàn thành.`,
+  },
   'de_xuat.duyet': {
     module: 'DE_XUAT', perm: 'approve', resource: 'de_xuat', action: 'duyet',
     input: () => ({}),
@@ -74,6 +81,20 @@ async function authOf(telegramId: number | string): Promise<AuthContext | null> 
 }
 
 const CHUA_LIEN_KET = 'Bạn chưa liên kết tài khoản. Gõ <code>/lienket MÃ</code> trước.'
+const MODULE_CUA = { cong_viec: 'CONG_VIEC', cong_viec_hang_ngay: 'CVHN' } as const
+const TEN_CUA = { cong_viec: 'công việc', cong_viec_hang_ngay: 'việc hằng ngày' } as const
+const dmy = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`
+
+/** Đổi id người thực hiện thành tên, cho các dòng tra cứu. */
+async function kemTen(rows: any[]): Promise<DongTraCuu[]> {
+  const ids = [...new Set(rows.map((r) => r.id_nguoi_thuc_hien).filter(Boolean).map(String))]
+  const names = new Map<string, string>()
+  if (ids.length) {
+    const { data } = await supabaseAdmin().from('nhan_vien').select('id, ho_ten').in('id', ids)
+    for (const n of (data ?? []) as any[]) names.set(String(n.id), String(n.ho_ten ?? ''))
+  }
+  return rows.map((r) => ({ id: r.id, noi_dung: r.noi_dung, trang_thai: r.trang_thai, nguoi: names.get(String(r.id_nguoi_thuc_hien ?? '')) ?? null }))
+}
 
 /** Gửi tin hỏi xác nhận có hai nút. Lưu yêu cầu vào bảng để chỉ bấm được đúng một lần, trong thời hạn. */
 async function hoiXacNhan(from: any, auth: AuthContext, hanh_dong: string, id: string, text: string, du_lieu: Record<string, unknown>, chatId: number | string) {
@@ -105,11 +126,12 @@ async function lienket(from: any, args: string) {
 async function tiendo(from: any, args: string) {
   const auth = await authOf(from.id)
   if (!auth) return reply(CHUA_LIEN_KET)
-  if (!can(auth, 'CONG_VIEC', 'edit')) return reply('Tài khoản của bạn không có quyền sửa công việc.')
   const m = /^(\S+)\s+([\s\S]+)$/.exec(args)
-  if (!m) return reply('Gõ <code>/tiendo MÃ_CV nội dung</code>.')
+  if (!m) return reply('Gõ <code>/tiendo MÃ nội dung</code>. Mã là CV… (công việc) hoặc HN… (việc hằng ngày).')
+  const bang = bangTheoMa(m[1])
+  if (!can(auth, MODULE_CUA[bang], 'edit')) return reply(`Tài khoản của bạn không có quyền sửa ${TEN_CUA[bang]}.`)
   try {
-    await runAction(getResource('cong_viec')!, 'tien_do', m[1], auth, { noi_dung: m[2] })
+    await runAction(getResource(bang)!, 'tien_do', m[1], auth, { noi_dung: m[2] })
     return reply(`Đã ghi tiến độ <b>${escHtml(m[1])}</b> bởi ${escHtml(auth.name)}.`)
   } catch (e: any) {
     return reply(`Không ghi được: ${escHtml(e instanceof ActionError ? e.message : 'lỗi')}`)
@@ -119,12 +141,14 @@ async function tiendo(from: any, args: string) {
 async function hoanthanh(from: any, args: string, chatId: number | string) {
   const auth = await authOf(from.id)
   if (!auth) return reply(CHUA_LIEN_KET)
-  if (!can(auth, 'CONG_VIEC', 'edit')) return reply('Tài khoản của bạn không có quyền sửa công việc.')
   const id = args.split(/\s+/)[0]
-  const { data: cv } = await supabaseAdmin().from('cong_viec').select('id, noi_dung, trang_thai').eq('id', id).maybeSingle()
-  if (!cv) return reply(`Không tìm thấy công việc <b>${escHtml(id)}</b>.`)
+  if (!id) return reply('Gõ <code>/hoanthanh MÃ</code>. Mã là CV… hoặc HN….')
+  const bang = bangTheoMa(id)
+  if (!can(auth, MODULE_CUA[bang], 'edit')) return reply(`Tài khoản của bạn không có quyền sửa ${TEN_CUA[bang]}.`)
+  const { data: cv } = await supabaseAdmin().from(bang).select('id, noi_dung, trang_thai').eq('id', id).maybeSingle()
+  if (!cv) return reply(`Không tìm thấy ${TEN_CUA[bang]} <b>${escHtml(id)}</b>.`)
   if (cv.trang_thai === 'Hoàn thành') return reply(`<b>${escHtml(id)}</b> đã hoàn thành.`)
-  return hoiXacNhan(from, auth, 'hoan_thanh', id, `Xác nhận đánh dấu <b>${escHtml(id)}</b> là hoàn thành?\n${escHtml(cut(cv.noi_dung, 120))}`, {}, chatId)
+  return hoiXacNhan(from, auth, bang === 'cong_viec' ? 'hoan_thanh' : 'hoan_thanh_hn', id, `Xác nhận đánh dấu <b>${escHtml(id)}</b> là hoàn thành?\n${escHtml(cut(cv.noi_dung, 120))}`, {}, chatId)
 }
 
 async function duyet(from: any, args: string, chatId: number | string) {
@@ -168,6 +192,32 @@ async function kho(from: any, args: string, loai: 'NHAP' | 'XUAT', chatId: numbe
   return hoiXacNhan(from, auth, loai === 'NHAP' ? 'vat_tu.nhap_kho' : 'vat_tu.xuat_kho', p.id,
     `Xác nhận ${ten} kho <b>${escHtml(p.id)}</b>, số lượng <b>${escHtml(p.qty)}</b>?${p.ghi_chu ? `\nGhi chú: ${escHtml(cut(p.ghi_chu, 120))}` : ''}`,
     { so_luong: p.qty, ghi_chu: p.ghi_chu }, chatId)
+}
+
+async function hangNgay(from: any, args: string) {
+  const auth = await authOf(from.id)
+  if (!auth) return reply(CHUA_LIEN_KET)
+  if (!can(auth, 'CVHN', 'view')) return reply('Tài khoản của bạn không có quyền xem việc hằng ngày.')
+  const day = parseNgay(args, todayVN())
+  if (!day) return reply('Gõ <code>/hangngay</code> (hôm nay) hoặc <code>/hangngay 8/12</code>.')
+  const { data } = await supabaseAdmin().from('cong_viec_hang_ngay').select('id, noi_dung, trang_thai, id_nguoi_thuc_hien').eq('ngay', day).order('id').limit(200)
+  return reply(danhSachMessage(`Việc hằng ngày ${dmy(day)}`, await kemTen(data ?? [])))
+}
+
+async function tim(from: any, args: string) {
+  const auth = await authOf(from.id)
+  if (!auth) return reply(CHUA_LIEN_KET)
+  const q = tuKhoa(args)
+  if (!q) return reply('Gõ <code>/tim từ khóa</code> (ít nhất 2 ký tự) hoặc mã, ví dụ <code>/tim thấm tầng 15</code>.')
+  const parts: string[] = []
+  for (const bang of ['cong_viec', 'cong_viec_hang_ngay'] as const) {
+    if (!can(auth, MODULE_CUA[bang], 'view')) continue
+    const { data } = await supabaseAdmin().from(bang).select('id, noi_dung, trang_thai, id_nguoi_thuc_hien')
+      .or(`id.eq.${q.toUpperCase()},noi_dung.ilike.*${q}*`).order('id', { ascending: false }).limit(5)
+    parts.push(danhSachMessage(bang === 'cong_viec' ? 'Công việc' : 'Việc hằng ngày', await kemTen(data ?? [])))
+  }
+  if (!parts.length) return reply('Tài khoản của bạn không có quyền xem công việc.')
+  return reply(`Kết quả cho "${escHtml(q)}" (tối đa 5 mỗi loại, mới nhất trước)\n\n${parts.join('\n\n')}`)
 }
 
 async function xacNhan(cb: any) {
@@ -219,6 +269,8 @@ export async function handleUpdate(update: any) {
       case 'tuchoi': return await tuChoi(msg.from, cmd.args, chat)
       case 'nhapkho': return await kho(msg.from, cmd.args, 'NHAP', chat)
       case 'xuatkho': return await kho(msg.from, cmd.args, 'XUAT', chat)
+      case 'hangngay': return await hangNgay(msg.from, cmd.args)
+      case 'tim': return await tim(msg.from, cmd.args)
     }
   } catch {
     // nuốt lỗi: webhook vẫn trả 200

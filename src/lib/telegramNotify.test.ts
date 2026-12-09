@@ -3,7 +3,7 @@ import { describe, it, expect, vi } from 'vitest'
 vi.mock('server-only', () => ({}))
 vi.mock('@/lib/supabase/admin', () => ({ supabaseAdmin: () => ({}) }))
 vi.mock('@/lib/crud', () => ({ todayVN: () => '2026-12-08' }))
-import { statusMessage, overdueMessage, notifyStatusChange, morningSummaryMessage, createdMessage, khoMessage } from './telegramNotify'
+import { statusMessage, overdueMessage, notifyStatusChange, morningSummaryMessage, createdMessage, khoMessage, danhSachMessage } from './telegramNotify'
 
 describe('thông báo Telegram', () => {
   it('tin đổi trạng thái có mã, hai trạng thái, người cập nhật và hạn', () => {
@@ -64,5 +64,14 @@ describe('thông báo Telegram', () => {
   it('tin đổi trạng thái có nhãn loại khi được truyền vào', () => {
     const m = statusMessage({ id: 'DX0009', noi_dung: 'Bơm', before: 'Chờ duyệt', after: 'Đã duyệt', by: 'A', label: 'Đề xuất' })
     expect(m.startsWith('🔔 Đề xuất <b>DX0009</b>')).toBe(true)
+  })
+
+  it('danh sách tra cứu: rỗng thì báo không có, nhiều thì cắt 20 dòng', () => {
+    expect(danhSachMessage('Việc hằng ngày 09/12/2026', [])).toBe('Việc hằng ngày 09/12/2026: không có việc nào.')
+    const rows = Array.from({ length: 23 }, (_, i) => ({ id: `HN${i}`, noi_dung: 'Vệ sinh <hồ bơi>', trang_thai: 'Hoàn thành', nguoi: 'Thợ A' }))
+    const m = danhSachMessage('Việc hằng ngày', rows)
+    expect(m.startsWith('<b>Việc hằng ngày</b> (23)')).toBe(true)
+    expect(m).toContain('Vệ sinh &lt;hồ bơi&gt;')
+    expect(m).toContain('… và 3 việc khác')
   })
 })

@@ -68,3 +68,25 @@ export function parseTuChoiArgs(args: string): { id: string; ly_do: string } | n
 export function hasAmount(lines: Array<{ don_gia?: unknown }>): boolean {
   return lines.some((l) => Number(l.don_gia ?? 0) > 0)
 }
+
+/** Mã HN… là công việc hằng ngày, còn lại là công việc. */
+export function bangTheoMa(id: string): 'cong_viec' | 'cong_viec_hang_ngay' {
+  return /^HN\d+$/i.test(id.trim()) ? 'cong_viec_hang_ngay' : 'cong_viec'
+}
+
+/** "" → hôm nay; "9/12" → năm nay; "9/12/2026" → đúng ngày đó. Ngày không có thật thì trả về null. */
+export function parseNgay(args: string, today: string): string | null {
+  const t = args.trim()
+  if (!t) return today
+  const m = /^(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?$/.exec(t)
+  if (!m) return null
+  const iso = `${m[3] ?? today.slice(0, 4)}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`
+  const d = new Date(`${iso}T00:00:00Z`)
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === iso ? iso : null
+}
+
+/** Từ khóa tìm kiếm: bỏ ký tự đặc biệt của bộ lọc, tối đa 50 ký tự, ít nhất 2 ký tự. */
+export function tuKhoa(args: string): string | null {
+  const q = args.replace(/[%_\\,()*"]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 50)
+  return q.length >= 2 ? q : null
+}
