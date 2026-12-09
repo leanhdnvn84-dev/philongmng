@@ -215,6 +215,31 @@ const CHECKS: Check[] = [
     hint: 'Gắn nhân viên để lọc "việc của tôi" và chat đúng người.',
     scan: async (c) => (await c.get('users')).filter((u) => !u.id_nhan_vien).map((u) => ({ id: u.id, label: u.email })),
   },
+  {
+    key: 'lk_ma_trung_nv_nt', group: 'Liên kết giữa các bảng', title: 'Mã nhân viên trùng mã nhà thầu', level: 'loi', mode: 'xem', href: '/nhan_vien',
+    hint: 'Một mã chỉ được thuộc một danh mục; nếu trùng, người làm cùng và đơn vị thực hiện có thể hiện nhầm tên.',
+    scan: async (c) => {
+      const nt = new Map((await c.get('nha_thau')).map((r) => [r.id, r]))
+      return (await c.get('nhan_vien')).filter((r) => nt.has(r.id))
+        .map((r) => ({ id: r.id, label: `${r.id} · ${r.ho_ten} / ${nt.get(r.id)?.ten_cong_ty}` }))
+    },
+  },
+  {
+    key: 'dm_thieu_thong_tin', group: 'Chuẩn hóa & trùng lặp', title: 'Danh mục còn thiếu thông tin liên hệ hoặc nội dung', level: 'thong_tin', mode: 'xem',
+    hint: 'Bổ sung dần số điện thoại, email, mã số thuế và nội dung kiểm tra để tra cứu và gửi thông báo được đủ.',
+    scan: async (c) => {
+      const out: Item[] = []
+      const thieu = (r: any, cols: [string, string][]) => cols.filter(([k]) => !nfc(r[k])).map(([, t]) => t)
+      const add = (rows: any[], href: string, name: (r: any) => string, cols: [string, string][]) => {
+        for (const r of rows) { const m = thieu(r, cols); if (m.length) out.push({ id: `${href}:${r.id}`, label: `${r.id} · ${name(r)}`, detail: `Thiếu: ${m.join(', ')}`, href: `${href}?xem=${r.id}` }) }
+      }
+      add((await c.get('nhan_vien')).filter((r) => r.trang_thai !== 'Nghỉ việc'), '/nhan_vien', (r) => r.ho_ten, [['dien_thoai', 'điện thoại'], ['email', 'email']])
+      add((await c.get('nha_thau')).filter((r) => r.trang_thai !== 'Ngưng hoạt động'), '/nha_thau', (r) => r.ten_cong_ty, [['dien_thoai', 'điện thoại'], ['email', 'email'], ['linh_vuc', 'lĩnh vực']])
+      add((await c.get('nha_cung_cap')).filter((r) => r.trang_thai !== 'Ngưng hoạt động'), '/nha_cung_cap', (r) => r.ten_nha_cung_cap, [['dien_thoai', 'điện thoại'], ['ma_so_thue', 'mã số thuế']])
+      add((await c.get('chi_tiet_van_hanh')).filter((r) => r.trang_thai !== 'Ngưng hoạt động'), '/chi_tiet_van_hanh', (r) => `${r.nhom_he_thong} – ${r.hang_muc_thiet_bi}`, [['noi_dung_kiem_tra', 'nội dung kiểm tra'], ['tan_suat', 'tần suất']])
+      return out
+    },
+  },
 
   // ── Công việc ──
   {
