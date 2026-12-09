@@ -1,9 +1,9 @@
 import Link from 'next/link'
 
-/** Một menu báo cáo, hai tab: Công việc, Tháng. Tiến độ công trình là menu riêng trong nhóm Công việc. */
+/** Một menu báo cáo, hai tab: Báo cáo công việc, Báo cáo tháng. Tiến độ công trình là menu riêng trong nhóm Công việc. */
 const TABS = [
-  { href: '/bao-cao-cong-viec', label: 'Công việc' },
-  { href: '/bao-cao-thang', label: 'Tháng' },
+  { href: '/bao-cao-cong-viec', label: 'Báo cáo công việc' },
+  { href: '/bao-cao-thang', label: 'Báo cáo tháng' },
 ]
 
 export default function ReportTabs({ active }: { active: string }) {
