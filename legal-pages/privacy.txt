@@ -1,0 +1,147 @@
+PRIVACY POLICY
+
+This page explains what the JieJie An Tian ordering app collects, why, who else receives it, and how long it is kept. We collect only what we need to make and deliver your order.
+
+What we collect
+
+- Your name and phone number, so the shop and the rider can reach you about your order.
+
+- Your order: drinks, options, notes, prices, promo code and the time of each step.
+
+- For delivery: the address text you type, the point you put on the map, and your note for the rider.
+
+- Your location: when you open the app, if you allowed location on your phone (we ask once), and when you tap “Use my location”. We use it only to place the delivery pin, show the delivery fee and time, and show the shop nearest to you. The point is kept on your phone. To work out the street name, fee and time it is sent, without your name or phone number, to our server and the map services listed below; it is saved with your details only when you place a delivery order. You can turn location off in your phone settings and put the pin on the map yourself.
+
+- A photo at your door when a rider delivers: it shows where the order was left, in case of a dispute. It is private (only the shop and you, through your order link, can open it) and deleted after 30 days.
+
+- Your Telegram account, only if you verify your phone with Telegram: the number Telegram confirms and the chat used to send you a code and order updates.
+
+- Your connection's IP address, briefly, to block abuse (too many requests, automated orders).
+
+What stays on your phone
+
+The letters (fonts) are served by our own server, not by Google. Your cart, your name and phone number, your last delivery address and a private code for each order you place are saved in this browser only. Anyone who uses this phone can see them. Clearing the browser's site data removes them.
+
+Order notifications. When you place an order, the app asks once to send notifications to this phone. If you allow it, your phone's browser gives us a notification address. We keep it with your orders so we can tell you when an order is accepted, ready or on the way, and delete it when the browser says it no longer works. We never use it for advertising. You can turn notifications off at any time in the phone's settings for this app.
+
+Who else receives data
+
+- Cloudflare runs the app, stores the data and checks that orders come from people, not bots (Turnstile).
+
+- OpenStreetMap serves map images and turns a map point into a street name. It receives the map area you view and the point you choose, not your name or phone number.
+
+- openrouteservice may receive the shop's and your map point (no name or phone number) to measure the road distance for the delivery fee.
+
+- Telegram delivers the verification code and order updates if you chose to verify with Telegram.
+
+- Google Maps or Waze: riders open one of them to drive to you; it receives the destination point.
+
+- Grab: if the shop sends your order with GrabExpress, the Grab driver receives your name, phone number and address.
+
+- The rider who delivers your order sees your name, phone number, address, note and pin while carrying it.
+
+We do not sell your data and do not use it for advertising.
+
+When a delivery fails
+
+If a rider reports that a delivery failed, the app records the rider's distance from your pin at that moment and each time the rider called you from the app (time only; we cannot hear or record the call). This is proof that the rider came and tried, and protects you from false reports. If you tap "Deliver again", your note is kept with the order.
+
+If your Telegram-verified phone number has two deliveries reported as "customer not answering" within 30 days, the number is put on a delivery stop list with the reason. It stays there until shop staff remove it; call the shop to ask.
+
+Rider location
+
+While a rider carries your order, the rider's phone shares its position so you can follow it. Sharing stops when the order is delivered. Only the latest position is kept, and it is deleted after 7 days.
+
+How we protect it
+
+All traffic uses encrypted connections (HTTPS). Staff see only what their role needs: counter staff and riders see the orders of their own shop, the admin screens need a staff sign-in, and only the owner can make a full backup of the data. Door photos and order pages open only with a private link. Data is stored by Cloudflare.
+
+How long we keep it
+
+Orders are kept as long as needed for the shop's accounting and tax records. You can ask us to delete your name, phone number and addresses from past orders; we keep the amounts the law requires us to keep.
+
+Your choices
+
+- Order for pick up if you prefer not to share an address.
+- Type your address instead of using your location.
+- Ask us what we hold about you, or ask us to correct or delete it, using the contact below.
+
+Cambodia does not yet have a personal data protection law in force. This page follows the Law on Electronic Commerce (2019), which asks sellers to protect personal data with reasonable safeguards. We will update it when a data protection law takes effect.
+
+Questions or requests about your data: JieJie An Tian, Land No.229, St.155, Sangkat Toul Tompoung 1, Khan Chamkar Mon, Phnom Penh · phone +855 61 619 088.
+
+គោលការណ៍ឯកជនភាព
+
+អត្ថបទភាសាខ្មែរនេះជាការបកប្រែ ប្រសិនបើមានខុសគ្នាពីអត្ថបទភាសាអង់គ្លេស គឺអត្ថបទភាសាអង់គ្លេសត្រូវយកជាការ ហើយកំណែភាសាខ្មែរដែលបានពិនិត្យរួច នឹងមកជំនួសអត្ថបទនេះ។
+
+ទំព័រនេះពន្យល់ថា កម្មវិធីកុម្ម៉ង់ JieJie An Tian ប្រមូលព័ត៌មានអ្វីខ្លះ ហេតុអ្វី អ្នកណាផ្សេងទៀតទទួលបានព័ត៌មាននោះ និងរក្សាទុករយៈពេលប៉ុន្មាន។ យើងប្រមូលតែព័ត៌មានដែលយើងត្រូវការ ដើម្បីធ្វើ និងដឹកភេសជ្ជៈជូនអ្នកប៉ុណ្ណោះ។
+
+អ្វីដែលយើងប្រមូល
+
+- ឈ្មោះ និងលេខទូរស័ព្ទរបស់អ្នក ដើម្បីឱ្យហាង និងអ្នកដឹកអាចទាក់ទងអ្នកអំពីការកុម្ម៉ង់របស់អ្នក។
+
+- ការកុម្ម៉ង់របស់អ្នក៖ ភេសជ្ជៈ ជម្រើស កំណត់ចំណាំ តម្លៃ លេខកូដបញ្ចុះតម្លៃ និងពេលវេលានៃជំហាននីមួយៗ។
+
+- សម្រាប់ការដឹកជញ្ជូន៖ អាសយដ្ឋានដែលអ្នកវាយបញ្ចូល ចំណុចដែលអ្នកដាក់លើផែនទី និងកំណត់ចំណាំរបស់អ្នកសម្រាប់អ្នកដឹក។
+
+- ទីតាំងរបស់អ្នក៖ នៅពេលអ្នកបើកកម្មវិធី ប្រសិនបើអ្នកបានអនុញ្ញាតឱ្យប្រើទីតាំងនៅលើទូរស័ព្ទរបស់អ្នក (យើងសួរតែម្ដងប៉ុណ្ណោះ) និងនៅពេលអ្នកចុច “ប្រើទីតាំងរបស់ខ្ញុំ”។ យើងប្រើវាតែដើម្បីដាក់ម្ជុលដឹកជញ្ជូន បង្ហាញថ្លៃ និងរយៈពេលដឹកជញ្ជូន និងបង្ហាញហាងដែលនៅជិតអ្នកបំផុតប៉ុណ្ណោះ។ ចំណុចនោះត្រូវបានរក្សាទុកនៅលើទូរស័ព្ទរបស់អ្នក។ ដើម្បីរកឈ្មោះផ្លូវ ថ្លៃ និងរយៈពេល ចំណុចនោះត្រូវបានផ្ញើទៅម៉ាស៊ីនមេ (server) របស់យើង និងសេវាផែនទីដែលមានរាយខាងក្រោម ដោយគ្មានឈ្មោះ ឬលេខទូរស័ព្ទរបស់អ្នកឡើយ។ វាត្រូវបានរក្សាទុកជាមួយព័ត៌មានរបស់អ្នក តែនៅពេលអ្នកកុម្ម៉ង់ឱ្យដឹកជញ្ជូនប៉ុណ្ណោះ។ អ្នកអាចបិទទីតាំងនៅក្នុងការកំណត់ (settings) ទូរស័ព្ទរបស់អ្នក ហើយដាក់ម្ជុលលើផែនទីដោយខ្លួនឯង។
+
+- រូបថតនៅមុខទ្វារផ្ទះរបស់អ្នក នៅពេលអ្នកដឹកដឹកមកដល់៖ វាបង្ហាញកន្លែងដែលការកុម្ម៉ង់ត្រូវបានទុក ក្នុងករណីមានការតវ៉ា។ រូបថតនេះជាឯកជន (មានតែហាង និងអ្នក តាមរយៈតំណ (link) ការកុម្ម៉ង់របស់អ្នកប៉ុណ្ណោះ ដែលអាចបើកមើលបាន) ហើយត្រូវបានលុបចោលបន្ទាប់ពី 30 ថ្ងៃ។
+
+- គណនី Telegram របស់អ្នក តែក្នុងករណីអ្នកផ្ទៀងផ្ទាត់លេខទូរស័ព្ទរបស់អ្នកតាម Telegram ប៉ុណ្ណោះ៖ លេខដែល Telegram បញ្ជាក់ និងការជជែក (chat) ដែលប្រើសម្រាប់ផ្ញើលេខកូដ និងដំណឹងអំពីការកុម្ម៉ង់ជូនអ្នក។
+
+- អាសយដ្ឋាន IP នៃការតភ្ជាប់របស់អ្នក ក្នុងរយៈពេលខ្លី ដើម្បីទប់ស្កាត់ការប្រើប្រាស់ខុស (ការស្នើច្រើនពេក ការកុម្ម៉ង់ដោយស្វ័យប្រវត្តិ)។
+
+អ្វីដែលនៅលើទូរស័ព្ទរបស់អ្នក
+
+អក្សរ (ពុម្ពអក្សរ) ត្រូវបានផ្ដល់ដោយម៉ាស៊ីនមេរបស់យើងផ្ទាល់ មិនមែនដោយ Google ទេ។ កន្ត្រករបស់អ្នក ឈ្មោះ និងលេខទូរស័ព្ទរបស់អ្នក អាសយដ្ឋានដឹកជញ្ជូនចុងក្រោយរបស់អ្នក និងលេខកូដឯកជនសម្រាប់ការកុម្ម៉ង់នីមួយៗដែលអ្នកបានធ្វើ ត្រូវបានរក្សាទុកតែនៅក្នុងកម្មវិធីរុករក (browser) នេះប៉ុណ្ណោះ។ អ្នកណាក៏ដោយដែលប្រើទូរស័ព្ទនេះ អាចមើលឃើញព័ត៌មានទាំងនេះ។ ការលុបទិន្នន័យគេហទំព័រ (site data) នៅក្នុងកម្មវិធីរុករក នឹងលុបព័ត៌មានទាំងនេះចោល។
+
+ការជូនដំណឹងអំពីការកុម្ម៉ង់។ ពេលអ្នកកុម្ម៉ង់ កម្មវិធីសួរម្តងដើម្បីផ្ញើការជូនដំណឹងទៅទូរសព្ទនេះ។ ប្រសិនបើអ្នកអនុញ្ញាត កម្មវិធីរុករករបស់ទូរសព្ទផ្តល់អាសយដ្ឋានជូនដំណឹងមួយដល់យើង។ យើងរក្សាវាជាមួយការកុម្ម៉ង់របស់អ្នក ដើម្បីប្រាប់អ្នកពេលការកុម្ម៉ង់ត្រូវបានទទួល រួចរាល់ ឬកំពុងដឹក ហើយលុបវាចោលពេលកម្មវិធីរុករកប្រាប់ថាវាលែងដំណើរការ។ យើងមិនប្រើវាសម្រាប់ការផ្សាយពាណិជ្ជកម្មទេ។ អ្នកអាចបិទការជូនដំណឹងបានគ្រប់ពេលក្នុងការកំណត់ទូរសព្ទសម្រាប់កម្មវិធីនេះ។
+
+អ្នកណាផ្សេងទៀតទទួលបានទិន្នន័យ
+
+- Cloudflare ដំណើរការកម្មវិធី រក្សាទុកទិន្នន័យ និងពិនិត្យថាការកុម្ម៉ង់មកពីមនុស្សពិតប្រាកដ មិនមែនមកពីកម្មវិធីស្វ័យប្រវត្តិ (bot) ទេ (Turnstile)។
+
+- OpenStreetMap ផ្ដល់រូបភាពផែនទី និងបំប្លែងចំណុចលើផែនទីទៅជាឈ្មោះផ្លូវ។ វាទទួលបានតំបន់ផែនទីដែលអ្នកមើល និងចំណុចដែលអ្នកជ្រើសរើស ប៉ុន្តែមិនទទួលបានឈ្មោះ ឬលេខទូរស័ព្ទរបស់អ្នកទេ។
+
+- openrouteservice អាចទទួលបានចំណុចលើផែនទីរបស់ហាង និងរបស់អ្នក (គ្មានឈ្មោះ ឬលេខទូរស័ព្ទ) ដើម្បីវាស់ចម្ងាយតាមផ្លូវ សម្រាប់គណនាថ្លៃដឹកជញ្ជូន។
+
+- Telegram ផ្ញើលេខកូដផ្ទៀងផ្ទាត់ និងដំណឹងអំពីការកុម្ម៉ង់ ប្រសិនបើអ្នកបានជ្រើសរើសផ្ទៀងផ្ទាត់តាម Telegram។
+
+- Google Maps ឬ Waze៖ អ្នកដឹកបើកកម្មវិធីមួយក្នុងចំណោមកម្មវិធីទាំងពីរនេះ ដើម្បីធ្វើដំណើរមករកអ្នក។ កម្មវិធីនោះទទួលបានចំណុចគោលដៅ។
+
+- Grab៖ ប្រសិនបើហាងផ្ញើការកុម្ម៉ង់របស់អ្នកតាម GrabExpress អ្នកបើកបរ Grab នឹងទទួលបានឈ្មោះ លេខទូរស័ព្ទ និងអាសយដ្ឋានរបស់អ្នក។
+
+- អ្នកដឹក ដែលដឹកការកុម្ម៉ង់របស់អ្នក មើលឃើញឈ្មោះ លេខទូរស័ព្ទ អាសយដ្ឋាន កំណត់ចំណាំ និងម្ជុលទីតាំងរបស់អ្នក ក្នុងពេលកំពុងដឹក។
+
+យើងមិនលក់ទិន្នន័យរបស់អ្នក ហើយមិនប្រើវាសម្រាប់ការផ្សាយពាណិជ្ជកម្មទេ។
+
+នៅពេលការដឹកមិនបានសម្រេច
+
+ប្រសិនបើអ្នកដឹករាយការណ៍ថាការដឹកមិនបានសម្រេច កម្មវិធីកត់ត្រាចម្ងាយរបស់អ្នកដឹកពីចំណុចរបស់អ្នកនៅពេលនោះ និងរាល់ពេលដែលអ្នកដឹកបានហៅអ្នកពីកម្មវិធី (តែម៉ោងប៉ុណ្ណោះ យើងមិនអាចស្ដាប់ ឬថតការហៅបានទេ)។ នេះជាភស្តុតាងថាអ្នកដឹកបានមក និងបានព្យាយាម ហើយការពារអ្នកពីរបាយការណ៍មិនពិត។ ប្រសិនបើអ្នកចុច «ដឹកម្ដងទៀត» កំណត់ចំណាំរបស់អ្នកត្រូវបានរក្សាទុកជាមួយការកុម្ម៉ង់។
+
+ប្រសិនបើលេខទូរស័ព្ទដែលបានផ្ទៀងផ្ទាត់តាម Telegram របស់អ្នក មានការដឹកពីរដងដែលត្រូវបានរាយការណ៍ថា «អតិថិជនមិនលើកទូរស័ព្ទ» ក្នុងរយៈពេល ៣០ ថ្ងៃ លេខនោះត្រូវបានដាក់ក្នុងបញ្ជីបញ្ឈប់ការដឹក ជាមួយមូលហេតុ។ វានៅទីនោះរហូតដល់បុគ្គលិកហាងដកចេញ។ សូមទូរស័ព្ទមកហាងដើម្បីស្នើ។
+
+ទីតាំងរបស់អ្នកដឹក
+
+ក្នុងពេលអ្នកដឹកកំពុងដឹកការកុម្ម៉ង់របស់អ្នក ទូរស័ព្ទរបស់អ្នកដឹកចែករំលែកទីតាំងរបស់ខ្លួន ដើម្បីឱ្យអ្នកអាចតាមដានបាន។ ការចែករំលែកនឹងឈប់ នៅពេលការកុម្ម៉ង់ត្រូវបានដឹកដល់។ មានតែទីតាំងចុងក្រោយបង្អស់ប៉ុណ្ណោះដែលត្រូវបានរក្សាទុក ហើយវាត្រូវបានលុបចោលបន្ទាប់ពី 7 ថ្ងៃ។
+
+របៀបដែលយើងការពារទិន្នន័យ
+
+ចរាចរណ៍ទាំងអស់ប្រើការតភ្ជាប់ដែលបានអ៊ិនគ្រីប (HTTPS)។ បុគ្គលិកមើលឃើញតែអ្វីដែលតួនាទីរបស់ខ្លួនត្រូវការ៖ បុគ្គលិកបញ្ជរ និងអ្នកដឹក មើលឃើញតែការកុម្ម៉ង់របស់ហាងខ្លួន អេក្រង់គ្រប់គ្រងតម្រូវឱ្យបុគ្គលិកចូលគណនី ហើយមានតែម្ចាស់ប៉ុណ្ណោះដែលអាចបម្រុងទុកទិន្នន័យទាំងអស់។ រូបថតនៅមុខទ្វារ និងទំព័រការកុម្ម៉ង់ បើកបានតែតាមតំណឯកជនប៉ុណ្ណោះ។ ទិន្នន័យត្រូវបានរក្សាទុកដោយ Cloudflare។
+
+រយៈពេលដែលយើងរក្សាទុក
+
+ការកុម្ម៉ង់ត្រូវបានរក្សាទុកក្នុងរយៈពេលដែលចាំបាច់សម្រាប់កំណត់ត្រាគណនេយ្យ និងពន្ធដាររបស់ហាង។ អ្នកអាចស្នើឱ្យយើងលុបឈ្មោះ លេខទូរស័ព្ទ និងអាសយដ្ឋានរបស់អ្នក ចេញពីការកុម្ម៉ង់ពីមុនៗ។ យើងរក្សាទុកតែចំនួនទឹកប្រាក់ ដែលច្បាប់តម្រូវឱ្យយើងរក្សាទុក។
+
+ជម្រើសរបស់អ្នក
+
+- កុម្ម៉ង់ដោយមកយកផ្ទាល់ ប្រសិនបើអ្នកមិនចង់ផ្ដល់អាសយដ្ឋាន។
+- វាយបញ្ចូលអាសយដ្ឋានរបស់អ្នក ជំនួសឱ្យការប្រើទីតាំងរបស់អ្នក។
+- សួរយើងថាយើងមានព័ត៌មានអ្វីខ្លះអំពីអ្នក ឬស្នើឱ្យយើងកែតម្រូវ ឬលុបព័ត៌មាននោះ ដោយប្រើព័ត៌មានទំនាក់ទំនងខាងក្រោម។
+
+កម្ពុជាមិនទាន់មានច្បាប់ការពារទិន្នន័យផ្ទាល់ខ្លួនដែលចូលជាធរមាននៅឡើយទេ។ ទំព័រនេះអនុវត្តតាមច្បាប់ស្ដីពីពាណិជ្ជកម្មតាមប្រព័ន្ធអេឡិចត្រូនិក (២០១៩) ដែលតម្រូវឱ្យអ្នកលក់ការពារទិន្នន័យផ្ទាល់ខ្លួន ដោយវិធានការសមស្រប។ យើងនឹងធ្វើបច្ចុប្បន្នភាពទំព័រនេះ នៅពេលច្បាប់ការពារទិន្នន័យចូលជាធរមាន។
+
+សំណួរ ឬសំណើអំពីទិន្នន័យរបស់អ្នក៖ JieJie An Tian, Land No.229, St.155, Sangkat Toul Tompoung 1, Khan Chamkar Mon, Phnom Penh · ទូរស័ព្ទ +855 61 619 088។
+
+Last updated 9 December 2026. Khmer: see below (translation, under review).
