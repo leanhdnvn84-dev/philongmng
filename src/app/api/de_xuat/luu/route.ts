@@ -3,6 +3,7 @@ import { supabaseAdmin } from '@/lib/supabase/admin'
 import { guard, ok, fail } from '@/lib/http'
 import { PROPOSAL_KINDS } from '@/lib/resources'
 import { audit } from '@/lib/crud'
+import { notifyCreated } from '@/lib/telegramNotify'
 
 export const dynamic = 'force-dynamic'
 const ID = /^[A-Za-z0-9_.-]{1,64}$/
@@ -80,5 +81,6 @@ export async function POST(req: NextRequest) {
   }
   if (oldLines?.length) await db.from('de_xuat_chi_tiet').delete().in('id', oldLines.map((o: any) => o.id))
   await audit(auth, 'de_xuat', id, editId ? 'update' : 'create', { lines: lines.length, loai: kind })
+  if (!editId) await notifyCreated('de_xuat', { ...head, id }, auth.name)
   return ok({ data: { id } })
 }

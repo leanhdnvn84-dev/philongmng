@@ -5,7 +5,7 @@ import type { AuthContext } from '@/lib/auth'
 import type { Resource } from '@/lib/resources'
 import { runAlerts, summarize } from '@/lib/alerts'
 import { audit, dayMonthVN, timeVN, todayVN } from '@/lib/crud'
-import { notifyStatusChange } from '@/lib/telegramNotify'
+import { notifyKho, notifyStatusChange } from '@/lib/telegramNotify'
 
 export class ActionError extends Error { constructor(msg: string, public status = 400) { super(msg) } }
 const bad = (m: string, s = 400): never => { throw new ActionError(m, s) }
@@ -38,8 +38,8 @@ const ghiTienDo: Handler = async ({ res, auth, id, row, input }) => {
   if (stage === 'Hoàn thành') { patch.trang_thai = 'Hoàn thành'; if (!row.ngay_hoan_thanh) patch.ngay_hoan_thanh = todayVN() }
   else if (stage && (!row.trang_thai || row.trang_thai === 'Chưa thực hiện')) patch.trang_thai = 'Đang thực hiện'
   if (Object.keys(patch).length) await db.from(res.table).update(patch).eq('id', id)
-  if (res.key === 'cong_viec' && patch.trang_thai)
-    await notifyStatusChange({ id, noi_dung: row.noi_dung, before: row.trang_thai, after: patch.trang_thai, by: auth.name, deadline: row.deadline })
+  if ((res.key === 'cong_viec' || res.key === 'cong_viec_hang_ngay') && patch.trang_thai)
+    await notifyStatusChange({ id, noi_dung: row.noi_dung, before: row.trang_thai, after: patch.trang_thai, by: auth.name, deadline: row.deadline, label: res.key === 'cong_viec_hang_ngay' ? 'Việc hằng ngày' : undefined })
   if (photoIds.length) {
     const { error: pe } = await db.from('hinh_anh_tien_do').insert(photoIds.map((fid) => ({
       nguon: 'WEB', id_cong_viec: id, ngay: todayVN(), gio: timeVN(), giai_doan: stage || row.giai_doan_hien_tai || null,
@@ -96,6 +96,7 @@ const duyet: Handler = async ({ auth, id, row }) => {
         .eq('id', id).eq('trang_thai', row.trang_thai ?? 'Chờ duyệt').select('id')
       if (!moved?.length) bad('Đề xuất vừa được người khác xử lý, tải lại trang', 409)
       await audit(auth, 'de_xuat', id, 'approve_level1', { total, limit })
+      await notifyStatusChange({ id, noi_dung: row.noi_dung, before: row.trang_thai, after: LEVEL2, by: auth.name, label: 'Đề xuất' })
       return { message: `Đã duyệt cấp 1. Tổng ${new Intl.NumberFormat('vi-VN').format(total)} đ vượt ngưỡng ${new Intl.NumberFormat('vi-VN').format(limit)} đ nên chờ Super Admin duyệt cấp 2.` }
     }
   }
@@ -128,6 +129,7 @@ const duyet: Handler = async ({ auth, id, row }) => {
     }
   }
   await audit(auth, 'de_xuat', id, 'approve', { stocked })
+  await notifyStatusChange({ id, noi_dung: row.noi_dung, before: row.trang_thai, after: 'Đã duyệt', by: auth.name, label: 'Đề xuất' })
   return { stocked }
 }
 
@@ -139,6 +141,7 @@ const tuChoi: Handler = async ({ auth, id, row, input }) => {
   const ghi_chu = [row.ghi_chu, `Từ chối ${dayMonthVN()} bởi ${auth.name}: ${reason}`].filter(Boolean).join('\n')
   await supabaseAdmin().from('de_xuat').update({ trang_thai: 'Từ chối', nguoi_duyet: auth.name, ngay_duyet: todayVN(), ghi_chu }).eq('id', id)
   await audit(auth, 'de_xuat', id, 'reject', { reason })
+  await notifyStatusChange({ id, noi_dung: row.noi_dung, before: row.trang_thai, after: 'Từ chối', by: auth.name, label: 'Đề xuất' })
 }
 
 // ── Kho ──
@@ -165,6 +168,7 @@ const nhapXuat = (fixed?: 'NHAP' | 'XUAT'): Handler => async ({ auth, id: rowId,
   })
   if (error) throw error
   await audit(auth, 'nhap_xuat_kho', data as string, 'create', { id_vat_tu: id, loai, qty, don_gia: price })
+  await notifyKho(loai as 'NHAP' | 'XUAT', id, qty, auth.name, one(input.ghi_chu) || one(input.noi_dung) || null)
 }
 
 // V191 "Điều chỉnh kho": giảm / tăng / kiểm kê with a mandatory reason, written as a normal stock movement

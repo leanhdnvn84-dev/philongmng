@@ -47,3 +47,24 @@ export function botTokenProblem(token: string | undefined): string | null {
   if (!/^\d+:[A-Za-z0-9_-]+$/.test(token)) return 'TELEGRAM_BOT_TOKEN sai định dạng (phải có dạng số, dấu hai chấm, rồi chuỗi chữ và số)'
   return null
 }
+
+/** "/nhapkho MÃ SỐ_LƯỢNG ghi chú" → { id, qty, ghi_chu }. Số lượng phải lớn hơn 0. */
+export function parseKhoArgs(args: string): { id: string; qty: number; ghi_chu: string } | null {
+  const m = /^(\S+)\s+(\d+(?:[.,]\d+)?)(?:\s+([\s\S]+))?$/.exec(args.trim())
+  if (!m) return null
+  const qty = Number(m[2].replace(',', '.'))
+  if (!(qty > 0)) return null
+  return { id: m[1], qty, ghi_chu: (m[3] ?? '').trim() }
+}
+
+/** "/tuchoi MÃ lý do" → { id, ly_do }. */
+export function parseTuChoiArgs(args: string): { id: string; ly_do: string } | null {
+  const m = /^(\S+)\s+([\s\S]+)$/.exec(args.trim())
+  if (!m) return null
+  return { id: m[1], ly_do: m[2].trim() }
+}
+
+/** Đề xuất có dòng nào đơn giá > 0 thì coi là có số tiền: chỉ duyệt trên web (có kiểm tra ngưỡng 2 cấp). */
+export function hasAmount(lines: Array<{ don_gia?: unknown }>): boolean {
+  return lines.some((l) => Number(l.don_gia ?? 0) > 0)
+}

@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabase/admin'
 import { guard, ok, fail, dbError } from '@/lib/http'
 import { sanitize, validate, audit } from '@/lib/crud'
+import { notifyCreated } from '@/lib/telegramNotify'
 
 type Ctx = { params: Promise<{ resource: string }> }
 
@@ -134,5 +135,6 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     return dbError(error)
   }
   await audit(auth, res.table, rows[0].id, 'create', data)
+  await notifyCreated(res.key, rows[0], auth.name)
   return ok({ data: rows[0] })
 }

@@ -8,11 +8,11 @@ import { sendTelegram, escHtml } from '@/lib/telegram'
 const dmy = (iso?: string | null) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '—')
 const cut = (s: unknown, n = 90) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t }
 
-export interface StatusChange { id: string; noi_dung?: string | null; before?: string | null; after: string; by: string; deadline?: string | null }
+export interface StatusChange { id: string; noi_dung?: string | null; before?: string | null; after: string; by: string; deadline?: string | null; label?: string }
 
 export function statusMessage(c: StatusChange): string {
   return [
-    `🔔 <b>${escHtml(c.id)}</b> · ${escHtml(cut(c.noi_dung, 120))}`,
+    `🔔 ${c.label ? `${escHtml(c.label)} ` : ''}<b>${escHtml(c.id)}</b> · ${escHtml(cut(c.noi_dung, 120))}`,
     `Trạng thái: ${escHtml(c.before || '(chưa có)')} → <b>${escHtml(c.after)}</b>`,
     `Cập nhật bởi: ${escHtml(c.by)}${c.deadline ? ` · hạn ${dmy(c.deadline)}` : ''}`,
   ].join('\n')
@@ -101,4 +101,61 @@ export async function sendMorningSummary(fetchImpl?: typeof fetch): Promise<{ se
   } catch (e: any) {
     return { sent: false, count: 0, error: String(e?.message ?? e) }
   }
+}
+
+const LOAI_DX: Record<string, string> = { MUA_VAT_TU: 'Mua vật tư', MUA_THIET_BI: 'Mua thiết bị', BAO_TRI: 'Bảo trì', THANH_LY: 'Thanh lý' }
+const KIND: Record<string, string> = { cong_viec: 'Công việc mới', cong_viec_hang_ngay: 'Việc hằng ngày mới', nhat_ky_bao_tri: 'Ghi nhận bảo trì', de_xuat: 'Đề xuất mới' }
+
+/** Tin báo khi có bản ghi mới. Không đưa số tiền của đề xuất vào tin. */
+export function createdMessage(key: string, row: Record<string, any>, names: Map<string, string>, by: string): string | null {
+  const kind = KIND[key]
+  if (!kind) return null
+  const who = (id: unknown) => names.get(String(id ?? '')) ?? ''
+  const detail =
+    key === 'de_xuat' ? `${LOAI_DX[row.loai_de_xuat] ?? row.loai_de_xuat}: ${cut(row.noi_dung, 120)}`
+    : key === 'nhat_ky_bao_tri' ? cut(row.noi_dung_thuc_hien, 120) || '—'
+    : cut(row.noi_dung, 120)
+  const people = [
+    who(row.id_nguoi_thuc_hien) && `thực hiện: ${who(row.id_nguoi_thuc_hien)}`,
+    who(row.id_nguoi_de_xuat) && `người đề xuất: ${who(row.id_nguoi_de_xuat)}`,
+    who(row.id_nguoi_giao) && `giao: ${who(row.id_nguoi_giao)}`,
+    key === 'cong_viec' && row.deadline && `hạn ${dmy(row.deadline)}`,
+    `nhập bởi ${by}`,
+  ].filter(Boolean) as string[]
+  return [
+    `📝 <b>${kind}</b> · <b>${escHtml(row.id)}</b>`,
+    escHtml(detail),
+    people.map(escHtml).join(' · '),
+  ].join('\n')
+}
+
+/** Báo bản ghi mới lên Telegram. Không bao giờ ném lỗi: thao tác lưu chính vẫn thành công nếu Telegram lỗi. */
+export async function notifyCreated(key: string, row: Record<string, any>, by: string, fetchImpl?: typeof fetch) {
+  if (!KIND[key]) return { ok: true as const, skipped: true as const }
+  try {
+    const ids = [row.id_nguoi_thuc_hien, row.id_nguoi_de_xuat, row.id_nguoi_giao].filter(Boolean).map(String)
+    const names = new Map<string, string>()
+    if (ids.length) {
+      const { data } = await supabaseAdmin().from('nhan_vien').select('id, ho_ten').in('id', ids)
+      for (const n of (data ?? []) as any[]) names.set(String(n.id), String(n.ho_ten ?? ''))
+    }
+    const text = createdMessage(key, row, names, by)
+    if (!text) return { ok: true as const, skipped: true as const }
+    return await sendTelegram(text, fetchImpl)
+  } catch (e: any) {
+    return { ok: false as const, error: String(e?.message ?? e) }
+  }
+}
+
+/** Tin nhập/xuất kho. Không có đơn giá: giá không đi qua Telegram. */
+export function khoMessage(loai: 'NHAP' | 'XUAT', id: string, qty: number, by: string, ghi?: string | null): string {
+  return [
+    `📦 <b>${loai === 'NHAP' ? 'Nhập kho' : 'Xuất kho'}</b> · ${escHtml(id)} · số lượng ${escHtml(qty)}`,
+    ghi ? escHtml(cut(ghi, 120)) : '',
+    `bởi ${escHtml(by)}`,
+  ].filter(Boolean).join('\n')
+}
+
+export async function notifyKho(loai: 'NHAP' | 'XUAT', id: string, qty: number, by: string, ghi?: string | null, fetchImpl?: typeof fetch) {
+  try { return await sendTelegram(khoMessage(loai, id, qty, by, ghi), fetchImpl) } catch (e: any) { return { ok: false as const, error: String(e?.message ?? e) } }
 }

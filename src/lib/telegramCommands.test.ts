@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { parseCommand, isValidWebhookSecret, linkCode, confirmCode, webhookSecretProblem, botTokenProblem } from './telegramCommands'
+import { parseCommand, isValidWebhookSecret, linkCode, confirmCode, webhookSecretProblem, botTokenProblem, parseKhoArgs, parseTuChoiArgs, hasAmount } from './telegramCommands'
 
 describe('parseCommand', () => {
   it('đọc lệnh và tham số', () => {
@@ -50,5 +50,24 @@ describe('kiểm tra cấu hình Telegram trước khi gọi', () => {
     expect(botTokenProblem('123456:ABC def')).toMatch(/khoảng trắng/)
     expect(botTokenProblem('123456-ABC')).toMatch(/sai định dạng/)
     expect(botTokenProblem(undefined)).toMatch(/Chưa có/)
+  })
+})
+
+describe('cú pháp lệnh nghiệp vụ', () => {
+  it('nhập/xuất kho: mã, số lượng (cho phép dấu phẩy), ghi chú tùy chọn; số lượng không hợp lệ thì bỏ', () => {
+    expect(parseKhoArgs('VT0001 10')).toEqual({ id: 'VT0001', qty: 10, ghi_chu: '' })
+    expect(parseKhoArgs('VT0001 2,5 giao sáng')).toEqual({ id: 'VT0001', qty: 2.5, ghi_chu: 'giao sáng' })
+    expect(parseKhoArgs('VT0001 0')).toBeNull()
+    expect(parseKhoArgs('VT0001 abc')).toBeNull()
+    expect(parseKhoArgs('VT0001')).toBeNull()
+  })
+  it('từ chối đề xuất: bắt buộc có lý do', () => {
+    expect(parseTuChoiArgs('DX0002 không đúng loại vật tư')).toEqual({ id: 'DX0002', ly_do: 'không đúng loại vật tư' })
+    expect(parseTuChoiArgs('DX0002')).toBeNull()
+  })
+  it('có số tiền khi một dòng có đơn giá > 0', () => {
+    expect(hasAmount([{ don_gia: 0 }, { don_gia: null }])).toBe(false)
+    expect(hasAmount([{ don_gia: 0 }, { don_gia: 15000 }])).toBe(true)
+    expect(hasAmount([])).toBe(false)
   })
 })

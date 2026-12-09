@@ -3,7 +3,7 @@ import { describe, it, expect, vi } from 'vitest'
 vi.mock('server-only', () => ({}))
 vi.mock('@/lib/supabase/admin', () => ({ supabaseAdmin: () => ({}) }))
 vi.mock('@/lib/crud', () => ({ todayVN: () => '2026-12-08' }))
-import { statusMessage, overdueMessage, notifyStatusChange, morningSummaryMessage } from './telegramNotify'
+import { statusMessage, overdueMessage, notifyStatusChange, morningSummaryMessage, createdMessage, khoMessage } from './telegramNotify'
 
 describe('thông báo Telegram', () => {
   it('tin đổi trạng thái có mã, hai trạng thái, người cập nhật và hạn', () => {
@@ -41,5 +41,28 @@ describe('thông báo Telegram', () => {
     expect(m).toContain('📅 Đến hạn hôm nay (1)')
     expect(m).toContain('⏳ Sắp đến hạn (trong 3 ngày) (1)')
     expect(m).toContain('Chưa giao')
+  })
+
+  it('tin tạo mới: đề xuất không có số tiền trong tin dù bản ghi có đơn giá', () => {
+    const names = new Map([['NV1', 'Nguyễn A']])
+    const m = createdMessage('de_xuat', { id: 'DX0009', loai_de_xuat: 'MUA_VAT_TU', noi_dung: 'Bơm nước', id_nguoi_de_xuat: 'NV1', don_gia: 5000000 }, names, 'Nguyễn A')!
+    expect(m).toContain('<b>DX0009</b>')
+    expect(m).toContain('Mua vật tư: Bơm nước')
+    expect(m).toContain('người đề xuất: Nguyễn A')
+    expect(m).not.toContain('5000000')
+    expect(m).not.toContain('5.000.000')
+  })
+  it('tin tạo mới: loại không báo thì trả null', () => {
+    expect(createdMessage('khach_ra_vao', { id: 'K1' }, new Map(), 'A')).toBeNull()
+  })
+  it('tin nhập/xuất kho không có đơn giá', () => {
+    const m = khoMessage('NHAP', 'VT0001', 10, 'Nguyễn A', 'giao sáng')
+    expect(m).toContain('Nhập kho')
+    expect(m).toContain('số lượng 10')
+    expect(m).not.toMatch(/đơn giá|đ\b/)
+  })
+  it('tin đổi trạng thái có nhãn loại khi được truyền vào', () => {
+    const m = statusMessage({ id: 'DX0009', noi_dung: 'Bơm', before: 'Chờ duyệt', after: 'Đã duyệt', by: 'A', label: 'Đề xuất' })
+    expect(m.startsWith('🔔 Đề xuất <b>DX0009</b>')).toBe(true)
   })
 })

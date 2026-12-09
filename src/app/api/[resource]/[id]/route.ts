@@ -58,8 +58,8 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
   const { data: rows, error } = await db.from(res.table).update(data).eq('id', params.id).select()
   if (error) return dbError(error)
   await audit(auth, res.table, params.id, 'update', { before: existing, after: data })
-  if (res.key === 'cong_viec' && data.trang_thai && data.trang_thai !== existing.trang_thai)
-    await notifyStatusChange({ id: params.id, noi_dung: existing.noi_dung, before: existing.trang_thai, after: data.trang_thai, by: auth.name, deadline: existing.deadline })
+  if ((res.key === 'cong_viec' || res.key === 'cong_viec_hang_ngay') && data.trang_thai && data.trang_thai !== existing.trang_thai)
+    await notifyStatusChange({ id: params.id, noi_dung: existing.noi_dung, before: existing.trang_thai, after: data.trang_thai, by: auth.name, deadline: existing.deadline, label: res.key === 'cong_viec_hang_ngay' ? 'Việc hằng ngày' : undefined })
   return ok({ data: rows[0] })
 }
 
