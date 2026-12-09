@@ -5,7 +5,8 @@ import type { AuthContext } from '@/lib/auth'
 import type { Resource } from '@/lib/resources'
 import { runAlerts, summarize } from '@/lib/alerts'
 import { audit, dayMonthVN, timeVN, todayVN } from '@/lib/crud'
-import { notifyKho, notifyStatusChange } from '@/lib/telegramNotify'
+import { notifyKho, notifyStatusChange, notifySuaDeXuat } from '@/lib/telegramNotify'
+import { loiDeXuatSua } from '@/lib/deXuatSua'
 
 export class ActionError extends Error { constructor(msg: string, public status = 400) { super(msg) } }
 const bad = (m: string, s = 400): never => { throw new ActionError(m, s) }
@@ -106,24 +107,27 @@ const duyet: Handler = async ({ auth, id, row }) => {
     .eq('id', id).neq('trang_thai', 'Đã duyệt').select('id')
   if (!done?.length) bad('Đề xuất đã được duyệt trước đó', 409)
   let stocked = 0
+  const created: string[] = []
   if (row.loai_de_xuat === 'MUA_VAT_TU') {
     try {
       // a line already in stock under this proposal (e.g. entered before an approval was reset) is never entered twice
-      const { data: had } = await db.from('nhap_xuat_kho').select('id_vat_tu').eq('id_chung_tu', id).eq('loai_giao_dich', 'NHAP')
-      const inStock = new Set((had ?? []).map((r: any) => r.id_vat_tu))
+      // tính theo số ròng (nhập − xuất): sau khi hủy duyệt, phiếu nhập cũ đã được xuất điều chỉnh nên duyệt lại phải nhập lại
+      const { data: had } = await db.from('nhap_xuat_kho').select('id_vat_tu, loai_giao_dich, so_luong').eq('id_chung_tu', id)
+      const net = new Map<string, number>()
+      for (const r of (had ?? []) as any[]) net.set(r.id_vat_tu, (net.get(r.id_vat_tu) ?? 0) + (r.loai_giao_dich === 'NHAP' ? 1 : -1) * Number(r.so_luong))
       for (const l of lines!) {
-        if (!l.id_vat_tu || inStock.has(l.id_vat_tu)) continue
-        const { error } = await db.rpc('kho_giao_dich', {
+        if (!l.id_vat_tu || (net.get(l.id_vat_tu) ?? 0) > 0) continue
+        const { data: newId, error } = await db.rpc('kho_giao_dich', {
           p_vat_tu: l.id_vat_tu, p_loai: 'NHAP', p_so_luong: l.so_luong, p_ngay: todayVN(),
           p_noi_dung: `Nhập theo đề xuất ${id}`, p_nguon: 'DE_XUAT', p_chung_tu: id, p_nguoi_tao: auth.name,
           p_don_gia: Number(l.don_gia) || 0, p_ghi_chu: null,
         })
         if (error) throw error
-        stocked++
+        created.push(String(newId)); stocked++
       }
     } catch (e) {
-      // never leave a half-approved proposal: undo the stock entries and the approval
-      await db.from('nhap_xuat_kho').delete().eq('id_chung_tu', id).eq('nguon_giao_dich', 'DE_XUAT')
+      // never leave a half-approved proposal: undo only the stock entries made here, then the approval
+      if (created.length) await db.from('nhap_xuat_kho').delete().in('id', created)
       await db.from('de_xuat').update({ trang_thai: row.trang_thai ?? 'Chờ duyệt', nguoi_duyet: null, ngay_duyet: null }).eq('id', id)
       throw e
     }
@@ -131,6 +135,25 @@ const duyet: Handler = async ({ auth, id, row }) => {
   await audit(auth, 'de_xuat', id, 'approve', { stocked })
   await notifyStatusChange({ id, noi_dung: row.noi_dung, before: row.trang_thai, after: 'Đã duyệt', by: auth.name, label: 'Đề xuất' })
   return { stocked }
+}
+
+const huyDuyet: Handler = async ({ auth, id, row, input }) => {
+  const reason = one(input.ly_do)
+  if (!reason) bad('Nhập lý do hủy duyệt')
+  if (row.trang_thai !== 'Đã duyệt') bad('Chỉ hủy duyệt được đề xuất đã duyệt', 409)
+  const db = supabaseAdmin()
+  const { data, error } = await db.rpc('huy_duyet_de_xuat', { p_id: id, p_nguoi: auth.name, p_ly_do: reason })
+  if (error) {
+    const ids = [...error.message.matchAll(/DA_XUAT:([^:\s]+)/g)].map((m) => m[1])
+    const { data: vt } = ids.length ? await db.from('vat_tu').select('id, ten_vat_tu').in('id', ids) : { data: [] as any[] }
+    const msg = loiDeXuatSua(error.message, (v) => (vt ?? []).find((x: any) => x.id === v)?.ten_vat_tu)
+    if (!msg) throw error
+    bad(msg, 409)
+  }
+  const so_phieu = Number((data as any)?.so_phieu ?? 0)
+  await audit(auth, 'de_xuat', id, 'cancel_approval', { ly_do: reason, so_phieu })
+  await notifySuaDeXuat('huy', id, auth.name, reason, so_phieu ? `Xuất điều chỉnh ${so_phieu} vật tư` : 'Kho không thay đổi')
+  return { message: so_phieu ? `Đã hủy duyệt và xuất điều chỉnh ${so_phieu} vật tư. Đề xuất về "Chờ duyệt".` : 'Đã hủy duyệt. Đề xuất về "Chờ duyệt".' }
 }
 
 const tuChoi: Handler = async ({ auth, id, row, input }) => {
@@ -377,7 +400,7 @@ const HANDLERS: Record<string, Record<string, Handler>> = {
   cong_viec: { tien_do: ghiTienDo },
   cong_viec_hang_ngay: { tien_do: ghiTienDo },
   khach_ra_vao: { checkout, check_in: checkIn, huy: huyLuot },
-  de_xuat: { duyet, tu_choi: tuChoi },
+  de_xuat: { duyet, tu_choi: tuChoi, huy_duyet: huyDuyet },
   vat_tu: { dieu_chinh: dieuChinh, nhap_xuat: nhapXuat(), nhap_kho: nhapXuat('NHAP'), xuat_kho: nhapXuat('XUAT') },
   thiet_bi: { chuyen, thu_hoi: thuHoi, tach: tachMay, tach_tat_ca: tachTatCa },
   tien_dien: { tao_ky: taoKy, chot_ky: chotKy },

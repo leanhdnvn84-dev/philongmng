@@ -254,8 +254,10 @@ const CHECKS: Check[] = [
     hint: 'Cùng đề xuất, cùng vật tư được nhập kho hai lần làm tồn kho bị cộng dư. Xóa phiếu thừa, giữ phiếu đã duyệt trong phần mềm.',
     acts: [{ key: 'xoa', label: 'Xóa phiếu thừa', danger: true, confirm: 'Xóa phiếu nhập kho thừa này? Tồn kho sẽ giảm tương ứng. Nội dung phiếu được lưu trong Nhật ký thao tác.' }],
     scan: async (c) => {
-      const vt = new Map((await c.get('vat_tu')).map((r) => [r.id, r])), g = new Map<string, any[]>()
-      for (const r of await c.get('nhap_xuat_kho')) if (r.loai_giao_dich === 'NHAP' && r.id_chung_tu && /^DX/.test(r.id_chung_tu) && r.id_vat_tu) g.set(`${r.id_chung_tu}|${r.id_vat_tu}`, [...(g.get(`${r.id_chung_tu}|${r.id_vat_tu}`) ?? []), r])
+      const vt = new Map((await c.get('vat_tu')).map((r) => [r.id, r])), g = new Map<string, any[]>(), kho = await c.get('nhap_xuat_kho')
+      // đề xuất đã được sửa sau duyệt hoặc hủy duyệt có phiếu điều chỉnh hợp lệ, không phải phiếu trùng
+      const dieuChinh = new Set(kho.filter((r) => r.nguon_giao_dich === 'DE_XUAT_SUA' || r.nguon_giao_dich === 'DE_XUAT_HUY').map((r) => r.id_chung_tu))
+      for (const r of kho) if (r.loai_giao_dich === 'NHAP' && r.id_chung_tu && /^DX/.test(r.id_chung_tu) && !dieuChinh.has(r.id_chung_tu) && r.id_vat_tu) g.set(`${r.id_chung_tu}|${r.id_vat_tu}`, [...(g.get(`${r.id_chung_tu}|${r.id_vat_tu}`) ?? []), r])
       const out: Item[] = []
       for (const rows of g.values()) {
         if (rows.length < 2) continue
@@ -294,7 +296,10 @@ const CHECKS: Check[] = [
     acts: [{ key: 'nhap_bu', label: 'Nhập kho bù', confirm: 'Tạo phiếu nhập kho theo dòng đề xuất này (ngày hôm nay)?' }, { key: 'bo_qua', label: 'Bỏ qua', confirm: 'Đánh dấu dòng này không cần nhập kho? Dòng sẽ không còn hiện ở đây.' }],
     scan: async (c) => {
       const dx = new Map((await c.get('de_xuat')).map((r) => [r.id, r])), vt = new Map((await c.get('vat_tu')).map((r) => [r.id, r]))
-      const done = new Set((await c.get('nhap_xuat_kho')).filter((r) => r.loai_giao_dich === 'NHAP' && r.id_chung_tu).map((r) => `${r.id_chung_tu}|${r.id_vat_tu}`))
+      // số ròng (nhập − xuất) theo đề xuất: phiếu đã bị xuất điều chỉnh khi hủy duyệt thì coi như chưa nhập
+      const net = new Map<string, number>()
+      for (const r of await c.get('nhap_xuat_kho')) if (r.id_chung_tu) { const k = `${r.id_chung_tu}|${r.id_vat_tu}`; net.set(k, (net.get(k) ?? 0) + (r.loai_giao_dich === 'NHAP' ? 1 : -1) * (Number(r.so_luong) || 0)) }
+      const done = new Set([...net].filter(([, v]) => v > 0).map(([k]) => k))
       return (await c.get('de_xuat_chi_tiet')).filter((l) => { const d = dx.get(l.id_de_xuat); return d?.loai_de_xuat === 'MUA_VAT_TU' && d.trang_thai === 'Đã duyệt' && l.id_vat_tu && !done.has(`${l.id_de_xuat}|${l.id_vat_tu}`) && !l.extra?.BO_QUA_NHAP })
         .map((l) => ({ id: l.id, label: `${l.id_de_xuat} · ${vt.get(l.id_vat_tu)?.ten_vat_tu ?? l.id_vat_tu}`, detail: `Số lượng ${n0(Number(l.so_luong) || 0)} ${vt.get(l.id_vat_tu)?.dvt ?? ''}`, href: `/de_xuat?xem=${l.id_de_xuat}` }))
     },

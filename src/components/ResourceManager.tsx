@@ -543,6 +543,9 @@ export default function ResourceManager({
   const to = Math.min(total, page * pageSize)
   const selected = rows.find((r) => r.id === selectedId) ?? null
   const lockedMsg = selected ? res.locked?.(selected) ?? null : null
+  // Super Admin sửa được đề xuất đã duyệt; kho tự điều chỉnh theo chênh lệch
+  const editLock = (r: any) => (res.key === 'de_xuat' && perms.admin && r?.trang_thai === 'Đã duyệt' ? null : res.locked?.(r) ?? null)
+  const editLockedMsg = selected ? editLock(selected) : null
   const withRow = (fn: (r: Row) => void) => () => { if (selected) fn(selected) }
   const doAction = (a: Action, r: Row | null) => (a.fields?.length ? setActing({ action: a, row: r }) : run(a, r).catch(() => {}))
   const refLabel = (f: Field | undefined, v: string) => v === '__NULL__' ? (res.sideNone ?? 'Chưa cập nhật') : (f?.type === 'ref' ? labels[f.ref!]?.get(v) ?? v : v)
@@ -877,7 +880,7 @@ export default function ResourceManager({
               <button className="btn-secondary" onClick={() => phieu(viewing, 'pdf')}><FileDown className="h-4 w-4" />In PDF</button>
               <button className="btn-secondary" onClick={() => phieu(viewing, 'word')}><FileText className="h-4 w-4" />In Word</button>
             </>}
-            {canEdit && !res.locked?.(viewing) && <button className="btn-secondary" onClick={() => setEditing(viewing)}><Pencil className="h-4 w-4" />Sửa</button>}
+            {canEdit && !editLock(viewing) && <button className="btn-secondary" onClick={() => setEditing(viewing)}><Pencil className="h-4 w-4" />Sửa</button>}
             {canDelete && !res.locked?.(viewing) && <button className="btn-danger ml-auto" onClick={() => remove(viewing)}><Trash2 className="h-4 w-4" />Xóa</button>}
             {res.locked?.(viewing) && <span className="flex items-center gap-1.5 text-sm text-ink-mute"><Lock className="h-4 w-4" />{res.locked(viewing)}</span>}
           </div>
@@ -933,7 +936,7 @@ export default function ResourceManager({
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="text-[15px] font-extrabold text-navy-900 mr-auto">{title ?? res.title}</h3>
         {canCreate && <button className="btn-primary btn-sm" onClick={() => setEditing({})}><Plus className="h-4 w-4" />Thêm</button>}
-        {canEdit && <button className="btn-secondary btn-sm" disabled={!selected || !!lockedMsg} onClick={withRow((r) => setEditing(r))}><Pencil className="h-4 w-4" />Sửa</button>}
+        {canEdit && <button className="btn-secondary btn-sm" disabled={!selected || !!editLockedMsg} onClick={withRow((r) => setEditing(r))}><Pencil className="h-4 w-4" />Sửa</button>}
         {canDelete && <button className="btn-secondary btn-sm" disabled={!selected || !!lockedMsg} onClick={withRow((r) => remove(r))}><Trash2 className="h-4 w-4" />Xóa</button>}
       </div>
       {message}
@@ -976,7 +979,7 @@ export default function ResourceManager({
         <Tile icon={Search} label="Tìm" color="blue" onClick={() => setSearchOpen((o) => !o)} />
         {canCreate && <Tile icon={Plus} label={isDev ? 'Thêm TB' : 'Thêm'} color="green" onClick={() => setEditing({})} />}
         <Tile icon={Eye} label="Xem" color="teal" disabled={!selected} onClick={withRow((r) => setViewing(r))} />
-        {canEdit && <Tile icon={Pencil} label="Sửa" color="orange" disabled={!selected || !!lockedMsg} title={lockedMsg ?? 'Sửa'} onClick={withRow((r) => setEditing(r))} />}
+        {canEdit && <Tile icon={Pencil} label="Sửa" color="orange" disabled={!selected || !!editLockedMsg} title={editLockedMsg ?? 'Sửa'} onClick={withRow((r) => setEditing(r))} />}
         {canDelete && <Tile icon={Trash2} label="Xóa" color="red" disabled={!selected || !!lockedMsg} title={lockedMsg ?? 'Xóa'} onClick={withRow((r) => remove(r))} />}
         <Tile icon={List} label="Tất cả" color="navy" onClick={resetAll} />
         {rowActions.map((a) => (

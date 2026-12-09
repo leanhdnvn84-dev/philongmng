@@ -21,6 +21,7 @@ export const TIN_TU_DONG: string[] = [
   'Khi có công việc, việc hằng ngày, ghi nhận bảo trì hoặc đề xuất mới.',
   'Khi công việc hoặc việc hằng ngày đổi trạng thái, kể cả hoàn thành.',
   'Khi đề xuất được duyệt, chuyển cấp 2 hoặc bị từ chối.',
+  'Khi Super Admin sửa đề xuất đã duyệt hoặc hủy duyệt, kèm lý do và phần kho được điều chỉnh (không có số tiền).',
   'Khi có nhập hoặc xuất kho.',
   'Lúc 08:00 mỗi sáng: việc quá hạn, việc đến hạn hôm nay và việc sắp đến hạn trong 3 ngày.',
 ]

@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Loader2, Plus, X } from 'lucide-react'
 import Portal from '@/components/Portal'
 import { PROPOSAL_KINDS } from '@/lib/resources'
+import { dongThayDoi, type DongKeHoach } from '@/lib/deXuatSua'
 
 interface Opt { value: string; label: string; sub?: string; dvt?: string }
 interface Line { id_vat_tu: string | null; id_thiet_bi: string | null; ten: string; dvt: string; so_luong: string; don_gia: string; nha_cung_cap: string }
@@ -12,6 +13,7 @@ type Row = Record<string, any>
 
 const fold = (v: unknown) => String(v ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/gi, 'd').toLowerCase()
 const vnd = (n: number) => new Intl.NumberFormat('vi-VN').format(Math.round(n))
+const sl = (n: number) => new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 3 }).format(n)
 const blank = (): Line => ({ id_vat_tu: null, id_thiet_bi: null, ten: '', dvt: '', so_luong: '1', don_gia: '0', nha_cung_cap: '' })
 
 async function get(url: string) {
@@ -106,6 +108,10 @@ export default function ProposalForm({ kind: kindIn, row, onClose, onSaved }: { 
   const [busy, setBusy] = useState(false)
   const [loading, setLoading] = useState(isEdit)
   const [error, setError] = useState('')
+  // Super Admin sửa đề xuất đã duyệt: bắt buộc lý do, xem trước điều chỉnh kho rồi mới lưu
+  const approved = isEdit && row?.trang_thai === 'Đã duyệt'
+  const [lyDo, setLyDo] = useState('')
+  const [plan, setPlan] = useState<DongKeHoach[] | null>(null)
   const bodyRef = useRef<HTMLDivElement>(null)
   const [fresh, setFresh] = useState<null | { line: number; ten: string; dvt: string; nhom: string; busy: boolean; err: string }>(null)
 
@@ -189,8 +195,11 @@ export default function ProposalForm({ kind: kindIn, row, onClose, onSaved }: { 
     } catch (e: any) { setFresh((f) => (f ? { ...f, busy: false, err: e.message } : f)) }
   }
 
+  useEffect(() => { setPlan(null) }, [lines, kind])
+
   const save = async () => {
     setError('')
+    if (approved && !lyDo.trim()) return setError('Nhập lý do sửa đề xuất đã duyệt')
     if (!who) return setError('Chọn người đề xuất')
     const clean = lines.filter((l) => l.id_vat_tu || l.id_thiet_bi || l.ten.trim())
     if (!clean.length) return setError(`Thêm ít nhất một ${word}`)
@@ -200,9 +209,11 @@ export default function ProposalForm({ kind: kindIn, row, onClose, onSaved }: { 
       const r = await fetch('/api/de_xuat/luu', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
         id: isEdit ? row!.id : undefined, loai_de_xuat: kind, ngay_de_xuat: date, id_nguoi_de_xuat: who, muc_dich_ly_do: purpose, ghi_chu: note,
         lines: clean.map((l) => ({ ...l, so_luong: Number(l.so_luong), don_gia: Number(l.don_gia || 0) })),
+        ...(approved ? { ly_do_sua: lyDo, xem_truoc: !plan } : {}),
       }) })
       const j = await r.json().catch(() => ({ success: false, error: 'Lỗi mạng' }))
       if (!j.success) throw new Error(j.error || 'Không lưu được')
+      if (approved && !plan) { setPlan(j.data.ke_hoach ?? []); setBusy(false); return }
       onSaved(j.data.id)
     } catch (e: any) { setError(e.message); setBusy(false) }
   }
@@ -279,12 +290,29 @@ export default function ProposalForm({ kind: kindIn, row, onClose, onSaved }: { 
               {kind === 'MUA_VAT_TU' && <button type="button" className="btn-secondary !border-blue-300 !text-blue-700" onClick={() => openNew(-1)} title="Vật tư chưa có trong danh mục kho"><Plus className="h-4 w-4" />Vật tư mới (chưa có trong kho)</button>}
               <span className="ml-auto text-[14px] text-ink-soft">Tổng cộng: <b className="text-[18px] text-[#e11d2e] tabular-nums">{vnd(total)} đ</b></span>
             </div>
+            {approved && (
+              <div className="mt-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2">
+                <p className="text-[13px] font-semibold text-amber-800">Đề xuất đã duyệt. Khi lưu, kho được điều chỉnh theo chênh lệch số lượng và đơn giá trên phiếu nhập được cập nhật. Không giảm được phần hàng đã xuất.</p>
+                <label className="mt-2 block"><span className="label">Lý do sửa <b className="text-red-500">*</b></span>
+                  <textarea className="input" rows={2} value={lyDo} onChange={(e) => setLyDo(e.target.value)} maxLength={500} /></label>
+                {plan && (dongThayDoi(plan).length ? (
+                  <table className="mt-2 w-full text-[13px]">
+                    <thead><tr className="text-left text-ink-soft"><th className="py-1">Vật tư</th><th className="text-right">Theo đề xuất</th><th className="text-right">Mới</th><th className="text-right">Kho</th><th className="text-right">Tồn sau</th></tr></thead>
+                    <tbody>{dongThayDoi(plan).map((d) => (
+                      <tr key={d.id_vat_tu} className={d.chan ? 'text-red-700 font-semibold' : ''}>
+                        <td className="py-1">{d.ten ?? d.id_vat_tu}</td><td className="text-right tabular-nums">{sl(d.cu)}</td><td className="text-right tabular-nums">{sl(d.moi)}</td>
+                        <td className="text-right tabular-nums">{d.chenh_lech > 0 ? `Nhập +${sl(d.chenh_lech)}` : `Xuất −${sl(-d.chenh_lech)}`}</td>
+                        <td className="text-right tabular-nums">{d.chan ? `Không đủ (tồn ${sl(d.ton)})` : `${sl(d.ton_sau)} ${d.dvt ?? ''}`}</td>
+                      </tr>))}</tbody>
+                  </table>) : <p className="mt-2 text-[13px] text-ink-soft">Số lượng không đổi, kho không có phiếu điều chỉnh.</p>)}
+              </div>
+            )}
             {error && <p role="alert" className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">{error}</p>}
           </div>
 
           <div className="flex justify-end gap-2 border-t border-navy-200 bg-navy-50 px-4 py-2.5 lg:px-5 lg:py-3">
             <button type="button" className="btn-secondary h-11 flex-1 sm:flex-none lg:h-9" onClick={onClose}>Hủy</button>
-            <button type="button" className="btn-primary h-11 flex-1 sm:min-w-[110px] sm:flex-none lg:h-9" disabled={busy || loading} onClick={save}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Lưu & đóng'}</button>
+            <button type="button" className="btn-primary h-11 flex-1 sm:min-w-[110px] sm:flex-none lg:h-9" disabled={busy || loading || !!plan?.some((d) => d.chan)} onClick={save}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : approved ? (plan ? 'Xác nhận lưu' : 'Xem điều chỉnh kho') : 'Lưu & đóng'}</button>
           </div>
         </div>
       </div>

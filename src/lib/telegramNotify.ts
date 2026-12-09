@@ -160,6 +160,16 @@ export async function notifyKho(loai: 'NHAP' | 'XUAT', id: string, qty: number, 
   try { return await sendTelegram(khoMessage(loai, id, qty, by, ghi), fetchImpl) } catch (e: any) { return { ok: false as const, error: String(e?.message ?? e) } }
 }
 
+/** Đề xuất đã duyệt bị Super Admin sửa hoặc hủy duyệt. Không có số tiền. */
+export function suaDeXuatMessage(loai: 'sua' | 'huy', id: string, by: string, ly_do: string, kho: string): string {
+  const head = loai === 'sua' ? '✏️ <b>Sửa đề xuất đã duyệt</b>' : '↩️ <b>Hủy duyệt đề xuất</b>'
+  return [`${head} ${escHtml(id)}`, `Lý do: ${escHtml(cut(ly_do, 200))}`, `Kho: ${escHtml(cut(kho, 300))}`, `Người thực hiện: ${escHtml(by)}`].join('\n')
+}
+
+export async function notifySuaDeXuat(loai: 'sua' | 'huy', id: string, by: string, ly_do: string, kho: string, fetchImpl?: typeof fetch) {
+  try { return await sendTelegram(suaDeXuatMessage(loai, id, by, ly_do, kho), fetchImpl) } catch (e: any) { return { ok: false as const, error: String(e?.message ?? e) } }
+}
+
 export interface DongTraCuu { id: string; noi_dung: string | null; trang_thai: string | null; nguoi: string | null }
 
 /** Danh sách việc trả về cho lệnh tra cứu. Tối đa 20 dòng, ghi số còn lại. */

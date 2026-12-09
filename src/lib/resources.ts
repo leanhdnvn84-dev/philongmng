@@ -335,6 +335,11 @@ export const RESOURCES: Resource[] = [
     actions: [
       { key: 'duyet', label: 'Duyệt', perm: 'approve', confirm: 'Duyệt đề xuất này? Đề xuất mua vật tư sẽ tự nhập kho.', show: (r) => r.trang_thai !== APPROVED },
       { key: 'tu_choi', label: 'Từ chối', perm: 'approve', fields: [{ name: 'ly_do', label: 'Lý do', type: 'textarea', required: true }], show: (r) => r.trang_thai === 'Chờ duyệt' || r.trang_thai === 'Chờ duyệt cấp 2' },
+      {
+        key: 'huy_duyet', label: 'Hủy duyệt', perm: 'approve', adminOnly: true, show: (r) => r.trang_thai === APPROVED,
+        confirm: 'Hủy duyệt đề xuất này? Hàng đã nhập theo đề xuất sẽ được xuất điều chỉnh và đề xuất về "Chờ duyệt". Không hủy được nếu hàng đã xuất khỏi kho.',
+        fields: [{ name: 'ly_do', label: 'Lý do hủy duyệt', type: 'textarea', required: true }],
+      },
     ],
   },
   {

@@ -3,7 +3,8 @@ import { supabaseAdmin } from '@/lib/supabase/admin'
 import { guard, ok, fail } from '@/lib/http'
 import { PROPOSAL_KINDS } from '@/lib/resources'
 import { audit } from '@/lib/crud'
-import { notifyCreated } from '@/lib/telegramNotify'
+import { notifyCreated, notifySuaDeXuat } from '@/lib/telegramNotify'
+import { loiDeXuatSua, tomTatKeHoach, type DongKeHoach } from '@/lib/deXuatSua'
 
 export const dynamic = 'force-dynamic'
 const ID = /^[A-Za-z0-9_.-]{1,64}$/
@@ -27,12 +28,19 @@ export async function POST(req: NextRequest) {
   const raw = Array.isArray(body.lines) ? body.lines.slice(0, 100) : []
   if (!raw.length) return fail('Thêm ít nhất một dòng')
 
-  let existing: any = null
+  let existing: any = null, daDuyet = false
+  const lyDoSua = txt(body.ly_do_sua, 500)
   if (editId) {
     if (!ID.test(editId)) return fail('Mã không hợp lệ')
     const { data } = await db.from('de_xuat').select('id, trang_thai, loai_de_xuat').eq('id', editId).maybeSingle()
     existing = data; if (!existing) return fail('Không tìm thấy đề xuất', 404)
-    if (existing.trang_thai === 'Đã duyệt') return fail('Đề xuất đã duyệt, không thể sửa')
+    if (existing.trang_thai === 'Đã duyệt') {
+      // chỉ Super Admin sửa được đề xuất đã duyệt; kho được điều chỉnh theo chênh lệch trong cùng giao dịch
+      if (!auth.superAdmin) return fail('Đề xuất đã duyệt, chỉ Super Admin được sửa', 403)
+      if (kind !== existing.loai_de_xuat) return fail('Không đổi được loại của đề xuất đã duyệt')
+      if (!lyDoSua) return fail('Nhập lý do sửa')
+      daDuyet = true
+    }
   }
 
   // resolve catalogue names / units
@@ -61,6 +69,22 @@ export async function POST(req: NextRequest) {
     noi_dung: lines.map((l) => l.ten).join(', ').slice(0, 500), muc_dich_ly_do: txt(body.muc_dich_ly_do, 1000) || null, ghi_chu: txt(body.ghi_chu, 1000) || null,
   }
   if (!head.ngay_de_xuat) delete (head as any).ngay_de_xuat
+
+  if (daDuyet) {
+    const { loai_de_xuat: _bo, ...dau } = head
+    const { data, error } = await db.rpc('sua_de_xuat_da_duyet', { p_id: editId, p_head: dau, p_lines: lines, p_nguoi: auth.name, p_ly_do: lyDoSua, p_thu: !!body.xem_truoc })
+    if (error) {
+      const msg = loiDeXuatSua(error.message, (v) => vtMap.get(v)?.ten_vat_tu)
+      if (!msg) console.error('[de_xuat/luu] sửa sau duyệt', error)
+      return fail(msg ?? 'Không lưu được đề xuất', msg ? 409 : 500)
+    }
+    const ke_hoach = ((data as any)?.ke_hoach ?? []) as DongKeHoach[]
+    if (body.xem_truoc) return ok({ data: { id: editId, ke_hoach } })
+    const kho = tomTatKeHoach(ke_hoach)
+    await audit(auth, 'de_xuat', editId, 'update_after_approval', { ly_do: lyDoSua, lines: lines.length, ke_hoach })
+    await notifySuaDeXuat('sua', editId!, auth.name, lyDoSua, kho)
+    return ok({ data: { id: editId, ke_hoach } })
+  }
 
   let id = editId
   if (!editId) {
