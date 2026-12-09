@@ -29,10 +29,10 @@ const ICONS: Record<string, string> = {
 // icon + one-line hint for each menu entry (shown in the dropdown cards)
 const META: Record<string, [LucideIcon, string]> = {
   'Công việc': [ClipboardCheck, 'Giao việc, theo dõi hạn'], 'Công việc hằng ngày': [CalendarClock, 'Việc lặp lại mỗi ngày'], 'Khách ra/vào': [Users, 'Đăng ký và theo dõi khách'],
-  'Báo cáo tiến độ': [BarChart3, 'Tiến độ theo giai đoạn'], 'Báo cáo công việc': [FileText, 'Thống kê theo nhân sự'],
+  'Tiến độ công trình': [BarChart3, 'Tiến độ theo giai đoạn của từng công việc'], 'Báo cáo công việc': [FileText, 'Thống kê theo nhân sự'],
   'Nhật ký bảo trì': [Wrench, 'Việc đã bảo trì'], 'Kế hoạch bảo trì': [CalendarDays, 'Lịch và chu kỳ sắp tới'],
   'Đề xuất mua vật tư': [ShoppingCart, 'Phiếu mua vật tư'], 'Đề xuất mua thiết bị': [MonitorSmartphone, 'Phiếu mua thiết bị'], 'Đề xuất bảo trì': [Hammer, 'Phiếu sửa chữa, bảo trì'],
-  'Đề xuất thanh lý': [Trash2, 'Phiếu thanh lý thiết bị'], 'Lịch sử in phiếu': [Printer, 'Các lần in phiếu đề xuất'], 'Lịch tổng': [CalendarDays, 'Hạn việc, bảo trì, khách hẹn, hợp đồng'], 'Mặt bằng cho thuê': [Building2, 'Tòa nhà, tầng, khách thuê, hợp đồng'], 'Thùng rác': [Trash2, 'Khôi phục bản ghi đã xóa trong 30 ngày'], 'Báo cáo': [BarChart3, 'Công việc, tiến độ và tháng trong một menu'],
+  'Đề xuất thanh lý': [Trash2, 'Phiếu thanh lý thiết bị'], 'Lịch sử in phiếu': [Printer, 'Các lần in phiếu đề xuất'], 'Lịch tổng': [CalendarDays, 'Hạn việc, bảo trì, khách hẹn, hợp đồng'], 'Mặt bằng cho thuê': [Building2, 'Tòa nhà, tầng, khách thuê, hợp đồng'], 'Thùng rác': [Trash2, 'Khôi phục bản ghi đã xóa trong 30 ngày'], 'Báo cáo': [BarChart3, 'Báo cáo công việc và báo cáo tháng'],
   'Kho vật tư': [Boxes, 'Tồn kho và cảnh báo'], 'Lịch sử nhập xuất': [ArrowLeftRight, 'Phiếu nhập, xuất kho'], 'Thiết bị đang dùng': [Monitor, 'Thiết bị đã bàn giao'],
   'Kho thiết bị': [Warehouse, 'Thiết bị trong kho'], 'Tất cả thiết bị': [LayoutGrid, 'Toàn bộ thiết bị'], 'Thu hồi / thanh lý': [Undo2, 'Thu hồi và thanh lý'], 'Lịch sử chuyển': [Repeat, 'Chuyển khu vực, người dùng'],
   'Toà nhà': [Building2, 'Thông tin toà nhà'], 'Tầng / khu cho thuê': [Layers, 'Diện tích và tình trạng'], 'Khách đang thuê': [KeyRound, 'Hợp đồng đang hiệu lực'], 'Khách hàng tiềm năng': [UserPlus, 'Khách quan tâm thuê'], 'Tiền điện': [Zap, 'Chốt điện theo kỳ'],

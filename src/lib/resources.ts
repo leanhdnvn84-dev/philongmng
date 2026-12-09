@@ -91,7 +91,7 @@ export const MODULE_INFO: { key: string; label: string; group: string; pages: st
   { key: 'CONG_VIEC', label: 'Công việc', group: 'Công việc', pages: 'Danh sách công việc, ghi nhận tiến độ' },
   { key: 'CVHN', label: 'Công việc hằng ngày', group: 'Công việc', pages: 'Công việc hằng ngày' },
   { key: 'KHACH_RA_VAO', label: 'Khách ra/vào', group: 'Công việc', pages: 'Đăng ký khách, check-in/out' },
-  { key: 'BAO_CAO', label: 'Báo cáo', group: 'Công việc', pages: 'Báo cáo tiến độ, báo cáo công việc' },
+  { key: 'BAO_CAO', label: 'Báo cáo', group: 'Công việc', pages: 'Tiến độ công trình, báo cáo công việc, báo cáo tháng' },
   { key: 'BAO_TRI', label: 'Bảo trì', group: 'Bảo trì', pages: 'Nhật ký bảo trì, kế hoạch bảo trì' },
   { key: 'DE_XUAT', label: 'Đề xuất', group: 'Đề xuất', pages: 'Mua vật tư, mua thiết bị, bảo trì, thanh lý, lịch sử in', approve: 'Duyệt / từ chối đề xuất' },
   { key: 'THIET_BI', label: 'Thiết bị', group: 'Thiết bị & kho', pages: 'Đang dùng, kho thiết bị, tất cả, lịch sử chuyển' },
@@ -888,6 +888,7 @@ export interface NavItem { label: string; href: string; resource?: string; modul
 export const NAV: { group: string; items: NavItem[] }[] = [
   { group: 'Công việc', items: [
     { label: 'Công việc', href: '/cong_viec', resource: 'cong_viec', module: 'CONG_VIEC' },
+    { label: 'Tiến độ công trình', href: '/bao-cao-tien-do', module: 'BAO_CAO' },
     { label: 'Công việc hằng ngày', href: '/cong_viec_hang_ngay', resource: 'cong_viec_hang_ngay', module: 'CVHN' },
     { label: 'Khách ra/vào', href: '/khach_ra_vao', resource: 'khach_ra_vao', module: 'KHACH_RA_VAO' },
     { label: 'Báo cáo', href: '/bao-cao-cong-viec', module: 'BAO_CAO' },

@@ -1,9 +1,8 @@
 import Link from 'next/link'
 
-/** Một menu báo cáo, ba tab: Công việc, Tiến độ, Tháng. Mỗi trang vẫn có đường dẫn riêng. */
+/** Một menu báo cáo, hai tab: Công việc, Tháng. Tiến độ công trình là menu riêng trong nhóm Công việc. */
 const TABS = [
   { href: '/bao-cao-cong-viec', label: 'Công việc' },
-  { href: '/bao-cao-tien-do', label: 'Tiến độ' },
   { href: '/bao-cao-thang', label: 'Tháng' },
 ]
 
