@@ -9,6 +9,10 @@
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
   "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "philong" }],
   "observability": { "enabled": true },
+  // Bản sao Cloudflare D1 (binding "DB"): chép toàn bộ dữ liệu từ Supabase mỗi đêm 01:00 (src/lib/d1Mirror.ts).
+  // Gắn ở đây, không gắn trên Dashboard: mỗi lần deploy wrangler ghi đè binding theo file này.
+  // Bỏ chú thích và điền database_id sau khi tạo database D1 trong Cloudflare.
+  // "d1_databases": [{ "binding": "DB", "database_name": "philong", "database_id": "<database_id>" }],
   // biến/khóa nhập trong Cloudflare Dashboard được giữ nguyên mỗi lần deploy
   "keep_vars": true,
   // Sao lưu 01:00 và email cảnh báo 08:00 (giờ VN). Chỉ thực sự chạy khi biến CRON_ENABLED = "1" (xem cloudflare/worker.js).
