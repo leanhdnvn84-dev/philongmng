@@ -2,11 +2,12 @@ import 'server-only'
 import { supabaseAdmin } from '@/lib/supabase/admin'
 import { todayVN } from '@/lib/crud'
 import { sendTelegram, escHtml } from '@/lib/telegram'
+import { catChu } from '@/lib/format'
 
 /** Các thông báo Telegram của Giai đoạn 1: đổi trạng thái công việc và tóm tắt việc quá hạn. */
 
 const dmy = (iso?: string | null) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '—')
-const cut = (s: unknown, n = 90) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t }
+const cut = (s: unknown, n = 90) => catChu(s, n)
 
 export interface StatusChange { id: string; noi_dung?: string | null; before?: string | null; after: string; by: string; deadline?: string | null; label?: string }
 

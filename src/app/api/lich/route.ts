@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabase/admin'
 import { getAuth, can } from '@/lib/auth'
+import { catChu } from '@/lib/format'
 
 export const dynamic = 'force-dynamic'
 
 /** One month of dated things from every module the user may see: work deadlines, maintenance due, booked visitors, leases ending. */
 type Ev = { date: string; kind: 'viec' | 'bao_tri' | 'khach' | 'hop_dong'; title: string; sub: string; href: string; done?: boolean; late?: boolean }
-const cut = (s: unknown, n = 90) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t }
+const cut = (s: unknown, n = 90) => catChu(s, n)
 
 export async function GET(req: NextRequest) {
   const auth = await getAuth().catch(() => null)

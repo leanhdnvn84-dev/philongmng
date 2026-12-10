@@ -7,6 +7,7 @@ import { escHtml } from '@/lib/telegram'
 import { todayVN } from '@/lib/crud'
 import { danhSachMessage, type DongTraCuu } from '@/lib/telegramNotify'
 import { parseCommand, confirmCode, parseKhoArgs, parseTuChoiArgs, hasAmount, bangTheoMa, parseNgay, tuKhoa } from '@/lib/telegramCommands'
+import { catChu } from '@/lib/format'
 
 /**
  * Lệnh Telegram trong nhóm chung. Mọi thao tác ghi đều đi qua runAction (cùng quyền, ngưỡng và kiểm tra như trên web)
@@ -17,7 +18,7 @@ import { parseCommand, confirmCode, parseKhoArgs, parseTuChoiArgs, hasAmount, ba
 const botToken = () => process.env.TELEGRAM_BOT_TOKEN
 const groupChat = () => process.env.TELEGRAM_CHAT_ID
 const XAC_NHAN_PHUT = 10
-const cut = (s: unknown, n = 90) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t }
+const cut = (s: unknown, n = 90) => catChu(s, n)
 
 export async function telegramApi(method: string, body: Record<string, unknown>, fetchImpl: typeof fetch = fetch): Promise<any> {
   const token = botToken()

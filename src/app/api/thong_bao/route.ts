@@ -2,13 +2,14 @@ import { NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabase/admin'
 import { getAuth, can } from '@/lib/auth'
 import { todayVN } from '@/lib/crud'
+import { catChu } from '@/lib/format'
 
 export const dynamic = 'force-dynamic'
 
 /** Bell in the top bar: what needs this user's attention right now, worked out from live data (nothing is stored). */
 type Note = { key: string; title: string; count: number; tone: 'red' | 'amber' | 'blue'; href: string; lines: string[] }
 const dmy = (iso?: string | null) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : '')
-const cut = (s: unknown, n = 70) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t }
+const cut = (s: unknown, n = 70) => catChu(s, n)
 const addDays = (iso: string, n: number) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10) }
 
 export async function GET() {
