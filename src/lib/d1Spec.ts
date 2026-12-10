@@ -51,6 +51,9 @@ export const D1_TABLES: Record<string, string> = {
 }
 
 /** khóa chính của các bảng không dùng cột id */
+/** bảng phiên/bảo mật chưa chép sang D1: khi chạy trên D1 vẫn đọc/ghi ở Supabase cho tới đợt chuyển đăng nhập */
+export const D1_CHI_SUPABASE = ['legacy_auth', 'dat_lai_mat_khau', 'dang_nhap_sai', 'push_dang_ky', 'telegram_ma_lien_ket', 'telegram_xac_nhan', 'hien_dien', 'sao_luu']
+
 export const D1_PK: Record<string, string[]> = {
   cau_hinh_he_thong: ['khoa'], sys_id_sequence: ['prefix'], canh_bao_ngay: ['ma_canh_bao', 'ngay'], chat_doc: ['user_key', 'conv'], telegram_lien_ket: ['telegram_id'],
 }
