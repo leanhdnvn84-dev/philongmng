@@ -3,7 +3,7 @@ import { describe, it, expect, vi } from 'vitest'
 vi.mock('server-only', () => ({}))
 vi.mock('@/lib/supabase/admin', () => ({ supabaseAdmin: () => ({}) }))
 vi.mock('@/lib/crud', () => ({ todayVN: () => '2026-12-08' }))
-import { statusMessage, overdueMessage, notifyStatusChange, morningSummaryMessage, createdMessage, khoMessage, danhSachMessage } from './telegramNotify'
+import { statusMessage, notifyStatusChange, morningSummaryMessage, createdMessage, khoMessage, danhSachMessage } from './telegramNotify'
 
 describe('thông báo Telegram', () => {
   it('tin đổi trạng thái có mã, hai trạng thái, người cập nhật và hạn', () => {
@@ -19,15 +19,6 @@ describe('thông báo Telegram', () => {
     const r = await notifyStatusChange({ id: 'CV1', before: 'A', after: 'A', by: 'x' }, f)
     expect(r).toEqual({ ok: true, skipped: true })
     expect(f).not.toHaveBeenCalled()
-  })
-
-  it('tóm tắt quá hạn: không có việc thì trả null, có việc thì liệt kê và ghi số còn lại', () => {
-    expect(overdueMessage([])).toBeNull()
-    const rows = Array.from({ length: 17 }, (_, i) => ({ id: `CV${i}`, noi_dung: 'việc', deadline: '2026-09-30', so_ngay_con_lai: -68, phu_trach: 'Thợ' }))
-    const m = overdueMessage(rows)!
-    expect(m.startsWith('⚠️ <b>Việc quá hạn: 17 mục</b>')).toBe(true)
-    expect(m).toContain('trễ 68 ngày')
-    expect(m).toContain('… và 2 mục khác')
   })
 
   it('tóm tắt buổi sáng: không có việc thì null; có thì chia ba nhóm', () => {

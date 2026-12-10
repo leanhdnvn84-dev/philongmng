@@ -24,19 +24,6 @@ export async function notifyStatusChange(c: StatusChange, fetchImpl?: typeof fet
   try { return await sendTelegram(statusMessage(c), fetchImpl) } catch (e: any) { return { ok: false as const, error: String(e?.message ?? e) } }
 }
 
-export interface OverdueRow { id: string; noi_dung: string | null; deadline: string | null; so_ngay_con_lai: number | null; phu_trach: string | null }
-
-const LIST_LIMIT = 15
-
-/** Tin tóm tắt việc quá hạn. Trả về null khi không có việc nào quá hạn (không gửi tin rỗng). */
-export function overdueMessage(rows: OverdueRow[], day = todayVN()): string | null {
-  if (!rows.length) return null
-  const lines = rows.slice(0, LIST_LIMIT).map((r) =>
-    `• <b>${escHtml(r.id)}</b> · ${escHtml(cut(r.noi_dung))} · hạn ${dmy(r.deadline)} (trễ ${Math.abs(r.so_ngay_con_lai ?? 0)} ngày) · ${escHtml(r.phu_trach || 'Chưa giao')}`)
-  const more = rows.length > LIST_LIMIT ? `\n… và ${rows.length - LIST_LIMIT} mục khác trong hệ thống` : ''
-  return [`⚠️ <b>Việc quá hạn: ${rows.length} mục</b> · ngày ${dmy(day)}`, ...lines].join('\n') + more
-}
-
 export interface MorningRow { id: string; noi_dung: string | null; deadline: string | null; so_ngay_con_lai: number | null; phu_trach: string | null }
 
 const SECTION_LIMIT = 10
