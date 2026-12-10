@@ -6,7 +6,7 @@ import { runAction, ActionError } from '@/lib/actions'
 import { escHtml } from '@/lib/telegram'
 import { todayVN } from '@/lib/crud'
 import { danhSachMessage, type DongTraCuu } from '@/lib/telegramNotify'
-import { parseCommand, linkCode, confirmCode, parseKhoArgs, parseTuChoiArgs, hasAmount, bangTheoMa, parseNgay, tuKhoa } from '@/lib/telegramCommands'
+import { parseCommand, confirmCode, parseKhoArgs, parseTuChoiArgs, hasAmount, bangTheoMa, parseNgay, tuKhoa } from '@/lib/telegramCommands'
 
 /**
  * Lệnh Telegram trong nhóm chung. Mọi thao tác ghi đều đi qua runAction (cùng quyền, ngưỡng và kiểm tra như trên web)
