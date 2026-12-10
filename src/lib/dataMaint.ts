@@ -4,6 +4,7 @@ import { AuthContext } from '@/lib/auth'
 import { audit, todayVN } from '@/lib/crud'
 import { BACKUP_TABLES, KEY_OF, fetchAll } from '@/lib/backup'
 import { catChu } from '@/lib/format'
+import { soVN } from '@/lib/format'
 
 /* "Bảo trì dữ liệu": every cross-table rule of the system in one place.
  * A check scans live data and lists the rows that break the rule. Depending on its mode it can then
@@ -45,7 +46,7 @@ const keyOf = (s: unknown) => nfc(s).toLowerCase().replace(/\s+/g, ' ')
 const list = (v: unknown) => String(v ?? '').split(/\s*,\s*/).map((x) => x.trim()).filter(Boolean)
 const isDone = (s: unknown) => /^hoàn thành$/i.test(nfc(s))
 const vnDate = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }) : null)
-const n0 = (n: number) => new Intl.NumberFormat('vi-VN').format(n)
+const n0 = soVN
 const cut = (s: unknown, n = 70) => catChu(s, n)
 const WORK = [{ t: 'cong_viec', href: '/cong_viec' }, { t: 'cong_viec_hang_ngay', href: '/cong_viec_hang_ngay' }]
 const KEEP = '__giu__', NOTE = '__ghichu__'

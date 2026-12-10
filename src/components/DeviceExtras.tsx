@@ -3,10 +3,11 @@ import { useEffect, useState } from 'react'
 import QRCode from 'qrcode'
 import { Wrench, QrCode, Printer, X } from 'lucide-react'
 import Portal from '@/components/Portal'
+import { soVN } from '@/lib/format'
 
 /** Device view: maintenance done on this machine (with cost) + its QR label. */
 type Log = { id: string; ngay_thuc_hien: string; noi_dung_thuc_hien: string | null; ket_qua: string | null; chi_phi: number | null; id_nguoi_thuc_hien: string | null; don_vi_thuc_hien: string | null }
-const money = (n: number) => new Intl.NumberFormat('vi-VN').format(n)
+const money = soVN
 const dmy = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`
 
 export function DeviceMaintenance({ id, names }: { id: string; names: Map<string, string> }) {

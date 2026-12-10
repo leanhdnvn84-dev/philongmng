@@ -1,11 +1,12 @@
 'use client'
+import { soVN } from '@/lib/format'
 
 /** 12-month stacked bars of spending: approved proposals by kind + maintenance cost. */
 export type ChartRow = { thang: string; parts: Record<string, number> }
 const COLORS: Record<string, string> = { 'Mua vật tư': '#1d4ed8', 'Mua thiết bị': '#0f766e', 'Bảo trì': '#d97706', 'Thanh lý': '#7c3aed', 'Chi phí bảo trì': '#e11d2e' }
 const color = (k: string) => COLORS[k] ?? '#64748b'
 const short = (n: number) => (n >= 1e9 ? `${(n / 1e9).toFixed(1)} tỷ` : n >= 1e6 ? `${Math.round(n / 1e6)} tr` : n >= 1e3 ? `${Math.round(n / 1e3)} k` : String(n))
-const money = (n: number) => new Intl.NumberFormat('vi-VN').format(Math.round(n))
+const money = (n: number) => soVN(Math.round(n))
 
 export function CostBars({ data, height = 150 }: { data: ChartRow[]; height?: number }) {
   const keys = Array.from(new Set(data.flatMap((d) => Object.keys(d.parts))))
