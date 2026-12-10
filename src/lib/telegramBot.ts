@@ -1,5 +1,5 @@
 import 'server-only'
-import { supabaseAdmin } from '@/lib/supabase/admin'
+import { dataDb } from '@/lib/dataDb'
 import { authForUserId, can, type AuthContext } from '@/lib/auth'
 import { getResource, type Perm } from '@/lib/resources'
 import { runAction, ActionError } from '@/lib/actions'
@@ -75,7 +75,7 @@ const HANH_DONG: Record<string, {
 }
 
 async function authOf(telegramId: number | string): Promise<AuthContext | null> {
-  const db = supabaseAdmin()
+  const db = dataDb()
   const { data } = await db.from('telegram_lien_ket').select('user_id').eq('telegram_id', String(telegramId)).maybeSingle()
   if (!data?.user_id) return null
   return authForUserId(String(data.user_id))
@@ -91,7 +91,7 @@ async function kemTen(rows: any[]): Promise<DongTraCuu[]> {
   const ids = [...new Set(rows.map((r) => r.id_nguoi_thuc_hien).filter(Boolean).map(String))]
   const names = new Map<string, string>()
   if (ids.length) {
-    const { data } = await supabaseAdmin().from('nhan_vien').select('id, ho_ten').in('id', ids)
+    const { data } = await dataDb().from('nhan_vien').select('id, ho_ten').in('id', ids)
     for (const n of (data ?? []) as any[]) names.set(String(n.id), String(n.ho_ten ?? ''))
   }
   return rows.map((r) => ({ id: r.id, noi_dung: r.noi_dung, trang_thai: r.trang_thai, nguoi: names.get(String(r.id_nguoi_thuc_hien ?? '')) ?? null }))
@@ -101,7 +101,7 @@ async function kemTen(rows: any[]): Promise<DongTraCuu[]> {
 async function hoiXacNhan(from: any, auth: AuthContext, hanh_dong: string, id: string, text: string, du_lieu: Record<string, unknown>, chatId: number | string) {
   const ma = confirmCode(rand(8))
   const het = new Date(Date.now() + XAC_NHAN_PHUT * 60_000).toISOString()
-  const { error } = await supabaseAdmin().from('telegram_xac_nhan').insert({
+  const { error } = await dataDb().from('telegram_xac_nhan').insert({
     ma, telegram_id: String(from.id), user_id: auth.userId, id_cong_viec: id, hanh_dong, het_han: het, du_lieu,
   })
   if (error) return reply('Không tạo được yêu cầu xác nhận. Thử lại sau.')
@@ -115,7 +115,7 @@ async function hoiXacNhan(from: any, auth: AuthContext, hanh_dong: string, id: s
 async function lienket(from: any, args: string) {
   const code = args.trim()
   if (!/^\d{6}$/.test(code)) return reply('Gõ <code>/lienket 6 chữ số</code>. Lấy mã trong mục Cài đặt hệ thống trên web.')
-  const db = supabaseAdmin()
+  const db = dataDb()
   const { data: ma } = await db.from('telegram_ma_lien_ket').select('user_id, het_han').eq('ma', code).maybeSingle()
   await db.from('telegram_ma_lien_ket').delete().eq('ma', code)
   if (!ma || new Date(ma.het_han).getTime() < Date.now()) return reply('Mã đã hết hạn hoặc không đúng. Tạo mã mới trên web.')
@@ -146,7 +146,7 @@ async function hoanthanh(from: any, args: string, chatId: number | string) {
   if (!id) return reply('Gõ <code>/hoanthanh MÃ</code>. Mã là CV… hoặc HN….')
   const bang = bangTheoMa(id)
   if (!can(auth, MODULE_CUA[bang], 'edit')) return reply(`Tài khoản của bạn không có quyền sửa ${TEN_CUA[bang]}.`)
-  const { data: cv } = await supabaseAdmin().from(bang).select('id, noi_dung, trang_thai').eq('id', id).maybeSingle()
+  const { data: cv } = await dataDb().from(bang).select('id, noi_dung, trang_thai').eq('id', id).maybeSingle()
   if (!cv) return reply(`Không tìm thấy ${TEN_CUA[bang]} <b>${escHtml(id)}</b>.`)
   if (cv.trang_thai === 'Hoàn thành') return reply(`<b>${escHtml(id)}</b> đã hoàn thành.`)
   return hoiXacNhan(from, auth, bang === 'cong_viec' ? 'hoan_thanh' : 'hoan_thanh_hn', id, `Xác nhận đánh dấu <b>${escHtml(id)}</b> là hoàn thành?\n${escHtml(cut(cv.noi_dung, 120))}`, {}, chatId)
@@ -158,7 +158,7 @@ async function duyet(from: any, args: string, chatId: number | string) {
   if (!can(auth, 'DE_XUAT', 'approve')) return reply('Tài khoản của bạn không có quyền duyệt đề xuất.')
   const id = args.split(/\s+/)[0]
   if (!id) return reply('Gõ <code>/duyet MÃ_ĐX</code>.')
-  const db = supabaseAdmin()
+  const db = dataDb()
   const { data: dx } = await db.from('de_xuat').select('id, trang_thai, noi_dung').eq('id', id).maybeSingle()
   if (!dx) return reply(`Không tìm thấy đề xuất <b>${escHtml(id)}</b>.`)
   if (dx.trang_thai === 'Đã duyệt' || dx.trang_thai === 'Từ chối') return reply(`<b>${escHtml(id)}</b> đã ${escHtml(dx.trang_thai.toLowerCase())}.`)
@@ -173,7 +173,7 @@ async function tuChoi(from: any, args: string, chatId: number | string) {
   if (!can(auth, 'DE_XUAT', 'approve')) return reply('Tài khoản của bạn không có quyền duyệt đề xuất.')
   const p = parseTuChoiArgs(args)
   if (!p) return reply('Gõ <code>/tuchoi MÃ_ĐX lý do</code>. Lý do là bắt buộc.')
-  const db = supabaseAdmin()
+  const db = dataDb()
   const { data: dx } = await db.from('de_xuat').select('id, trang_thai, noi_dung').eq('id', p.id).maybeSingle()
   if (!dx) return reply(`Không tìm thấy đề xuất <b>${escHtml(p.id)}</b>.`)
   if (dx.trang_thai === 'Đã duyệt' || dx.trang_thai === 'Từ chối') return reply(`<b>${escHtml(p.id)}</b> đã ${escHtml(dx.trang_thai.toLowerCase())}.`)
@@ -201,7 +201,7 @@ async function hangNgay(from: any, args: string) {
   if (!can(auth, 'CVHN', 'view')) return reply('Tài khoản của bạn không có quyền xem việc hằng ngày.')
   const day = parseNgay(args, todayVN())
   if (!day) return reply('Gõ <code>/hangngay</code> (hôm nay) hoặc <code>/hangngay 8/12</code>.')
-  const { data } = await supabaseAdmin().from('cong_viec_hang_ngay').select('id, noi_dung, trang_thai, id_nguoi_thuc_hien').eq('ngay', day).order('id').limit(200)
+  const { data } = await dataDb().from('cong_viec_hang_ngay').select('id, noi_dung, trang_thai, id_nguoi_thuc_hien').eq('ngay', day).order('id').limit(200)
   return reply(danhSachMessage(`Việc hằng ngày ${dmy(day)}`, await kemTen(data ?? [])))
 }
 
@@ -213,7 +213,7 @@ async function tim(from: any, args: string) {
   const parts: string[] = []
   for (const bang of ['cong_viec', 'cong_viec_hang_ngay'] as const) {
     if (!can(auth, MODULE_CUA[bang], 'view')) continue
-    const { data } = await supabaseAdmin().from(bang).select('id, noi_dung, trang_thai, id_nguoi_thuc_hien')
+    const { data } = await dataDb().from(bang).select('id, noi_dung, trang_thai, id_nguoi_thuc_hien')
       .or(`id.eq.${q.toUpperCase()},noi_dung.ilike.*${q}*`).order('id', { ascending: false }).limit(5)
     parts.push(danhSachMessage(bang === 'cong_viec' ? 'Công việc' : 'Việc hằng ngày', await kemTen(data ?? [])))
   }
@@ -226,7 +226,7 @@ async function xacNhan(cb: any) {
   const chat = cb.message?.chat?.id, mid = cb.message?.message_id
   const answer = (text: string) => telegramApi('answerCallbackQuery', { callback_query_id: cb.id, text: text.slice(0, 180) })
   const sua = (text: string) => telegramApi('editMessageText', { chat_id: chat, message_id: mid, text, parse_mode: 'HTML' })
-  const db = supabaseAdmin()
+  const db = dataDb()
   const { data: x } = await db.from('telegram_xac_nhan').select('*').eq('ma', ma).maybeSingle()
   if (!x || String(x.telegram_id) !== String(cb.from?.id)) return answer('Nút này không dành cho bạn')
   if (x.da_dung || new Date(x.het_han).getTime() < Date.now()) return answer('Yêu cầu đã hết hạn hoặc đã xử lý')

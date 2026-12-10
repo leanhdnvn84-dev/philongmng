@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server'
-import { supabaseAdmin } from '@/lib/supabase/admin'
+import { dataDb } from '@/lib/dataDb'
 import { guard, ok, fail, dbError } from '@/lib/http'
 import { sanitize, validate, audit } from '@/lib/crud'
 import { notifyCreated } from '@/lib/telegramNotify'
@@ -28,7 +28,7 @@ export async function GET(req: NextRequest, ctx: Ctx) {
   const g = await guard(params.resource, 'view', { skipPermission: optionsMode })
   if (g instanceof Response) return g
   const { res } = g
-  const db = supabaseAdmin()
+  const db = dataDb()
 
   if (optionsMode) {
     const { data, error } = await rangeAll(db.from(res.table).select(res.optionSelect ?? '*').order('id'), 0, 4999)
@@ -120,7 +120,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
   const bad = await validate(res, data, null, auth)
   if (bad) return fail(bad)
 
-  const db = supabaseAdmin()
+  const db = dataDb()
   let authUserId: string | null = null
   if (res.key === 'users') {
     const { data: created, error: e } = await db.auth.admin.createUser({ email: data.email, password: String(body.password), email_confirm: true, user_metadata: { doi_mat_khau: true } })

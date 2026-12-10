@@ -1,6 +1,6 @@
 import 'server-only'
 import { NextResponse } from 'next/server'
-import { supabaseAdmin } from '@/lib/supabase/admin'
+import { dataDb } from '@/lib/dataDb'
 import { getAuth, TransientAuthError, AuthContext } from '@/lib/auth'
 
 export const GROUP = '__GROUP__'
@@ -15,7 +15,7 @@ let cache: { at: number; contacts: Contact[]; names: Map<string, string>; photos
 
 export async function directory() {
   if (cache && Date.now() - cache.at < 30_000) return cache
-  const db = supabaseAdmin()
+  const db = dataDb()
   const [{ data: users }, { data: nv }, { data: roles }] = await Promise.all([
     db.from('users').select('id, ho_ten, email, id_nhan_vien, id_vai_tro, trang_thai, anh_dai_dien'),
     db.from('nhan_vien').select('id, ho_ten'),
@@ -42,13 +42,13 @@ export async function chatAuth(): Promise<{ auth: AuthContext; me: string } | Ne
     throw e
   }
   if (!auth) return NextResponse.json({ success: false, error: 'Chưa đăng nhập' }, { status: 401 })
-  const { data: u } = await supabaseAdmin().from('users').select('id, id_nhan_vien').eq('id', auth.userId).maybeSingle()
+  const { data: u } = await dataDb().from('users').select('id, id_nhan_vien').eq('id', auth.userId).maybeSingle()
   return { auth, me: u ? keyOf(u as any) : `USER:${auth.userId}` }
 }
 
 /** Last message + unread count per conversation for `me` (the team channel and every direct thread). */
 export async function summary(me: string) {
-  const db = supabaseAdmin()
+  const db = dataDb()
   const [{ data: msgs }, { data: docs }] = await Promise.all([
     db.from('tin_nhan').select('id, thoi_gian, id_nguoi_gui, id_nguoi_nhan, noi_dung')
       .or(`id_nguoi_nhan.eq.${GROUP},id_nguoi_nhan.eq.${me},id_nguoi_gui.eq.${me}`)

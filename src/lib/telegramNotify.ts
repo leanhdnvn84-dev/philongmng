@@ -1,5 +1,5 @@
 import 'server-only'
-import { supabaseAdmin } from '@/lib/supabase/admin'
+import { dataDb } from '@/lib/dataDb'
 import { todayVN } from '@/lib/crud'
 import { sendTelegram, escHtml } from '@/lib/telegram'
 import { catChu, ngayVN } from '@/lib/format'
@@ -52,7 +52,7 @@ export function morningSummaryMessage(rows: MorningRow[], day = todayVN()): stri
 /** Gửi tóm tắt buổi sáng lên Telegram. Không gửi tin rỗng. Không bao giờ ném lỗi. */
 export async function sendMorningSummary(fetchImpl?: typeof fetch): Promise<{ sent: boolean; count: number; error?: string }> {
   try {
-    const db = supabaseAdmin()
+    const db = dataDb()
     const { data: rowsDb, error } = await db.from('v_cong_viec').select('id, noi_dung, deadline, so_ngay_con_lai, id_nguoi_thuc_hien').lte('so_ngay_con_lai', 3).neq('canh_bao', 'HOÀN THÀNH').order('deadline').limit(1000)
     if (error) return { sent: false, count: 0, error: error.message }
     const { data: nv } = await db.from('nhan_vien').select('id, ho_ten').limit(2000)
@@ -103,7 +103,7 @@ export async function notifyCreated(key: string, row: Record<string, any>, by: s
     const ids = [row.id_nguoi_thuc_hien, row.id_nguoi_de_xuat, row.id_nguoi_giao].filter(Boolean).map(String)
     const names = new Map<string, string>()
     if (ids.length) {
-      const { data } = await supabaseAdmin().from('nhan_vien').select('id, ho_ten').in('id', ids)
+      const { data } = await dataDb().from('nhan_vien').select('id, ho_ten').in('id', ids)
       for (const n of (data ?? []) as any[]) names.set(String(n.id), String(n.ho_ten ?? ''))
     }
     const text = createdMessage(key, row, names, by)

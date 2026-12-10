@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server'
-import { supabaseAdmin } from '@/lib/supabase/admin'
+import { dataDb } from '@/lib/dataDb'
 import { guard, ok, fail, dbError, validId } from '@/lib/http'
 import { sanitize, validate, validateDelete, audit } from '@/lib/crud'
 import { notifyStatusChange } from '@/lib/telegramNotify'
@@ -12,7 +12,7 @@ export async function GET(_req: NextRequest, ctx: Ctx) {
   if (g instanceof Response) return g
   const { res } = g
   if (!validId(res, params.id)) return fail('Mã không hợp lệ')
-  const { data, error } = await supabaseAdmin().from(res.view ?? res.table).select('*').eq('id', params.id).maybeSingle()
+  const { data, error } = await dataDb().from(res.view ?? res.table).select('*').eq('id', params.id).maybeSingle()
   if (error) return dbError(error)
   return data ? ok({ data }) : fail('Không tìm thấy', 404)
 }
@@ -26,7 +26,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
   const body = await req.json().catch(() => null)
   if (!body || typeof body !== 'object') return fail('Dữ liệu không hợp lệ')
 
-  const db = supabaseAdmin()
+  const db = dataDb()
   const { data: existing } = await db.from(res.table).select('*').eq('id', params.id).maybeSingle()
   if (!existing) return fail('Không tìm thấy', 404)
   const locked = res.locked?.(existing)
@@ -71,7 +71,7 @@ export async function DELETE(_req: NextRequest, ctx: Ctx) {
   if (!validId(res, params.id)) return fail('Mã không hợp lệ')
   if (res.key === 'users' && params.id === auth.userId) return fail('Không thể xóa chính mình')
 
-  const db = supabaseAdmin()
+  const db = dataDb()
   const { data: existing } = await db.from(res.table).select('*').eq('id', params.id).maybeSingle()
   if (!existing) return fail('Không tìm thấy', 404)
   const bad = await validateDelete(res, existing)

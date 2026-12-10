@@ -1,5 +1,5 @@
 import 'server-only'
-import { supabaseAdmin } from '@/lib/supabase/admin'
+import { dataDb } from '@/lib/dataDb'
 import { AuthContext } from '@/lib/auth'
 import { audit, todayVN } from '@/lib/crud'
 import { BACKUP_TABLES, KEY_OF, fetchAll } from '@/lib/backup'
@@ -57,10 +57,10 @@ async function each<T>(items: T[], fn: (x: T) => Promise<unknown>, width = 12) {
   for (let i = 0; i < items.length; i += width) await Promise.all(items.slice(i, i + width).map(fn))
 }
 async function update(table: string, id: string, patch: Record<string, unknown>, keyCol = 'id') {
-  const { error } = await supabaseAdmin().from(table).update(patch).eq(keyCol, id)
+  const { error } = await dataDb().from(table).update(patch).eq(keyCol, id)
   if (error) throw new Error(`${table} ${id}: ${error.message}`)
 }
-const one = async (table: string, id: string) => (await supabaseAdmin().from(table).select('*').eq('id', id).maybeSingle()).data
+const one = async (table: string, id: string) => (await dataDb().from(table).select('*').eq('id', id).maybeSingle()).data
 
 /* name → code matching used by the mapping checks */
 const STRIP = /\b(công ty tnhh|công ty|cty|tnhh|mtv|một thành viên)\b/g
@@ -297,7 +297,7 @@ const CHECKS: Check[] = [
       const items = await CHECKS.find((x) => x.key === 'kho_trung')!.scan(c)
       if (!items.some((i) => i.id === id)) throw new Error('Phiếu này không còn là phiếu thừa, hãy quét lại')
       const row = await one('nhap_xuat_kho', id)
-      const { error } = await supabaseAdmin().from('nhap_xuat_kho').delete().eq('id', id); if (error) throw new Error(error.message)
+      const { error } = await dataDb().from('nhap_xuat_kho').delete().eq('id', id); if (error) throw new Error(error.message)
       await audit(a, 'nhap_xuat_kho', id, 'delete', { before: row, nguon: 'Bảo trì dữ liệu: phiếu nhập trùng' })
       return `Đã xóa phiếu thừa ${id}.`
     },
@@ -339,7 +339,7 @@ const CHECKS: Check[] = [
         await audit(a, 'de_xuat_chi_tiet', id, 'update', { bo_qua_nhap: true, nguon: 'Bảo trì dữ liệu' })
         return `Đã bỏ qua dòng ${l.id_de_xuat} · ${l.id_vat_tu}.`
       }
-      const { data, error } = await supabaseAdmin().rpc('kho_giao_dich', {
+      const { data, error } = await dataDb().rpc('kho_giao_dich', {
         p_vat_tu: l.id_vat_tu, p_loai: 'NHAP', p_so_luong: l.so_luong, p_ngay: c.today, p_noi_dung: `Nhập bù theo đề xuất ${l.id_de_xuat}`,
         p_nguon: 'DE_XUAT', p_chung_tu: l.id_de_xuat, p_nguoi_tao: a.name, p_don_gia: Number(l.don_gia) || 0, p_ghi_chu: 'Tạo từ Bảo trì dữ liệu',
       })
@@ -503,7 +503,7 @@ const CHECKS: Check[] = [
         ...(await c.get('nhat_ky_email_canh_bao')).filter((r) => r.ngay_gui && String(r.ngay_gui) < lim).map((r) => ({ id: `em:${r.id}`, label: `Email ${String(r.ngay_gui).slice(0, 10)} · ${cut(r.tieu_de, 50)}` }))]
     },
     fix: async (_c, a) => {
-      const lim = new Date(Date.now() - 365 * 864e5).toISOString(), db = supabaseAdmin()
+      const lim = new Date(Date.now() - 365 * 864e5).toISOString(), db = dataDb()
       const x = await db.from('lich_su_dang_nhap').delete().lt('thoi_gian', lim).select('id'), y = await db.from('nhat_ky_email_canh_bao').delete().lt('ngay_gui', lim).select('id')
       if (x.error || y.error) throw new Error((x.error ?? y.error)!.message)
       await audit(a, 'bao_tri_du_lieu', 'don_nhat_ky_cu', 'fix', { dang_nhap: x.data?.length, email: y.data?.length })
@@ -533,6 +533,6 @@ export async function saveSummary(rs: ScanResult[]) {
   // counted in checks (not rows) so 140 typed names do not flood the bell
   const s = { at: new Date().toISOString(), loi: open.filter((r) => r.level === 'loi').length, canh_bao: open.filter((r) => r.level === 'canh_bao').length,
     top: open.sort((a, b) => (a.level === 'loi' ? 0 : 1) - (b.level === 'loi' ? 0 : 1) || b.count - a.count).slice(0, 4).map((r) => `${r.title} (${r.count})`) }
-  await supabaseAdmin().from('cau_hinh_he_thong').upsert({ khoa: SUMMARY_KEY, gia_tri: JSON.stringify(s), nguoi_sua: 'Hệ thống', updated_at: new Date().toISOString() }, { onConflict: 'khoa' })
+  await dataDb().from('cau_hinh_he_thong').upsert({ khoa: SUMMARY_KEY, gia_tri: JSON.stringify(s), nguoi_sua: 'Hệ thống', updated_at: new Date().toISOString() }, { onConflict: 'khoa' })
   return s
 }

@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server'
 import { guard, ok, fail } from '@/lib/http'
-import { supabaseAdmin } from '@/lib/supabase/admin'
+import { dataDb } from '@/lib/dataDb'
 import { uploadToDrive, driveConfigured } from '@/lib/driveUpload'
 import { audit } from '@/lib/crud'
 
@@ -19,7 +19,7 @@ export async function GET(req: NextRequest) {
   const bang = req.nextUrl.searchParams.get('bang') ?? '', id = req.nextUrl.searchParams.get('id') ?? ''
   if (!target(bang, id)) return fail('Không hợp lệ')
   const g = await guard(bang, 'view'); if (g instanceof Response) return g
-  const { data, error } = await supabaseAdmin().from('tep_dinh_kem').select('id, ten, mime, kich_thuoc, file_id, nguoi_tai, created_at').eq('bang', bang).eq('id_ban_ghi', id).order('created_at', { ascending: false }).limit(100)
+  const { data, error } = await dataDb().from('tep_dinh_kem').select('id, ten, mime, kich_thuoc, file_id, nguoi_tai, created_at').eq('bang', bang).eq('id_ban_ghi', id).order('created_at', { ascending: false }).limit(100)
   if (error) return fail('Lỗi cơ sở dữ liệu', 500)
   return ok({ data })
 }
@@ -36,7 +36,7 @@ export async function POST(req: NextRequest) {
   if (!TYPES.test(file.type || '')) return fail('Chỉ nhận ảnh, PDF, Word, Excel hoặc tệp văn bản')
   if (file.size > MAX) return fail('Tệp quá lớn (tối đa 4 MB)')
   const name = String(file.name || 'tep').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '_').slice(0, 150)
-  const db = supabaseAdmin()
+  const db = dataDb()
   const { data: row } = await db.from(g.res.table).select('id').eq('id', id).maybeSingle()
   if (!row) return fail('Không tìm thấy bản ghi', 404)
   try {
@@ -52,7 +52,7 @@ export async function POST(req: NextRequest) {
 export async function DELETE(req: NextRequest) {
   const fid = req.nextUrl.searchParams.get('id') ?? ''
   if (!/^[0-9a-f-]{36}$/.test(fid)) return fail('Không hợp lệ')
-  const db = supabaseAdmin()
+  const db = dataDb()
   const { data: f } = await db.from('tep_dinh_kem').select('id, bang, id_ban_ghi, ten').eq('id', fid).maybeSingle()
   if (!f) return fail('Không tìm thấy tệp', 404)
   const g = await guard(f.bang, 'edit'); if (g instanceof Response) return g

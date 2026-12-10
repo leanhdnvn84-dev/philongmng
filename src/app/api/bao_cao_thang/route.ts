@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { supabaseAdmin } from '@/lib/supabase/admin'
+import { dataDb } from '@/lib/dataDb'
 import { getAuth, can } from '@/lib/auth'
 import { PROPOSAL_KINDS } from '@/lib/resources'
 
@@ -37,7 +37,7 @@ export async function GET(req: NextRequest) {
   const to = monthEnd(y, m)
   const from7 = from.slice(0, 7), to7 = to.slice(0, 7)
   const person = nguoi || null
-  const db = supabaseAdmin()
+  const db = dataDb()
   const canDx = can(auth, 'DE_XUAT', 'view'), canBt = can(auth, 'BAO_TRI', 'view')
 
   const out: Record<string, any> = { thang: mm ? ymKey(y, m) : null, nam: mm ? null : y, nguoi: null, tu: from, den: to }

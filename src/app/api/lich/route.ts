@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { supabaseAdmin } from '@/lib/supabase/admin'
+import { dataDb } from '@/lib/dataDb'
 import { getAuth, can } from '@/lib/auth'
 import { catChu } from '@/lib/format'
 
@@ -15,7 +15,7 @@ export async function GET(req: NextRequest) {
   const m = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(req.nextUrl.searchParams.get('thang') ?? '')
   if (!m) return NextResponse.json({ success: false, error: 'Tháng không hợp lệ' }, { status: 400 })
   const from = `${m[1]}-${m[2]}-01`, to = `${m[1]}-${m[2]}-${String(new Date(Number(m[1]), Number(m[2]), 0).getDate()).padStart(2, '0')}`
-  const db = supabaseAdmin(), out: Ev[] = [], jobs: Promise<void>[] = []
+  const db = dataDb(), out: Ev[] = [], jobs: Promise<void>[] = []
   const { data: nvs } = await db.from('nhan_vien').select('id, ho_ten').limit(2000)
   const nv = new Map((nvs ?? []).map((r: any) => [r.id, r.ho_ten as string]))
 

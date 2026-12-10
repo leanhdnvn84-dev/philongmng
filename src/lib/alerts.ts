@@ -1,5 +1,6 @@
 import 'server-only'
 import { supabaseAdmin } from '@/lib/supabase/admin'
+import { dataDb } from '@/lib/dataDb'
 import { ALERT_CODES } from '@/lib/resources'
 import { todayVN } from '@/lib/crud'
 import { driveConfigured, sendMailViaScript } from '@/lib/driveUpload'
@@ -17,7 +18,7 @@ const cut = (s: unknown, n = 110) => catChu(s, n)
 const vnd = (n: unknown) => new Intl.NumberFormat('vi-VN').format(Number(n))
 
 async function staffNames() {
-  const { data } = await supabaseAdmin().from('nhan_vien').select('id, ho_ten').limit(2000)
+  const { data } = await dataDb().from('nhan_vien').select('id, ho_ten').limit(2000)
   return new Map((data ?? []).map((r: any) => [r.id, r.ho_ten as string]))
 }
 
@@ -25,7 +26,7 @@ const who = (r: any) => ({ th: r.id_nguoi_thuc_hien, lc: r.nguoi_lam_cung, giao:
 
 const RULES: Record<string, (cfg: { days: number }) => Promise<Found>> = {
   async CONG_VIEC_QUA_HAN() {
-    const [{ data }, nv] = await Promise.all([supabaseAdmin().from('v_cong_viec').select('id,noi_dung,deadline,so_ngay_con_lai,id_nguoi_thuc_hien,id_nguoi_giao,nguoi_lam_cung').eq('canh_bao', 'QUÁ HẠN').order('deadline').limit(500), staffNames()])
+    const [{ data }, nv] = await Promise.all([dataDb().from('v_cong_viec').select('id,noi_dung,deadline,so_ngay_con_lai,id_nguoi_thuc_hien,id_nguoi_giao,nguoi_lam_cung').eq('canh_bao', 'QUÁ HẠN').order('deadline').limit(500), staffNames()])
     return { module: 'CONG_VIEC', items: (data ?? []).map((r: any) => ({
       id: r.id, days: r.so_ngay_con_lai, staff: who(r),
       line: `${r.id} · ${cut(r.noi_dung)} · hạn ${dmy(r.deadline)} (trễ ${Math.abs(r.so_ngay_con_lai ?? 0)} ngày) · ${nv.get(r.id_nguoi_thuc_hien) ?? 'chưa giao'}`,
@@ -34,7 +35,7 @@ const RULES: Record<string, (cfg: { days: number }) => Promise<Found>> = {
   },
   async CONG_VIEC_CU_CHUA_XONG() {
     const old = addDays(todayVN(), -30)
-    const [{ data }, nv] = await Promise.all([supabaseAdmin().from('v_cong_viec').select('id,noi_dung,ngay_giao,deadline,so_ngay_con_lai,canh_bao,id_nguoi_thuc_hien,id_nguoi_giao,nguoi_lam_cung').not('canh_bao', 'in', '("HOÀN THÀNH","QUÁ HẠN")').lt('ngay_giao', old).order('ngay_giao').limit(500), staffNames()])
+    const [{ data }, nv] = await Promise.all([dataDb().from('v_cong_viec').select('id,noi_dung,ngay_giao,deadline,so_ngay_con_lai,canh_bao,id_nguoi_thuc_hien,id_nguoi_giao,nguoi_lam_cung').not('canh_bao', 'in', '("HOÀN THÀNH","QUÁ HẠN")').lt('ngay_giao', old).order('ngay_giao').limit(500), staffNames()])
     return { module: 'CONG_VIEC', items: (data ?? []).map((r: any) => ({
       id: r.id, days: r.so_ngay_con_lai, staff: who(r),
       line: `${r.id} · ${cut(r.noi_dung)} · giao ${dmy(r.ngay_giao)} · ${nv.get(r.id_nguoi_thuc_hien) ?? 'chưa giao'}`,
@@ -42,7 +43,7 @@ const RULES: Record<string, (cfg: { days: number }) => Promise<Found>> = {
     })) }
   },
   async CVHN_CHUA_XONG() {
-    const [{ data }, nv] = await Promise.all([supabaseAdmin().from('cong_viec_hang_ngay').select('id,ngay,noi_dung,trang_thai,id_nguoi_thuc_hien,id_nguoi_giao,nguoi_lam_cung').or('trang_thai.is.null,trang_thai.neq.Hoàn thành').lt('ngay', todayVN()).order('ngay', { ascending: false }).limit(300), staffNames()])
+    const [{ data }, nv] = await Promise.all([dataDb().from('cong_viec_hang_ngay').select('id,ngay,noi_dung,trang_thai,id_nguoi_thuc_hien,id_nguoi_giao,nguoi_lam_cung').or('trang_thai.is.null,trang_thai.neq.Hoàn thành').lt('ngay', todayVN()).order('ngay', { ascending: false }).limit(300), staffNames()])
     return { module: 'CVHN', items: (data ?? []).map((r: any) => ({
       id: r.id, days: null, staff: who(r),
       line: `${r.id} · ${dmy(r.ngay)} · ${cut(r.noi_dung)} · ${r.trang_thai || 'chưa cập nhật'} · ${nv.get(r.id_nguoi_thuc_hien) ?? '—'}`,
@@ -50,7 +51,7 @@ const RULES: Record<string, (cfg: { days: number }) => Promise<Found>> = {
     })) }
   },
   async BAO_TRI_SAP_HAN() {
-    const { data } = await supabaseAdmin().from('v_lich_bao_tri').select('id,ten_khu_vuc,ten_hang_muc,ngay_ke_tiep,so_ngay_con_lai').eq('trang_thai', 'Hoạt động').gte('so_ngay_con_lai', 1).lte('so_ngay_con_lai', 7).order('ngay_ke_tiep').limit(300)
+    const { data } = await dataDb().from('v_lich_bao_tri').select('id,ten_khu_vuc,ten_hang_muc,ngay_ke_tiep,so_ngay_con_lai').eq('trang_thai', 'Hoạt động').gte('so_ngay_con_lai', 1).lte('so_ngay_con_lai', 7).order('ngay_ke_tiep').limit(300)
     return { module: 'DM_LICH_BAO_TRI', items: (data ?? []).map((r: any) => ({
       id: r.id, days: r.so_ngay_con_lai,
       line: `${r.id} · ${cut(r.ten_hang_muc)} · ${cut(r.ten_khu_vuc)} · đến hạn ${dmy(r.ngay_ke_tiep)} (còn ${r.so_ngay_con_lai} ngày)`,
@@ -58,7 +59,7 @@ const RULES: Record<string, (cfg: { days: number }) => Promise<Found>> = {
     })) }
   },
   async BAO_TRI_DEN_HAN() {
-    const { data } = await supabaseAdmin().from('v_lich_bao_tri').select('id,ten_khu_vuc,ten_hang_muc,ngay_ke_tiep,so_ngay_con_lai').eq('trang_thai', 'Hoạt động').lte('so_ngay_con_lai', 0).order('ngay_ke_tiep').limit(300)
+    const { data } = await dataDb().from('v_lich_bao_tri').select('id,ten_khu_vuc,ten_hang_muc,ngay_ke_tiep,so_ngay_con_lai').eq('trang_thai', 'Hoạt động').lte('so_ngay_con_lai', 0).order('ngay_ke_tiep').limit(300)
     return { module: 'DM_LICH_BAO_TRI', items: (data ?? []).map((r: any) => {
       const tinh = r.so_ngay_con_lai < 0 ? `trễ ${-r.so_ngay_con_lai} ngày` : 'đến hạn hôm nay'
       return {
@@ -69,7 +70,7 @@ const RULES: Record<string, (cfg: { days: number }) => Promise<Found>> = {
     }) }
   },
   async DE_XUAT_CHO_DUYET() {
-    const { data } = await supabaseAdmin().from('v_de_xuat').select('id,noi_dung,ngay_de_xuat,tong_tien,loai_de_xuat').in('trang_thai', ['Chờ duyệt', 'Chờ duyệt cấp 2']).order('ngay_de_xuat').limit(200)
+    const { data } = await dataDb().from('v_de_xuat').select('id,noi_dung,ngay_de_xuat,tong_tien,loai_de_xuat').in('trang_thai', ['Chờ duyệt', 'Chờ duyệt cấp 2']).order('ngay_de_xuat').limit(200)
     return { module: 'DE_XUAT', items: (data ?? []).map((r: any) => {
       const tien = Number(r.tong_tien) ? ` · ${vnd(r.tong_tien)} đ` : ''
       return {
@@ -80,7 +81,7 @@ const RULES: Record<string, (cfg: { days: number }) => Promise<Found>> = {
     }) }
   },
   async KHO_VAT_TU_SAP_HET() {
-    const { data } = await supabaseAdmin().from('v_vat_tu').select('id,ten_vat_tu,dvt,ton_hien_tai,ton_toi_thieu').gt('ton_toi_thieu', 0).limit(1000)
+    const { data } = await dataDb().from('v_vat_tu').select('id,ten_vat_tu,dvt,ton_hien_tai,ton_toi_thieu').gt('ton_toi_thieu', 0).limit(1000)
     return { module: 'VAT_TU', items: (data ?? []).filter((r: any) => Number(r.ton_hien_tai) <= Number(r.ton_toi_thieu)).map((r: any) => ({
       id: r.id, days: null,
       line: `${r.id} · ${cut(r.ten_vat_tu)} · tồn ${r.ton_hien_tai} / tối thiểu ${r.ton_toi_thieu} ${r.dvt ?? ''}`,
@@ -89,7 +90,7 @@ const RULES: Record<string, (cfg: { days: number }) => Promise<Found>> = {
   },
   async KHACH_THUE_SAP_HET_HAN({ days }) {
     const t = todayVN()
-    const { data } = await supabaseAdmin().from('khach_thue').select('id,ten_khach_thue,ngay_ket_thuc').eq('trang_thai', 'Đang thuê').gte('ngay_ket_thuc', t).lte('ngay_ket_thuc', addDays(t, days)).order('ngay_ket_thuc').limit(200)
+    const { data } = await dataDb().from('khach_thue').select('id,ten_khach_thue,ngay_ket_thuc').eq('trang_thai', 'Đang thuê').gte('ngay_ket_thuc', t).lte('ngay_ket_thuc', addDays(t, days)).order('ngay_ket_thuc').limit(200)
     return { module: 'KHACH_THUE', items: (data ?? []).map((r: any) => ({
       id: r.id, days: Math.round((Date.parse(r.ngay_ket_thuc) - Date.parse(t)) / 864e5),
       line: `${r.id} · ${cut(r.ten_khach_thue)} · hết hạn ${dmy(r.ngay_ket_thuc)}`,
@@ -115,7 +116,7 @@ async function staffMails(cfg: any, items: Item[]) {
     if (lc && i.staff?.lc) String(i.staff.lc).split(/[,;]+/).forEach((x) => x.trim() && ids.add(x.trim()))
   }
   if (!ids.size) return []
-  const { data } = await supabaseAdmin().from('nhan_vien').select('id, email').in('id', Array.from(ids))
+  const { data } = await dataDb().from('nhan_vien').select('id, email').in('id', Array.from(ids))
   return (data ?? []).map((r: any) => String(r.email ?? '').trim().toLowerCase()).filter((x) => MAIL.test(x))
 }
 
@@ -156,7 +157,7 @@ async function releaseToday(db: ReturnType<typeof supabaseAdmin>, code: string) 
 
 /** Evaluate every enabled alert. With send=true, all alerts that still have items (and were not sent today) go out in ONE combined email; each record is logged. */
 export async function runAlerts({ send, onlyCode }: { send: boolean; onlyCode?: string }): Promise<AlertResult[]> {
-  const db = supabaseAdmin()
+  const db = dataDb()
   const { data: cfgs } = await db.from('cau_hinh_email_canh_bao').select('*').eq('bat', true)
   const out: AlertResult[] = []
   const sections: Section[] = []

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import 'server-only'
 import { getAuth } from '@/lib/auth'
-import { supabaseAdmin } from '@/lib/supabase/admin'
+import { dataDb } from '@/lib/dataDb'
 import { linkCode } from '@/lib/telegramCommands'
 
 export const dynamic = 'force-dynamic'
@@ -12,7 +12,7 @@ const HET_PHUT = 10
 export async function POST() {
   const auth = await getAuth().catch(() => null)
   if (!auth) return NextResponse.json({ success: false, error: 'Chưa đăng nhập' }, { status: 401 })
-  const db = supabaseAdmin()
+  const db = dataDb()
   await db.from('telegram_ma_lien_ket').delete().eq('user_id', auth.userId)
   const het = new Date(Date.now() + HET_PHUT * 60_000).toISOString()
   for (let i = 0; i < 5; i++) {

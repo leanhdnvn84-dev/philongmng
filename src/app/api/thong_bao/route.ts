@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { supabaseAdmin } from '@/lib/supabase/admin'
+import { dataDb } from '@/lib/dataDb'
 import { getAuth, can } from '@/lib/auth'
 import { todayVN } from '@/lib/crud'
 import { catChu } from '@/lib/format'
@@ -15,7 +15,7 @@ const addDays = (iso: string, n: number) => { const d = new Date(iso + 'T00:00:0
 export async function GET() {
   const auth = await getAuth().catch(() => null)
   if (!auth) return NextResponse.json({ success: false, error: 'Chưa đăng nhập' }, { status: 401 })
-  const db = supabaseAdmin(), today = todayVN(), out: Note[] = []
+  const db = dataDb(), today = todayVN(), out: Note[] = []
   const { data: me } = await db.from('users').select('id_nhan_vien').eq('id', auth.userId).maybeSingle()
   const nv = me?.id_nhan_vien as string | null
   const jobs: Promise<void>[] = []

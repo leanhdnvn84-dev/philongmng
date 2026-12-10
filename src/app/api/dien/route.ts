@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { supabaseAdmin } from '@/lib/supabase/admin'
+import { dataDb } from '@/lib/dataDb'
 import { getAuth, can, AuthContext, TransientAuthError } from '@/lib/auth'
 import { getResource } from '@/lib/resources'
 import { audit } from '@/lib/crud'
@@ -25,7 +25,7 @@ async function who(perm: 'view' | 'create' | 'edit' | 'delete' | 'approve'): Pro
 
 export async function GET(req: NextRequest) {
   const a = await who('view'); if (a instanceof NextResponse) return a
-  const db = supabaseAdmin()
+  const db = dataDb()
   if (req.nextUrl.searchParams.get('history')) {
     const { data, error } = await db.from('audit_logs').select('user_email, action, record_id, changes, created_at').eq('table_name', 'tien_dien').order('created_at', { ascending: false }).limit(150)
     if (error) return err('Lỗi cơ sở dữ liệu', 500)
@@ -44,7 +44,7 @@ export async function GET(req: NextRequest) {
 }
 
 async function periodOpen(ky: string) {
-  const { data } = await supabaseAdmin().from('tien_dien').select('id, trang_thai, nhom_hoa_don, don_gia, vat').eq('ky', ky)
+  const { data } = await dataDb().from('tien_dien').select('id, trang_thai, nhom_hoa_don, don_gia, vat').eq('ky', ky)
   if (!data?.length) return { error: `Kỳ ${ky} chưa có dữ liệu` as string | null, rows: [] as any[] }
   if (data.some((r) => r.trang_thai === 'Đã chốt')) return { error: `Kỳ ${ky} đã chốt, hãy mở lại kỳ để sửa`, rows: data }
   return { error: null, rows: data }
@@ -54,7 +54,7 @@ export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => null)
   if (!body || typeof body !== 'object') return err('Dữ liệu không hợp lệ')
   const op = String(body.op ?? '')
-  const db = supabaseAdmin()
+  const db = dataDb()
   try {
     switch (op) {
       case 'set_dates': {

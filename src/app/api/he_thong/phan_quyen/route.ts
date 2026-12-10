@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { supabaseAdmin } from '@/lib/supabase/admin'
+import { dataDb } from '@/lib/dataDb'
 import { getAuth, can, AuthContext, TransientAuthError } from '@/lib/auth'
 import { MODULE_INFO } from '@/lib/resources'
 import { audit } from '@/lib/crud'
@@ -19,7 +19,7 @@ async function who(): Promise<AuthContext | NextResponse> {
 
 export async function GET() {
   const a = await who(); if (a instanceof NextResponse) return a
-  const db = supabaseAdmin()
+  const db = dataDb()
   const [{ data: roles }, { data: perms }, { data: users }] = await Promise.all([
     db.from('vai_tro').select('id, ten_vai_tro, mo_ta, sieu_quan_tri').order('id'),
     db.from('phan_quyen').select('id_vai_tro, module, xem, them, sua, xoa, duyet'),
@@ -41,7 +41,7 @@ export async function POST(req: NextRequest) {
   const roleId = String(body?.id_vai_tro ?? ''); if (!ID.test(roleId)) return err('Vai trò không hợp lệ')
   const input = body?.perms && typeof body.perms === 'object' ? body.perms as Record<string, Record<string, boolean>> : null
   if (!input) return err('Dữ liệu không hợp lệ')
-  const db = supabaseAdmin()
+  const db = dataDb()
   const { data: role } = await db.from('vai_tro').select('id, sieu_quan_tri').eq('id', roleId).maybeSingle()
   if (!role) return err('Không tìm thấy vai trò', 404)
   if (role.sieu_quan_tri) return err('Vai trò Super Admin luôn có toàn quyền, không cần phân quyền')

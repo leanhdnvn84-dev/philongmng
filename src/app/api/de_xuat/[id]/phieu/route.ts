@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server'
-import { supabaseAdmin } from '@/lib/supabase/admin'
+import { dataDb } from '@/lib/dataDb'
 import { guard, ok, fail, validId } from '@/lib/http'
 import { getResource, PROPOSAL_KINDS } from '@/lib/resources'
 import { audit } from '@/lib/crud'
@@ -13,7 +13,7 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
   if (g instanceof Response) return g
   const res = getResource('de_xuat')!
   if (!validId(res, params.id)) return fail('Mã đề xuất không hợp lệ')
-  const db = supabaseAdmin()
+  const db = dataDb()
 
   const { data: dx, error } = await db.from('de_xuat').select('*').eq('id', params.id).maybeSingle()
   if (error) return fail('Lỗi cơ sở dữ liệu', 500)

@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server'
-import { supabaseAdmin } from '@/lib/supabase/admin'
+import { dataDb } from '@/lib/dataDb'
 import { guard, ok, fail } from '@/lib/http'
 import { PROPOSAL_KINDS } from '@/lib/resources'
 import { audit, kiemTraNhanVienNghi } from '@/lib/crud'
@@ -19,7 +19,7 @@ export async function POST(req: NextRequest) {
   const g = await guard('de_xuat', editId ? 'edit' : 'create')
   if (g instanceof Response) return g
   const { auth } = g
-  const db = supabaseAdmin()
+  const db = dataDb()
 
   const kind = String(body.loai_de_xuat ?? ''); if (!PROPOSAL_KINDS[kind]) return fail('Loại đề xuất không hợp lệ')
   const who = String(body.id_nguoi_de_xuat ?? ''); if (!ID.test(who)) return fail('Chọn người đề xuất')

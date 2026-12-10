@@ -1,6 +1,6 @@
 import 'server-only'
 import * as webpush from 'web-push'
-import { supabaseAdmin } from '@/lib/supabase/admin'
+import { dataDb } from '@/lib/dataDb'
 
 export interface PushPayload { title: string; body: string; url: string; tag?: string }
 
@@ -21,7 +21,7 @@ export const pushConfigured = () => !!(process.env.VAPID_PUBLIC_KEY && process.e
 export async function guiThongBaoDay(userKeys: string[], payload: PushPayload): Promise<number> {
   if (!userKeys.length || !configured()) return 0
   try {
-    const db = supabaseAdmin()
+    const db = dataDb()
     const { data } = await db.from('push_dang_ky').select('id, endpoint, p256dh, auth_key').in('user_key', userKeys)
     const body = JSON.stringify(payload)
     const results = await Promise.allSettled((data ?? []).map((r: any) =>

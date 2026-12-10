@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { supabaseAdmin } from '@/lib/supabase/admin'
+import { dataDb } from '@/lib/dataDb'
 import { getAuth, can, AuthContext } from '@/lib/auth'
 import { audit, todayVN } from '@/lib/crud'
 
@@ -18,7 +18,7 @@ export async function GET() {
   const a = await getAuth().catch(() => null)
   if (!a) return err('Chưa đăng nhập', 401)
   if (!can(a, 'QUAN_LY_TANG', 'view') && !can(a, 'KHACH_THUE', 'view')) return err('Bạn không có quyền xem mục này', 403)
-  const db = supabaseAdmin()
+  const db = dataDb()
   const [b, f, t, l] = await Promise.all([
     db.from('toa_nha').select('id, ten_toa_nha, dia_chi_toa_nha').order('ten_toa_nha'),
     db.from('tang').select('id, id_toa_nha, ten_tang, ma_tang_khu_vuc, dien_tich, trang_thai_su_dung, bao_gia, ghi_chu').order('id'),
@@ -33,7 +33,7 @@ export async function GET() {
 
 /** keeps the tenant row in step with its leases, so alerts, the bell and the calendar (which read khach_thue) stay right */
 async function syncTenant(id: string) {
-  const db = supabaseAdmin()
+  const db = dataDb()
   const { data: act } = await db.from('thue_mat_bang').select('id_tang, ngay_bat_dau, ngay_ket_thuc, dien_tich').eq('id_khach_thue', id).eq('trang_thai', ACTIVE).order('created_at')
   const rows = act ?? []
   if (!rows.length) { await db.from('khach_thue').update({ trang_thai: 'Đã rời đi', id_tang: null }).eq('id', id); return }
@@ -47,7 +47,7 @@ export async function POST(req: NextRequest) {
   if (!a) return err('Chưa đăng nhập', 401)
   const b = await req.json().catch(() => null)
   if (!b || typeof b !== 'object') return err('Dữ liệu không hợp lệ')
-  const db = supabaseAdmin(), op = String(b.op ?? '')
+  const db = dataDb(), op = String(b.op ?? '')
   const need = (m: string, p: 'create' | 'edit' | 'delete') => (can(a, m, p) ? null : err('Bạn không có quyền thực hiện thao tác này', 403))
 
   if (op === 'thue') { // lease a floor to an existing tenant, or to a new one typed in the form
