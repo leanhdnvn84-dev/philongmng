@@ -99,13 +99,24 @@ function BanSaoD1() {
       } else setMsg({ ok: false, text: j?.error || 'Không chép được' })
     } catch { setMsg({ ok: false, text: 'Mất kết nối' }) } finally { setBusy(false) }
   }
+  const [dc, setDc] = useState<{ tong: number; khop: number; lech: { ten: string; chi_tiet: string }[] } | null>(null)
+  async function doiChieu() {
+    setBusy(true); setMsg(null); setDc(null)
+    try {
+      const j = await fetch('/api/he_thong/d1/doi_chieu', { method: 'POST' }).then((r) => r.json())
+      if (j?.success) setDc(j.data); else setMsg({ ok: false, text: j?.error || 'Không đối chiếu được' })
+    } catch { setMsg({ ok: false, text: 'Mất kết nối' }) } finally { setBusy(false) }
+  }
   if (!d) return null
   const l = d.lan_chep, cotMoi = l ? Object.entries(l.cot_moi) : []
   return (
     <section className="rounded-xl border border-navy-200 bg-white p-3">
       <div className="mb-1.5 flex items-center justify-between gap-2">
         <h2 className="text-[12px] font-black uppercase tracking-wide text-[#c4121f]">Bản sao Cloudflare D1</h2>
-        {admin && d.gan && <button type="button" className="btn-secondary h-8 px-3 text-[13px]" disabled={busy} onClick={chep}>{busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}Chép ngay</button>}
+        <div className="flex gap-1.5">
+          {admin && d.gan && <button type="button" className="btn-secondary h-8 px-3 text-[13px]" disabled={busy} onClick={chep}>{busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}Chép ngay</button>}
+          {admin && d.gan && l && <button type="button" className="btn-secondary h-8 px-3 text-[13px]" disabled={busy} onClick={doiChieu} title="Chạy cùng bộ truy vấn trên Supabase và D1 (chỉ đọc), so kết quả">Thử truy vấn</button>}
+        </div>
       </div>
       {!d.gan ? <p className="text-[12px] text-ink-soft">Chưa gắn database D1 cho worker. Tạo D1 trong Cloudflare rồi gắn với tên biến <b>DB</b>.</p>
         : !l ? <p className="text-[12px] text-ink-soft">Chưa chép lần nào. Tự chép lúc 01:00 mỗi đêm, sau sao lưu.</p>
@@ -114,6 +125,10 @@ function BanSaoD1() {
       {l && l.khop !== null && <p className={`mt-1 text-[12px] font-semibold ${Object.keys(l.lech).length ? 'text-red-800' : 'text-green-800'}`}>Đối chiếu từng dòng với Supabase: khớp {l.khop}/{l.so_bang} bảng{Object.keys(l.lech).length ? ` · lệch: ${Object.entries(l.lech).map(([t, e]) => `${t} (${e})`).join('; ')}` : ' (100%)'}</p>}
       {l && Object.keys(l.bang_cu).length > 0 && <p className="mt-1 text-[12px] text-ink-soft">Bảng có sẵn trên D1 khác cấu trúc, đã cất sang tên mới (không xóa): {Object.entries(l.bang_cu).map(([t, c]) => `${t} → ${c}`).join('; ')}</p>}
       {cotMoi.length > 0 && <p className="mt-1 text-[12px] text-ink-soft">Cột mới chưa chép: {cotMoi.map(([t, c]) => `${t}: ${c.join(', ')}`).join('; ')}</p>}
+      {dc && <div className={`mt-2 rounded-lg border px-2.5 py-1.5 text-[12.5px] ${dc.lech.length ? 'border-amber-200 bg-amber-50 text-amber-900' : 'border-green-200 bg-green-50 text-green-800'}`}>
+        <p className="font-semibold">Truy vấn trên D1 cho kết quả giống Supabase: {dc.khop}/{dc.tong}</p>
+        {dc.lech.map((x) => <p key={x.ten} className="mt-0.5 break-words"><b>{x.ten}</b>: {x.chi_tiet}</p>)}
+      </div>}
       {msg && <p role="status" className={`mt-2 rounded-lg border px-2.5 py-1.5 text-[12.5px] font-semibold ${msg.ok ? 'border-green-200 bg-green-50 text-green-800' : 'border-red-200 bg-red-50 text-red-800'}`}>{msg.text}</p>}
     </section>
   )
