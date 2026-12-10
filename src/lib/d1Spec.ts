@@ -65,6 +65,14 @@ export function d1CreateTable(table: string) {
   const cols = d1Cols(table).map((c) => `${c.name} ${SQL_TYPE[c.kind]}`)
   return `CREATE TABLE IF NOT EXISTS ${table} (${cols.join(', ')}, PRIMARY KEY (${(D1_PK[table] ?? ['id']).join(', ')}))`
 }
+/** bảng đã có sẵn trên D1 có đúng các cột của bản sao không (khác thì phải dựng lại bảng) */
+export const d1BangKhop = (table: string, cotDangCo: string[]) => {
+  const can = d1Cols(table).map((c) => c.name).sort().join(','), co = [...cotDangCo].sort().join(',')
+  return can === co
+}
+/** tên cất bảng cũ không đúng cấu trúc: giữ lại dữ liệu cũ thay vì xóa */
+export const d1TenBangCu = (table: string, now = new Date()) => `${table}__cu_${now.toISOString().slice(0, 19).replace(/\D/g, '')}`
+
 /** nhật ký mỗi lần chép, đọc lại ở trang Cài đặt hệ thống */
 export const D1_LOG_TABLE = 'CREATE TABLE IF NOT EXISTS _dong_bo (id INTEGER PRIMARY KEY AUTOINCREMENT, bat_dau TEXT, ket_thuc TEXT, trang_thai TEXT, so_bang INTEGER, so_dong INTEGER, chi_tiet TEXT)'
 

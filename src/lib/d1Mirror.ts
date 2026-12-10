@@ -1,7 +1,7 @@
 import 'server-only'
 import { getCloudflareContext } from '@opennextjs/cloudflare'
 import { supabaseAdmin } from '@/lib/supabase/admin'
-import { D1_LOG_TABLE, D1_PK, D1_TABLES, d1Cols, d1CreateTable, d1Inserts, d1MissingCols, d1RowKey, d1Value } from '@/lib/d1Spec'
+import { D1_LOG_TABLE, D1_PK, D1_TABLES, d1BangKhop, d1TenBangCu, d1Cols, d1CreateTable, d1Inserts, d1MissingCols, d1RowKey, d1Value } from '@/lib/d1Spec'
 
 /* Bản sao Cloudflare D1 (giai đoạn 1): Supabase vẫn là dữ liệu chính; mỗi đêm chép toàn bộ sang D1 (binding "DB").
  * Mỗi bảng được xóa và ghi lại trong một lô (batch) nên không bao giờ còn nửa cũ nửa mới. */
@@ -16,7 +16,7 @@ export async function d1Binding(): Promise<D1Like | null> {
   } catch { return null }
 }
 
-export interface KetQuaD1 { so_bang: number; so_dong: number; chi_tiet: Record<string, number>; cot_moi: Record<string, string[]>; loi: Record<string, string>; khop: number; lech: Record<string, string> }
+export interface KetQuaD1 { so_bang: number; so_dong: number; chi_tiet: Record<string, number>; cot_moi: Record<string, string[]>; loi: Record<string, string>; khop: number; lech: Record<string, string>; bang_cu: Record<string, string> }
 
 /** đọc lại bảng trên D1 và so từng dòng, từng ô với dữ liệu vừa đọc từ Supabase. Trả về mô tả chỗ lệch đầu tiên, hoặc null nếu khớp 100%. */
 async function doiChieu(db: D1Like, table: string, rows: Record<string, unknown>[]): Promise<string | null> {
@@ -46,8 +46,17 @@ async function docBang(table: string) {
 export async function dongBoD1(db: D1Like): Promise<KetQuaD1> {
   const batDau = new Date().toISOString()
   const tables = Object.keys(D1_TABLES)
+  const kq: KetQuaD1 = { so_bang: 0, so_dong: 0, chi_tiet: {}, cot_moi: {}, loi: {}, khop: 0, lech: {}, bang_cu: {} }
+  // database D1 có thể đã có bảng trùng tên nhưng khác cột (tạo từ trước): cất sang tên khác rồi dựng lại đúng cấu trúc
+  for (const t of tables) {
+    const { results } = await db.prepare(`PRAGMA table_info(${t})`).all<{ name: string }>()
+    if (results.length && !d1BangKhop(t, results.map((r) => r.name))) {
+      const cu = d1TenBangCu(t)
+      await db.prepare(`ALTER TABLE ${t} RENAME TO ${cu}`).run()
+      kq.bang_cu[t] = cu
+    }
+  }
   await db.batch([db.prepare(D1_LOG_TABLE), ...tables.map((t) => db.prepare(d1CreateTable(t)))])
-  const kq: KetQuaD1 = { so_bang: 0, so_dong: 0, chi_tiet: {}, cot_moi: {}, loi: {}, khop: 0, lech: {} }
   for (const t of tables) {
     try {
       const rows = await docBang(t)
@@ -73,6 +82,6 @@ export async function lanChepGanNhat(db: D1Like) {
     const r = results[0]
     if (!r) return null
     const ct = JSON.parse(r.chi_tiet || '{}')
-    return { bat_dau: r.bat_dau, ket_thuc: r.ket_thuc, trang_thai: r.trang_thai, so_bang: r.so_bang, so_dong: r.so_dong, loi: ct.loi ?? {}, cot_moi: ct.cot_moi ?? {}, khop: ct.khop ?? null, lech: ct.lech ?? {} }
+    return { bat_dau: r.bat_dau, ket_thuc: r.ket_thuc, trang_thai: r.trang_thai, so_bang: r.so_bang, so_dong: r.so_dong, loi: ct.loi ?? {}, cot_moi: ct.cot_moi ?? {}, khop: ct.khop ?? null, lech: ct.lech ?? {}, bang_cu: ct.bang_cu ?? {} }
   } catch { return null } // chưa chép lần nào: bảng nhật ký chưa có
 }

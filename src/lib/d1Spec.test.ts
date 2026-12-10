@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { createRequire } from 'node:module'
-import { D1_TABLES, D1_LOG_TABLE, d1CreateTable, d1Inserts, d1Literal, d1MissingCols, d1Value, d1RowKey, d1Cols } from '@/lib/d1Spec'
+import { D1_TABLES, D1_LOG_TABLE, d1CreateTable, d1Inserts, d1Literal, d1MissingCols, d1Value, d1RowKey, d1Cols, d1BangKhop, d1TenBangCu } from '@/lib/d1Spec'
 
 const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite')
 
@@ -70,5 +70,19 @@ describe('bản sao D1', () => {
   it('đối chiếu phát hiện ô bị sai', () => {
     const cols = d1Cols('danh_muc')
     expect(d1RowKey(cols, cols.map((c) => d1Value({ id: 'D1', loai: 'a' }[c.name as 'id'], c.kind)))).not.toBe(d1RowKey(cols, cols.map((c) => d1Value({ id: 'D1', loai: 'b' }[c.name as 'id'], c.kind))))
+  })
+
+  it('nhận ra bảng có sẵn khác cấu trúc và đặt tên cất bảng cũ', () => {
+    const db = new DatabaseSync(':memory:')
+    db.exec('CREATE TABLE users (id TEXT PRIMARY KEY, email TEXT, name TEXT)')
+    const cot = db.prepare('PRAGMA table_info(users)').all().map((r: any) => r.name)
+    expect(d1BangKhop('users', cot)).toBe(false)
+    db.exec(d1CreateTable('nhan_vien'))
+    expect(d1BangKhop('nhan_vien', db.prepare('PRAGMA table_info(nhan_vien)').all().map((r: any) => r.name))).toBe(true)
+    const cu = d1TenBangCu('users', new Date('2026-12-10T10:30:05Z'))
+    expect(cu).toBe('users__cu_20261210103005')
+    db.exec(`ALTER TABLE users RENAME TO ${cu}`)
+    db.exec(d1CreateTable('users'))
+    expect(d1BangKhop('users', db.prepare('PRAGMA table_info(users)').all().map((r: any) => r.name))).toBe(true)
   })
 })

@@ -78,7 +78,7 @@ export default function SystemSettings() {
   )
 }
 
-type LanChepD1 = { bat_dau: string; ket_thuc: string; trang_thai: string; so_bang: number; so_dong: number; loi: Record<string, string>; cot_moi: Record<string, string[]>; khop: number | null; lech: Record<string, string> }
+type LanChepD1 = { bat_dau: string; ket_thuc: string; trang_thai: string; so_bang: number; so_dong: number; loi: Record<string, string>; cot_moi: Record<string, string[]>; khop: number | null; lech: Record<string, string>; bang_cu: Record<string, string> }
 
 /** Bản sao Cloudflare D1: Supabase vẫn là dữ liệu chính, mỗi đêm 01:00 chép toàn bộ sang D1. */
 function BanSaoD1() {
@@ -112,6 +112,7 @@ function BanSaoD1() {
         : <p className="text-[13px]"><span className="font-semibold text-navy-900">{dmyHm(l.ket_thuc)} · {l.trang_thai}</span> <span className="text-ink-soft">· {l.so_dong} dòng, {l.so_bang} bảng</span></p>}
       {l && Object.keys(l.loi).length > 0 && <p className="mt-1 text-[12px] text-red-800">Lỗi: {Object.entries(l.loi).map(([t, e]) => `${t} (${e})`).join('; ')}</p>}
       {l && l.khop !== null && <p className={`mt-1 text-[12px] font-semibold ${Object.keys(l.lech).length ? 'text-red-800' : 'text-green-800'}`}>Đối chiếu từng dòng với Supabase: khớp {l.khop}/{l.so_bang} bảng{Object.keys(l.lech).length ? ` · lệch: ${Object.entries(l.lech).map(([t, e]) => `${t} (${e})`).join('; ')}` : ' (100%)'}</p>}
+      {l && Object.keys(l.bang_cu).length > 0 && <p className="mt-1 text-[12px] text-ink-soft">Bảng có sẵn trên D1 khác cấu trúc, đã cất sang tên mới (không xóa): {Object.entries(l.bang_cu).map(([t, c]) => `${t} → ${c}`).join('; ')}</p>}
       {cotMoi.length > 0 && <p className="mt-1 text-[12px] text-ink-soft">Cột mới chưa chép: {cotMoi.map(([t, c]) => `${t}: ${c.join(', ')}`).join('; ')}</p>}
       {msg && <p role="status" className={`mt-2 rounded-lg border px-2.5 py-1.5 text-[12.5px] font-semibold ${msg.ok ? 'border-green-200 bg-green-50 text-green-800' : 'border-red-200 bg-red-50 text-red-800'}`}>{msg.text}</p>}
     </section>
