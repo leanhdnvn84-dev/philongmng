@@ -8,6 +8,7 @@ import { useConfirm } from '@/components/ConfirmDialog'
 import { printHtml } from '@/lib/proposalDoc'
 import { giayBaoHtml, type Invoice } from '@/lib/electricityDoc'
 import { useAutoRefresh } from '@/lib/useAutoRefresh'
+import { ngayVN } from '@/lib/format'
 
 interface Row {
   id: string; ky: string; ngay_chot: string | null; id_khach_thue: string | null; ten_khach_thue: string | null; id_tang: string | null; tang: string | null
@@ -28,7 +29,7 @@ const closeDateOf = (rows: Row[]) => {
   const c = rows.find((r) => r.ngay_chot)?.ngay_chot; if (c) return c
   const n = rows.map((r) => r.nhom_hoa_don ?? '').find((x) => /^\d{8}-/.test(x)); return n ? `${n.slice(0, 4)}-${n.slice(4, 6)}-${n.slice(6, 8)}` : null
 }
-const dmy = (iso: string | null) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '')
+const dmy = (iso: string | null) => ngayVN(iso)
 
 async function api(url: string, init?: RequestInit) {
   const r = await fetch(url, init), j = await r.json().catch(() => ({ success: false, error: 'Lỗi mạng' }))

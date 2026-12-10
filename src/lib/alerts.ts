@@ -4,14 +4,14 @@ import { ALERT_CODES } from '@/lib/resources'
 import { todayVN } from '@/lib/crud'
 import { driveConfigured, sendMailViaScript } from '@/lib/driveUpload'
 import { guiThongBaoDay } from '@/lib/push'
-import { catChu } from '@/lib/format'
+import { catChu, ngayVN } from '@/lib/format'
 
 // Email alerts (V191 "Cảnh báo email"): mọi cảnh báo còn mục được gộp vào MỘT email chung dạng bảng; mỗi bản ghi có một dòng nhật ký.
 interface Cells { ma: string; noi_dung: string; thong_tin: string; phu_trach: string }
 interface Item { id: string; line: string; cells: Cells; days: number | null; staff?: { th?: string | null; lc?: string | null; giao?: string | null } }
 interface Found { module: string; items: Item[] }
 
-const dmy = (iso?: string | null) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '—')
+const dmy = (iso?: string | null) => ngayVN(iso, '—')
 const addDays = (iso: string, n: number) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10) }
 const cut = (s: unknown, n = 110) => catChu(s, n)
 const vnd = (n: unknown) => new Intl.NumberFormat('vi-VN').format(Number(n))
