@@ -1,7 +1,7 @@
 import 'server-only'
 import { getCloudflareContext } from '@opennextjs/cloudflare'
 import { supabaseAdmin } from '@/lib/supabase/admin'
-import { D1_LOG_TABLE, D1_PK, D1_TABLES, d1CreateTable, d1Inserts, d1MissingCols } from '@/lib/d1Spec'
+import { D1_LOG_TABLE, D1_PK, D1_TABLES, d1Cols, d1CreateTable, d1Inserts, d1MissingCols, d1RowKey, d1Value } from '@/lib/d1Spec'
 
 /* Bản sao Cloudflare D1 (giai đoạn 1): Supabase vẫn là dữ liệu chính; mỗi đêm chép toàn bộ sang D1 (binding "DB").
  * Mỗi bảng được xóa và ghi lại trong một lô (batch) nên không bao giờ còn nửa cũ nửa mới. */
@@ -16,7 +16,18 @@ export async function d1Binding(): Promise<D1Like | null> {
   } catch { return null }
 }
 
-export interface KetQuaD1 { so_bang: number; so_dong: number; chi_tiet: Record<string, number>; cot_moi: Record<string, string[]>; loi: Record<string, string> }
+export interface KetQuaD1 { so_bang: number; so_dong: number; chi_tiet: Record<string, number>; cot_moi: Record<string, string[]>; loi: Record<string, string>; khop: number; lech: Record<string, string> }
+
+/** đọc lại bảng trên D1 và so từng dòng, từng ô với dữ liệu vừa đọc từ Supabase. Trả về mô tả chỗ lệch đầu tiên, hoặc null nếu khớp 100%. */
+async function doiChieu(db: D1Like, table: string, rows: Record<string, unknown>[]): Promise<string | null> {
+  const cols = d1Cols(table), pk = D1_PK[table] ?? ['id']
+  const { results } = await db.prepare(`SELECT ${cols.map((c) => c.name).join(', ')} FROM ${table} ORDER BY ${pk.join(', ')}`).all<Record<string, unknown>>()
+  if (results.length !== rows.length) return `Supabase ${rows.length} dòng, D1 ${results.length} dòng`
+  const can = rows.map((r) => d1RowKey(cols, cols.map((c) => d1Value(r[c.name], c.kind)))).sort()
+  const co = results.map((r) => d1RowKey(cols, cols.map((c) => (r[c.name] === undefined ? null : r[c.name])))).sort()
+  for (let i = 0; i < can.length; i++) if (can[i] !== co[i]) return `dòng lệch: ${co[i].slice(0, 120)}`
+  return null
+}
 
 /** đọc cả bảng theo thứ tự khóa chính: phân trang không sắp xếp có thể lặp hoặc sót dòng */
 async function docBang(table: string) {
@@ -36,7 +47,7 @@ export async function dongBoD1(db: D1Like): Promise<KetQuaD1> {
   const batDau = new Date().toISOString()
   const tables = Object.keys(D1_TABLES)
   await db.batch([db.prepare(D1_LOG_TABLE), ...tables.map((t) => db.prepare(d1CreateTable(t)))])
-  const kq: KetQuaD1 = { so_bang: 0, so_dong: 0, chi_tiet: {}, cot_moi: {}, loi: {} }
+  const kq: KetQuaD1 = { so_bang: 0, so_dong: 0, chi_tiet: {}, cot_moi: {}, loi: {}, khop: 0, lech: {} }
   for (const t of tables) {
     try {
       const rows = await docBang(t)
@@ -44,11 +55,13 @@ export async function dongBoD1(db: D1Like): Promise<KetQuaD1> {
       if (moi.length) kq.cot_moi[t] = moi
       await db.batch([db.prepare(`DELETE FROM ${t}`), ...d1Inserts(t, rows).map((s) => db.prepare(s))])
       kq.chi_tiet[t] = rows.length; kq.so_bang++; kq.so_dong += rows.length
+      const lech = await doiChieu(db, t, rows)
+      if (lech) kq.lech[t] = lech.slice(0, 200); else kq.khop++
     } catch (e: any) {
       kq.loi[t] = String(e?.message ?? e).slice(0, 200)
     }
   }
-  const trangThai = Object.keys(kq.loi).length ? 'LỖI MỘT PHẦN' : 'THÀNH CÔNG'
+  const trangThai = Object.keys(kq.loi).length ? 'LỖI MỘT PHẦN' : Object.keys(kq.lech).length ? 'LỆCH DỮ LIỆU' : 'THÀNH CÔNG'
   await db.prepare(`INSERT INTO _dong_bo (bat_dau, ket_thuc, trang_thai, so_bang, so_dong, chi_tiet) VALUES ('${batDau}', '${new Date().toISOString()}', '${trangThai}', ${kq.so_bang}, ${kq.so_dong}, '${JSON.stringify(kq).replace(/'/g, "''")}')`).run()
   await db.prepare('DELETE FROM _dong_bo WHERE id NOT IN (SELECT id FROM _dong_bo ORDER BY id DESC LIMIT 60)').run()
   return kq
@@ -60,6 +73,6 @@ export async function lanChepGanNhat(db: D1Like) {
     const r = results[0]
     if (!r) return null
     const ct = JSON.parse(r.chi_tiet || '{}')
-    return { bat_dau: r.bat_dau, ket_thuc: r.ket_thuc, trang_thai: r.trang_thai, so_bang: r.so_bang, so_dong: r.so_dong, loi: ct.loi ?? {}, cot_moi: ct.cot_moi ?? {} }
+    return { bat_dau: r.bat_dau, ket_thuc: r.ket_thuc, trang_thai: r.trang_thai, so_bang: r.so_bang, so_dong: r.so_dong, loi: ct.loi ?? {}, cot_moi: ct.cot_moi ?? {}, khop: ct.khop ?? null, lech: ct.lech ?? {} }
   } catch { return null } // chưa chép lần nào: bảng nhật ký chưa có
 }

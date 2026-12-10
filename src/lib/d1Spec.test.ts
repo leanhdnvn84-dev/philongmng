@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { createRequire } from 'node:module'
-import { D1_TABLES, D1_LOG_TABLE, d1CreateTable, d1Inserts, d1Literal, d1MissingCols } from '@/lib/d1Spec'
+import { D1_TABLES, D1_LOG_TABLE, d1CreateTable, d1Inserts, d1Literal, d1MissingCols, d1Value, d1RowKey, d1Cols } from '@/lib/d1Spec'
 
 const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite')
 
@@ -45,5 +45,30 @@ describe('bản sao D1', () => {
 
   it('báo cột mới chưa có trong bản sao', () => {
     expect(d1MissingCols('danh_muc', [{ id: 'DM1', loai: 'a', cot_moi: 1 }])).toEqual(['cot_moi'])
+  })
+
+  it('đối chiếu: giá trị đọc lại từ SQLite trùng khớp từng ô với giá trị tính trước', () => {
+    const db = new DatabaseSync(':memory:')
+    for (const t of ['nhan_vien', 'vat_tu', 'tien_dien', 'phan_quyen', 'de_xuat_chi_tiet']) db.exec(d1CreateTable(t))
+    const mau: Record<string, Record<string, unknown>[]> = {
+      nhan_vien: [{ id: 'NV1', ho_ten: "Lê 'A'", doi_pccc: true, extra: { a: [1, 'x'] }, created_at: '2026-12-09T01:00:00+00:00' }, { id: 'NV2', ho_ten: null, doi_pccc: false, extra: null }],
+      vat_tu: [{ id: 'VT1', ten_vat_tu: 'Ống', ton_dau: '12', ton_toi_thieu: 0 }, { id: 'VT2', ten_vat_tu: '123', ton_dau: 3.5 }],
+      tien_dien: [{ id: 'TD1', chi_so_cu: '1000.50', chi_so_moi: 1200, don_gia: '2.75', thanh_tien: 550.625, vat: null }],
+      phan_quyen: [{ id: 'PQ1', xem: true, them: 'true', sua: 0, xoa: null, duyet: false }],
+      de_xuat_chi_tiet: [{ id: 'C1', so_luong: '2', don_gia: '15000', thanh_tien: 30000, ten: 'Bóng đèn\nLED' }],
+    }
+    for (const [t, rows] of Object.entries(mau)) {
+      for (const s of d1Inserts(t, rows)) db.exec(s)
+      const cols = d1Cols(t)
+      const doc = db.prepare(`SELECT ${cols.map((c) => c.name).join(', ')} FROM ${t} ORDER BY id`).all()
+      const can = rows.map((r) => d1RowKey(cols, cols.map((c) => d1Value(r[c.name], c.kind)))).sort()
+      const co = doc.map((r: any) => d1RowKey(cols, cols.map((c) => r[c.name] ?? null))).sort()
+      expect(co).toEqual(can)
+    }
+  })
+
+  it('đối chiếu phát hiện ô bị sai', () => {
+    const cols = d1Cols('danh_muc')
+    expect(d1RowKey(cols, cols.map((c) => d1Value({ id: 'D1', loai: 'a' }[c.name as 'id'], c.kind)))).not.toBe(d1RowKey(cols, cols.map((c) => d1Value({ id: 'D1', loai: 'b' }[c.name as 'id'], c.kind))))
   })
 })

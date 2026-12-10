@@ -80,6 +80,21 @@ export function d1Literal(v: unknown, kind: Kind): string {
   return `'${s.replace(/\u0000/g, '').replace(/'/g, "''")}'`
 }
 
+/** giá trị D1 sẽ trả về sau khi ghi bằng d1Literal: dùng để đối chiếu từng ô */
+export function d1Value(v: unknown, kind: Kind): string | number | null {
+  const lit = d1Literal(v, kind)
+  if (lit === 'NULL') return null
+  if (lit.startsWith("'")) {
+    const s = lit.slice(1, -1).replace(/''/g, "'")
+    // cột số nhận chuỗi trông như số thì SQLite tự đổi sang số
+    return (kind === 'i' || kind === 'r') && /^-?\d+(\.\d+)?$/.test(s.trim()) ? Number(s) : s
+  }
+  return Number(lit)
+}
+
+/** dấu vân tay một dòng (theo đúng thứ tự cột) để so Supabase với D1 */
+export const d1RowKey = (cols: D1Col[], vals: unknown[]) => JSON.stringify(vals.map((v, i) => (cols[i].kind === 'r' || cols[i].kind === 'i') && typeof v === 'number' ? Number(v) : v))
+
 /** câu INSERT nhiều dòng, mỗi câu tối đa ~90 KB (giới hạn 100 KB mỗi câu của D1) */
 export function d1Inserts(table: string, rows: Record<string, unknown>[], maxBytes = 90_000): string[] {
   const cols = d1Cols(table), head = `INSERT INTO ${table} (${cols.map((c) => c.name).join(', ')}) VALUES `
