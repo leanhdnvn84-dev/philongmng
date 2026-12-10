@@ -1,7 +1,7 @@
 import 'server-only'
 import { supabaseAdmin } from '@/lib/supabase/admin'
 import type { AuthContext } from '@/lib/auth'
-import { RESOURCES, type Resource } from '@/lib/resources'
+import { NV_NGHI, RESOURCES, type Resource } from '@/lib/resources'
 
 // ---------- Vietnam time helpers ----------
 const vnParts = () => {
@@ -175,7 +175,7 @@ export async function nhanVienNghiTrong(res: Resource, data: Record<string, any>
 
 export async function kiemTraNhanVienNghi(ids: string[]): Promise<string | null> {
   if (!ids.length) return null
-  const { data } = await supabaseAdmin().from('nhan_vien').select('ho_ten').in('id', ids).eq('trang_thai', 'Nghỉ việc')
+  const { data } = await supabaseAdmin().from('nhan_vien').select('ho_ten').in('id', ids).eq('trang_thai', NV_NGHI)
   return data?.length ? `Nhân viên ${data.map((r: any) => r.ho_ten).join(', ')} đã nghỉ việc, không gán được` : null
 }
 

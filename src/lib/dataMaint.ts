@@ -233,7 +233,7 @@ const CHECKS: Check[] = [
       const add = (rows: any[], href: string, name: (r: any) => string, cols: [string, string][]) => {
         for (const r of rows) { const m = thieu(r, cols); if (m.length) out.push({ id: `${href}:${r.id}`, label: `${r.id} · ${name(r)}`, detail: `Thiếu: ${m.join(', ')}`, href: `${href}?xem=${r.id}` }) }
       }
-      add((await c.get('nhan_vien')).filter((r) => r.trang_thai !== 'Nghỉ việc'), '/nhan_vien', (r) => r.ho_ten, [['dien_thoai', 'điện thoại'], ['email', 'email']])
+      add((await c.get('nhan_vien')).filter((r) => r.trang_thai !== 'Đã nghỉ việc'), '/nhan_vien', (r) => r.ho_ten, [['dien_thoai', 'điện thoại'], ['email', 'email']])
       add((await c.get('nha_thau')).filter((r) => r.trang_thai !== 'Ngưng hoạt động'), '/nha_thau', (r) => r.ten_cong_ty, [['dien_thoai', 'điện thoại'], ['email', 'email'], ['linh_vuc', 'lĩnh vực']])
       add((await c.get('nha_cung_cap')).filter((r) => r.trang_thai !== 'Ngưng hoạt động'), '/nha_cung_cap', (r) => r.ten_nha_cung_cap, [['dien_thoai', 'điện thoại'], ['ma_so_thue', 'mã số thuế']])
       add((await c.get('chi_tiet_van_hanh')).filter((r) => r.trang_thai !== 'Ngưng hoạt động'), '/chi_tiet_van_hanh', (r) => `${r.nhom_he_thong} – ${r.hang_muc_thiet_bi}`, [['noi_dung_kiem_tra', 'nội dung kiểm tra'], ['tan_suat', 'tần suất']])
