@@ -37,27 +37,6 @@ export function overdueMessage(rows: OverdueRow[], day = todayVN()): string | nu
   return [`⚠️ <b>Việc quá hạn: ${rows.length} mục</b> · ngày ${dmy(day)}`, ...lines].join('\n') + more
 }
 
-/** Đọc việc quá hạn từ hệ thống và gửi một tin. Dùng trong cron 08:00. Không bao giờ ném lỗi. */
-export async function sendOverdueDigest(fetchImpl?: typeof fetch): Promise<{ sent: boolean; count: number; error?: string }> {
-  try {
-    const db = supabaseAdmin()
-    const { data: late, error } = await db.from('v_cong_viec').select('id, noi_dung, deadline, so_ngay_con_lai, id_nguoi_thuc_hien').eq('canh_bao', 'QUÁ HẠN').order('deadline').limit(1000)
-    if (error) return { sent: false, count: 0, error: error.message }
-    const { data: nv } = await db.from('nhan_vien').select('id, ho_ten').limit(2000)
-    const names = new Map((nv ?? []).map((x: any) => [x.id, x.ho_ten as string]))
-    const rows: OverdueRow[] = (late ?? []).map((r: any) => ({
-      id: r.id, noi_dung: r.noi_dung, deadline: r.deadline, so_ngay_con_lai: r.so_ngay_con_lai,
-      phu_trach: names.get(r.id_nguoi_thuc_hien) ?? null,
-    }))
-    const text = overdueMessage(rows)
-    if (!text) return { sent: false, count: 0 }
-    const r = await sendTelegram(text, fetchImpl)
-    return { sent: r.ok, count: rows.length, error: r.error }
-  } catch (e: any) {
-    return { sent: false, count: 0, error: String(e?.message ?? e) }
-  }
-}
-
 export interface MorningRow { id: string; noi_dung: string | null; deadline: string | null; so_ngay_con_lai: number | null; phu_trach: string | null }
 
 const SECTION_LIMIT = 10
