@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Loader2, Plus, X } from 'lucide-react'
 import Portal from '@/components/Portal'
-import { PROPOSAL_KINDS } from '@/lib/resources'
+import { NV_NGHI, PROPOSAL_KINDS } from '@/lib/resources'
 import { dongThayDoi, type DongKeHoach } from '@/lib/deXuatSua'
 
 interface Opt { value: string; label: string; sub?: string; dvt?: string }
@@ -129,7 +129,7 @@ export default function ProposalForm({ kind: kindIn, row, onClose, onSaved }: { 
       if (dead) return
       // nhân viên nghỉ việc không chọn được; người đề xuất cũ của đề xuất đang sửa vẫn giữ để hiện tên
       const cu = row?.id_nguoi_de_xuat
-      if (nv) setStaff((nv.data as Row[]).filter((r) => r.trang_thai !== 'Nghỉ việc' || r.id === cu).map((r) => ({ value: r.id, label: r.ho_ten, sub: [r.phong_ban, r.chuc_vu, r.trang_thai === 'Nghỉ việc' ? 'nghỉ việc' : ''].filter(Boolean).join(' · '), phong_ban: r.phong_ban })))
+      if (nv) setStaff((nv.data as Row[]).filter((r) => r.trang_thai !== NV_NGHI || r.id === cu).map((r) => ({ value: r.id, label: r.ho_ten, sub: [r.phong_ban, r.chuc_vu, r.trang_thai === NV_NGHI ? 'đã nghỉ việc' : ''].filter(Boolean).join(' · '), phong_ban: r.phong_ban })))
       else { const o = await get('/api/nhan_vien?options=1'); if (o && !dead) setStaff((o.data as (Opt & { off?: boolean })[]).filter((x) => !x.off || x.value === cu)) }
       if (vt) setItems((vt.data as Row[]).map((r) => ({ value: r.id, label: r.ten_vat_tu, dvt: r.dvt ?? '', sub: `${r.id}${r.dvt ? ` · ${r.dvt}` : ''}${r.ton_hien_tai != null ? ` · tồn ${r.ton_hien_tai}` : ''}` })))
       else { const o = await get('/api/vat_tu?options=1'); if (o && !dead) setItems(o.data) }

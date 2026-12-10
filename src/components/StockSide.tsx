@@ -3,9 +3,10 @@
 import { dedupeGet } from '@/lib/getDedupe'
 import { useEffect, useMemo, useState } from 'react'
 import { Search } from 'lucide-react'
+import { soVN } from '@/lib/format'
 
 const getJson = (u: string) => dedupeGet(u, () => fetch(u).then((r) => r.json())).then((j) => (j.success ? (j.data as any[]) : []))
-const n0 = (n: number) => new Intl.NumberFormat('vi-VN').format(n)
+const n0 = soVN
 
 // khai báo ở cấp module để không bị tạo lại mỗi lần render
 function Sel({ label, opts, all: allLabel, value, onChange }: { label: string; opts: string[]; all: string; value: string; onChange: (v: string) => void }) {

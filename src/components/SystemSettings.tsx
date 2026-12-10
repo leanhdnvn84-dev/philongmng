@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { CheckCircle2, CircleAlert, Loader2 } from 'lucide-react'
 import type { TelegramChat } from '@/lib/telegramChats'
 import { LENH_TELEGRAM, TIN_TU_DONG, GHI_CHU_TELEGRAM } from '@/lib/telegramGuide'
+import { soVN } from '@/lib/format'
 
 /** Cài đặt hệ thống (chỉ xem), gọn trong một màn hình. Khóa bí mật nhập trong Cloudflare, không hiện ở đây. */
 type Check = { key: string; label: string; ok: boolean; cach_bat: string }
@@ -17,7 +18,7 @@ const dmyHm = (iso?: string | null) => {
   if (!iso) return '—'
   return new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(iso))
 }
-const money = (s?: string | null) => new Intl.NumberFormat('vi-VN').format(Number(s ?? 0))
+const money = (s?: string | null) => soVN(Number(s ?? 0))
 
 export default function SystemSettings() {
   const [d, setD] = useState<Status | null>(null)

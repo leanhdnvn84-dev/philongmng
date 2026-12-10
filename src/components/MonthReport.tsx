@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Loader2, Printer, FileDown, ChevronLeft, ChevronRight } from 'lucide-react'
 import { CostBars, type ChartRow } from '@/components/CostChart'
+import { soVN, ngayVN } from '@/lib/format'
 
 /**
  * "Báo cáo": một trang tổng hợp công việc, bảo trì, đề xuất, kho, tiền điện, khách.
@@ -10,9 +11,9 @@ import { CostBars, type ChartRow } from '@/components/CostChart'
 type Mode = 'thang' | 'nam' | 'nguoi'
 type Opt = { value: string; label: string }
 
-const money = (n: number) => new Intl.NumberFormat('vi-VN').format(Math.round(n || 0))
+const money = (n: number) => soVN(Math.round(n || 0))
 const num = (n: number) => new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 }).format(n || 0)
-const dmy = (iso?: string | null) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '—')
+const dmy = (iso?: string | null) => ngayVN(iso, '—')
 const todayVn = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date())
 const nowYm = () => todayVn().slice(0, 7)
 const nowY = () => Number(todayVn().slice(0, 4))

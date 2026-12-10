@@ -5,6 +5,7 @@ import Portal from '@/components/Portal'
 import Attachments from '@/components/Attachments'
 import { useConfirm } from '@/components/ConfirmDialog'
 import { useAutoRefresh } from '@/lib/useAutoRefresh'
+import { ngayVN } from '@/lib/format'
 
 /** "Mặt bằng cho thuê": buildings, floors, tenants and leases on one screen (one row per floor, one line per tenant on it). */
 type Building = { id: string; ten_toa_nha: string; dia_chi_toa_nha: string | null }
@@ -15,7 +16,7 @@ type Perms = { floor: boolean; floorAdd: boolean; lease: boolean; tenantAdd: boo
 type Modal = null | { kind: 'thue'; floor: Floor } | { kind: 'tra' | 'gia_han' | 'sua_thue'; lease: Lease } | { kind: 'tang'; floor: Floor | null } | { kind: 'khach'; tenant: Tenant } | { kind: 'lich_su'; floor: Floor }
 
 const ACTIVE = 'Đang thuê'
-const dmy = (iso?: string | null) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '—')
+const dmy = (iso?: string | null) => ngayVN(iso, '—')
 const num = (n: number | null | undefined) => (n == null ? '—' : new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 }).format(Number(n)))
 const days = (to: string | null, today: string) => (to ? Math.round((Date.parse(to) - Date.parse(today)) / 864e5) : null)
 const PILL: Record<string, string> = { 'Đang thuê': 'pill-green', 'Trống': 'pill-blue', 'Giữ chỗ': 'pill-amber', 'Không cho thuê': 'pill bg-navy-100 text-navy-700' }

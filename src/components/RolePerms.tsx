@@ -91,7 +91,6 @@ export default function RolePerms({ perms }: { perms: Perms }) {
   }
 
   const groups = useMemo(() => { const g: [string, Mod[]][] = []; for (const m of mods) { const l = g.find((x) => x[0] === m.group); if (l) l[1].push(m); else g.push([m.group, [m]]) } return g }, [mods])
-  const summary = (rid: string) => { const n = rows.filter((x) => x.id_vai_tro === rid && x.xem).length; return `${n}/${mods.length} mục được xem` }
 
   return (
     <div className="flex flex-1 flex-col lg:min-h-0">

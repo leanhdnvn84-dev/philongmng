@@ -2,7 +2,7 @@ import { createBackup } from '@/lib/backup'
 import 'server-only'
 import { supabaseAdmin } from '@/lib/supabase/admin'
 import type { AuthContext } from '@/lib/auth'
-import type { Resource } from '@/lib/resources'
+import { NV_NGHI, type Resource } from '@/lib/resources'
 import { runAlerts, summarize } from '@/lib/alerts'
 import { audit, dayMonthVN, kiemTraNhanVienNghi, timeVN, todayVN } from '@/lib/crud'
 import { notifyKho, notifyStatusChange, notifySuaDeXuat } from '@/lib/telegramNotify'
@@ -412,7 +412,7 @@ const dsBanGiao: Handler = async ({ id }) => {
 }
 
 const nghiViec: Handler = async ({ auth, id, row, input }) => {
-  if (row.trang_thai === 'Nghỉ việc') bad('Nhân viên này đã nghỉ việc', 409)
+  if (row.trang_thai === NV_NGHI) bad('Nhân viên này đã nghỉ việc', 409)
   const ly_do = one(input.ly_do), ngay = one(input.ngay) || todayVN(), nhan = one(input.id_nguoi_nhan) || null
   if (!ly_do) bad('Nhập lý do nghỉ việc')
   if (!/^\d{4}-\d{2}-\d{2}$/.test(ngay)) bad('Ngày nghỉ không đúng định dạng')
@@ -428,10 +428,10 @@ const nghiViec: Handler = async ({ auth, id, row, input }) => {
 }
 
 const diLamLai: Handler = async ({ auth, id, row }) => {
-  if (row.trang_thai !== 'Nghỉ việc') bad('Nhân viên đang làm việc', 409)
-  const { data } = await supabaseAdmin().from('nhan_vien').update({ trang_thai: 'Đang làm việc' }).eq('id', id).eq('trang_thai', 'Nghỉ việc').select('id')
+  if (row.trang_thai !== NV_NGHI) bad('Nhân viên đang làm việc', 409)
+  const { data } = await supabaseAdmin().from('nhan_vien').update({ trang_thai: 'Đang làm việc' }).eq('id', id).eq('trang_thai', NV_NGHI).select('id')
   if (!data?.length) bad('Nhân viên vừa được cập nhật bởi người khác', 409)
-  await audit(auth, 'nhan_vien', id, 'rehire', { from: 'Nghỉ việc' })
+  await audit(auth, 'nhan_vien', id, 'rehire', { from: NV_NGHI })
   return { message: `${row.ho_ten} đã đi làm lại. Tài khoản đăng nhập (nếu có) vẫn khóa, mở lại trong mục Người dùng.` }
 }
 

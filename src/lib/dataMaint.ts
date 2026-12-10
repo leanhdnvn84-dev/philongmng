@@ -3,6 +3,8 @@ import { supabaseAdmin } from '@/lib/supabase/admin'
 import { AuthContext } from '@/lib/auth'
 import { audit, todayVN } from '@/lib/crud'
 import { BACKUP_TABLES, KEY_OF, fetchAll } from '@/lib/backup'
+import { catChu } from '@/lib/format'
+import { soVN } from '@/lib/format'
 
 /* "Bảo trì dữ liệu": every cross-table rule of the system in one place.
  * A check scans live data and lists the rows that break the rule. Depending on its mode it can then
@@ -44,8 +46,8 @@ const keyOf = (s: unknown) => nfc(s).toLowerCase().replace(/\s+/g, ' ')
 const list = (v: unknown) => String(v ?? '').split(/\s*,\s*/).map((x) => x.trim()).filter(Boolean)
 const isDone = (s: unknown) => /^hoàn thành$/i.test(nfc(s))
 const vnDate = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }) : null)
-const n0 = (n: number) => new Intl.NumberFormat('vi-VN').format(n)
-const cut = (s: unknown, n = 70) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t }
+const n0 = soVN
+const cut = (s: unknown, n = 70) => catChu(s, n)
 const WORK = [{ t: 'cong_viec', href: '/cong_viec' }, { t: 'cong_viec_hang_ngay', href: '/cong_viec_hang_ngay' }]
 const KEEP = '__giu__', NOTE = '__ghichu__'
 const ACTIVE = 'Đang thuê'
@@ -233,7 +235,7 @@ const CHECKS: Check[] = [
       const add = (rows: any[], href: string, name: (r: any) => string, cols: [string, string][]) => {
         for (const r of rows) { const m = thieu(r, cols); if (m.length) out.push({ id: `${href}:${r.id}`, label: `${r.id} · ${name(r)}`, detail: `Thiếu: ${m.join(', ')}`, href: `${href}?xem=${r.id}` }) }
       }
-      add((await c.get('nhan_vien')).filter((r) => r.trang_thai !== 'Nghỉ việc'), '/nhan_vien', (r) => r.ho_ten, [['dien_thoai', 'điện thoại'], ['email', 'email']])
+      add((await c.get('nhan_vien')).filter((r) => r.trang_thai !== 'Đã nghỉ việc'), '/nhan_vien', (r) => r.ho_ten, [['dien_thoai', 'điện thoại'], ['email', 'email']])
       add((await c.get('nha_thau')).filter((r) => r.trang_thai !== 'Ngưng hoạt động'), '/nha_thau', (r) => r.ten_cong_ty, [['dien_thoai', 'điện thoại'], ['email', 'email'], ['linh_vuc', 'lĩnh vực']])
       add((await c.get('nha_cung_cap')).filter((r) => r.trang_thai !== 'Ngưng hoạt động'), '/nha_cung_cap', (r) => r.ten_nha_cung_cap, [['dien_thoai', 'điện thoại'], ['ma_so_thue', 'mã số thuế']])
       add((await c.get('chi_tiet_van_hanh')).filter((r) => r.trang_thai !== 'Ngưng hoạt động'), '/chi_tiet_van_hanh', (r) => `${r.nhom_he_thong} – ${r.hang_muc_thiet_bi}`, [['noi_dung_kiem_tra', 'nội dung kiểm tra'], ['tan_suat', 'tần suất']])

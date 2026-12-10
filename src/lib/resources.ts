@@ -111,7 +111,7 @@ const MODULES: { key: string; label: string }[] = MODULE_INFO.map(({ key, label 
 
 const ACTIVE = ['Hoạt động', 'Ngưng hoạt động']
 /** Nhân viên: chỉ đổi sang nghỉ việc bằng thao tác "Cho nghỉ việc" (có bàn giao), không sửa tay. */
-export const NV_NGHI = 'Nghỉ việc'
+export const NV_NGHI = 'Đã nghỉ việc'
 const NV_STATES = ['Đang làm việc', NV_NGHI]
 const URGENCY = ['QUÁ HẠN', 'ĐẾN HẠN HÔM NAY', 'SẮP ĐẾN HẠN', 'CẦN LÀM NGAY', 'ĐANG LÀM', 'CHƯA BẮT ĐẦU', 'HOÀN THÀNH']
 const WORK_STATES = ['Chưa thực hiện', 'Đang thực hiện', 'Hoàn thành', 'Tạm hoãn']
@@ -640,6 +640,8 @@ export const RESOURCES: Resource[] = [
       { name: 'trang_thai', label: 'Trạng thái', type: 'select', options: NV_STATES, default: 'Đang làm việc', ro: true },
       { name: 'ghi_chu', label: 'Ghi chú', type: 'textarea', inList: false },
     ],
+    // không xóa nhân viên: người đã nghỉ vẫn ở lại danh bạ làm lịch sử (chỉ ẩn khỏi ô chọn)
+    noDelete: true,
     optionLabel: (r) => r.ho_ten,
     retired: (r) => r?.trang_thai === NV_NGHI,
     actions: [

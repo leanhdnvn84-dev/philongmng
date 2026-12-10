@@ -3,11 +3,12 @@
 import { useEffect, useState } from 'react'
 import { Loader2, X } from 'lucide-react'
 import Portal from '@/components/Portal'
+import { ngayVN } from '@/lib/format'
 
 type Item = { loai: string; vai_tro: string; id: string; noi_dung: string | null; trang_thai: string | null; han: string | null }
 type Opt = { value: string; label: string; off?: boolean }
 
-const dmy = (iso: string | null) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '')
+const dmy = (iso: string | null) => ngayVN(iso)
 const homNay = () => new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10)
 
 async function goi(url: string, body?: unknown) {
