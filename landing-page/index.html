@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phi Long Building</title>
+<meta name="description" content="Phi Long Building: quản lý tòa nhà, khách thuê, hợp đồng và bảo trì.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@100..900&family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { margin: 0; background: #000; color: #f4f4f4; }
+  body { font-family: "Inter Tight", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  a { color: inherit; text-decoration: none; }
+  :focus-visible { outline: 2px solid #f4f4f4; outline-offset: 3px; }
+
+  .display { font-family: "Archivo", "Inter Tight", sans-serif; font-stretch: 104%; font-weight: 640; letter-spacing: -0.06em; line-height: .86; text-transform: uppercase; }
+
+  /* Hero */
+  .hero { position: relative; background: #dadada; color: #111; min-height: 100vh; padding: 28px clamp(20px, 4vw, 57px) 40px; overflow: hidden; display: flex; flex-direction: column; }
+  .nav { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .pill { display: inline-flex; align-items: center; gap: 4px; background: #fff; border-radius: 999px; padding: 6px; }
+  .pill a { padding: 12px 18px; border-radius: 999px; font-size: 14px; font-weight: 500; position: relative; transition: color .3s; }
+  .pill a.active { background: #111; color: #fff; }
+  .btn { display: inline-flex; align-items: center; gap: 8px; background: #111; color: #fff; padding: 14px 22px; border-radius: 999px; font-size: 14px; font-weight: 500; transition: transform .25s; border: 0; cursor: pointer; font-family: inherit; }
+  .btn:hover { transform: translateY(-1px); }
+  .btn-light { background: #fff; color: #111; }
+  .title { margin: clamp(40px, 8vw, 120px) 0 0; font-size: clamp(64px, 13.5vw, 200px); }
+  .title span { display: block; }
+  .hero-foot { margin-top: auto; display: grid; grid-template-columns: 1fr auto; gap: 24px; align-items: end; padding-top: 40px; }
+  .about p { margin: 12px 0 0; font-size: clamp(15px, 1.4vw, 20px); max-width: 420px; line-height: 1.4; }
+  .label { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; font-weight: 500; display: inline-flex; gap: 8px; align-items: center; }
+  .label::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #111; }
+  .ph { background: rgba(0,0,0,.08); border: 1px dashed rgba(0,0,0,.35); padding: 0 6px; border-radius: 4px; }
+
+  /* Bar */
+  .bar { background: #000; height: 111px; display: flex; align-items: center; justify-content: space-between; padding: 0 clamp(20px, 4vw, 57px); border-bottom: 1px solid rgba(255,255,255,.14); font-family: "Archivo", sans-serif; font-stretch: 110%; font-size: 14px; letter-spacing: .08em; text-transform: uppercase; gap: 16px; }
+  .bar .muted { color: #6f6f6f; }
+  .arrow { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: #fff; color: #000; font-size: 16px; }
+
+  /* Statement */
+  .statement { padding: clamp(100px, 16vw, 230px) clamp(20px, 4vw, 57px) clamp(80px, 12vw, 150px); text-align: center; }
+  .statement p.words { margin: 0 auto; max-width: 880px; font-size: clamp(26px, 3.6vw, 52px); line-height: 1.33; letter-spacing: -0.028em; font-weight: 500; }
+  .statement .w { color: #6f6f6f; transition: color .25s; }
+  .statement .w.on { color: #f4f4f4; }
+  .sub { margin: 120px auto 0; max-width: 560px; text-align: center; font-size: clamp(16px, 1.6vw, 23px); line-height: 1.4; color: #f4f4f4; }
+  .sub em { font-style: normal; color: #6f6f6f; }
+
+  /* Services panel */
+  .wrap { padding: 0 clamp(20px, 4vw, 57px) clamp(80px, 10vw, 150px); }
+  .panel { max-width: 1302px; margin: 0 auto; border: 1px solid rgba(255,255,255,.28); border-radius: 14px; padding: clamp(28px, 4vw, 60px); }
+  .panel h2 { margin: 0; font-size: clamp(36px, 4.6vw, 66px); font-weight: 500; letter-spacing: -0.03em; line-height: 1.02; }
+  .panel > p { margin: 18px 0 0; max-width: 560px; color: #b5b5b5; line-height: 1.5; }
+  .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 40px; }
+  .card { background: #161616; border-radius: 8px; padding: 22px; min-height: 220px; display: flex; flex-direction: column; justify-content: space-between; transition: transform .35s; }
+  .card:hover { transform: translateY(-6px); }
+  .card .n { font-size: 13px; color: #6f6f6f; }
+  .card h3 { margin: 0; font-size: 22px; font-weight: 500; letter-spacing: -0.02em; }
+  .card p { margin: 10px 0 0; font-size: 14px; color: #b5b5b5; line-height: 1.45; }
+
+  /* Contact */
+  .contact { max-width: 1302px; margin: 0 auto; display: grid; grid-template-columns: 1.2fr 1fr; gap: 24px; align-items: stretch; }
+  .contact-box { background: #d6d6d6; color: #111; border-radius: 8px; padding: clamp(24px, 3vw, 40px); }
+  .contact-box h3 { margin: 0; font-size: clamp(28px, 3vw, 44px); font-weight: 500; letter-spacing: -0.03em; line-height: 1.05; }
+  .contact-box dl { margin: 28px 0 0; display: grid; gap: 14px; }
+  .contact-box dt { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: #555; }
+  .contact-box dd { margin: 4px 0 0; font-size: 17px; }
+  .dark-box { background: #262626; border-radius: 8px; padding: clamp(24px, 3vw, 40px); display: flex; flex-direction: column; justify-content: space-between; gap: 24px; }
+  .dark-box p { margin: 0; color: #b5b5b5; line-height: 1.5; }
+  footer { border-top: 1px solid rgba(255,255,255,.14); margin-top: 80px; padding: 24px clamp(20px, 4vw, 57px); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; font-size: 13px; color: #6f6f6f; }
+
+  /* Motion */
+  .rise { opacity: 0; transform: translateY(14px); transition: opacity .8s ease, transform .8s ease; }
+  .rise.in { opacity: 1; transform: none; }
+
+  @media (max-width: 900px) {
+    .cards { grid-template-columns: repeat(2, 1fr); }
+    .contact { grid-template-columns: 1fr; }
+    .hero-foot { grid-template-columns: 1fr; }
+    .bar { height: auto; padding: 18px clamp(20px, 4vw, 57px); }
+    .bar .hide-sm { display: none; }
+  }
+  @media (max-width: 560px) {
+    .pill a { padding: 10px 12px; font-size: 13px; }
+    .cards { grid-template-columns: 1fr; }
+    .nav .btn { padding: 10px 14px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; animation: none !important; }
+    .rise { opacity: 1; transform: none; }
+    .statement .w { color: #f4f4f4; }
+  }
+</style>
+</head>
+<body>
+
+<header class="hero" id="top">
+  <nav class="nav" aria-label="Điều hướng chính">
+    <div class="pill" role="list">
+      <a href="#top" class="active" role="listitem">Trang chủ</a>
+      <a href="#dich-vu" role="listitem">Dịch vụ</a>
+      <a href="#lien-he" role="listitem">Liên hệ</a>
+    </div>
+    <a class="btn" href="#lien-he">Liên hệ <span aria-hidden="true">↗</span></a>
+  </nav>
+
+  <div class="title display" aria-label="Phi Long Building">
+    <span class="rise">Phi Long</span>
+    <span class="rise">Building</span>
+  </div>
+
+  <div class="hero-foot">
+    <div class="about rise">
+      <span class="label">Về chúng tôi</span>
+      <p>Quản lý tòa nhà rõ ràng, minh bạch và đáng tin cậy, từ khách thuê, hợp đồng đến bảo trì và thiết bị.</p>
+      <p style="margin-top:24px"><a class="btn" href="#lien-he">Đặt lịch tư vấn <span aria-hidden="true">↗</span></a></p>
+    </div>
+    <div class="rise" style="text-align:right">
+      <span class="label">Địa chỉ</span>
+      <p style="margin:12px 0 0"><span class="ph">[Địa chỉ văn phòng]</span></p>
+    </div>
+  </div>
+</header>
+
+<div class="bar">
+  <span>Thành lập <span class="ph">[năm]</span></span>
+  <span class="arrow hide-sm" aria-hidden="true">↓</span>
+  <span class="muted hide-sm">Cuộn xuống</span>
+  <span class="muted">Vận hành tòa nhà</span>
+</div>
+
+<section class="statement" aria-label="Tuyên bố">
+  <p class="words" id="words">Một tòa nhà được vận hành tốt bắt đầu từ quy trình rõ ràng: từ hợp đồng thuê, lịch bảo trì đến kho thiết bị. Phi Long xây dựng sự ổn định đó cho từng khách thuê và từng tầng.</p>
+  <p class="sub rise">Mọi việc được ghi nhận và theo dõi. <em>Để chủ đầu tư và khách thuê luôn biết chuyện gì đang diễn ra.</em></p>
+</section>
+
+<section class="wrap" id="dich-vu">
+  <div class="panel">
+    <h2 class="rise">Bốn mảng việc,<br>một hệ thống.</h2>
+    <p class="rise">Các dịch vụ dưới đây phản ánh đúng những module mà hệ thống quản lý của chúng tôi hỗ trợ.</p>
+    <div class="cards">
+      <article class="card rise"><span class="n">01</span><div><h3>Tòa nhà &amp; cấu trúc</h3><p>Quản lý tòa nhà, tầng và phòng trong một nơi.</p></div></article>
+      <article class="card rise"><span class="n">02</span><div><h3>Khách thuê &amp; hợp đồng</h3><p>Theo dõi khách thuê, thời hạn và điều khoản hợp đồng.</p></div></article>
+      <article class="card rise"><span class="n">03</span><div><h3>Bảo trì</h3><p>Ghi nhận yêu cầu, phân công và theo dõi tiến độ sửa chữa.</p></div></article>
+      <article class="card rise"><span class="n">04</span><div><h3>Thiết bị &amp; kho</h3><p>Kiểm soát tồn kho và lịch sử sử dụng thiết bị.</p></div></article>
+    </div>
+  </div>
+</section>
+
+<section class="wrap" id="lien-he">
+  <div class="contact">
+    <div class="contact-box rise">
+      <span class="label">Liên hệ</span>
+      <h3 style="margin-top:18px">Sẵn sàng bàn về tòa nhà của bạn?</h3>
+      <dl>
+        <div><dt>Điện thoại</dt><dd><span class="ph">[số điện thoại]</span></dd></div>
+        <div><dt>Email</dt><dd><span class="ph">[email]</span></dd></div>
+        <div><dt>Địa chỉ</dt><dd><span class="ph">[địa chỉ văn phòng]</span></dd></div>
+      </dl>
+    </div>
+    <div class="dark-box rise">
+      <p>Gửi cho chúng tôi thông tin tòa nhà hoặc nhu cầu của bạn. Chúng tôi sẽ liên hệ lại để hẹn lịch tư vấn.</p>
+      <a class="btn btn-light" href="mailto:[email]" style="align-self:flex-start">Gửi yêu cầu <span aria-hidden="true">↗</span></a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <span>© <span id="yr"></span> Phi Long Building</span>
+  <span>Quản lý tòa nhà</span>
+</footer>
+
+<script>
+  document.getElementById('yr').textContent = new Date().getFullYear();
+
+  // Split the statement into words, then fill each one as the section scrolls.
+  const wordsEl = document.getElementById('words');
+  const words = wordsEl.textContent.trim().split(/\s+/);
+  wordsEl.innerHTML = words.map(w => `<span class="w">${w}</span>`).join(' ');
+  const spans = [...wordsEl.querySelectorAll('.w')];
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function fillWords() {
+    if (reduce) { spans.forEach(s => s.classList.add('on')); return; }
+    const rect = wordsEl.getBoundingClientRect();
+    const vh = window.innerHeight;
+    const progress = Math.min(1, Math.max(0, (vh * 0.85 - rect.top) / (rect.height + vh * 0.35)));
+    const lit = Math.round(progress * spans.length);
+    spans.forEach((s, i) => s.classList.toggle('on', i < lit));
+  }
+
+  // Reveal blocks as they enter the viewport.
+  const io = new IntersectionObserver(entries => {
+    entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } });
+  }, { threshold: 0.15 });
+  document.querySelectorAll('.rise').forEach(el => reduce ? el.classList.add('in') : io.observe(el));
+
+  window.addEventListener('scroll', () => requestAnimationFrame(fillWords), { passive: true });
+  window.addEventListener('resize', fillWords);
+  fillWords();
+</script>
+</body>
+</html>
