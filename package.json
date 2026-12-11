@@ -1,29 +1,15 @@
 {
-  "name": "phi-long-building",
-  "version": "1.0.0",
-  "description": "Phi Long Building Management System - Next.js + Supabase",
+  "name": "philong-service",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Phi Long: repair jobs from request to payment (Cloudflare Worker + D1 + R2)",
+  "type": "module",
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
-    "lint": "next lint"
-  },
-  "dependencies": {
-    "react": "^18.2.0",
-    "react-dom": "^18.2.0",
-    "next": "^14.0.0",
-    "@supabase/supabase-js": "^2.38.0",
-    "@supabase/auth-helpers-nextjs": "^0.7.0",
-    "tailwindcss": "^3.3.0",
-    "autoprefixer": "^10.4.14",
-    "postcss": "^8.4.24",
-    "axios": "^1.5.0",
-    "zustand": "^4.4.0",
-    "react-toastify": "^9.1.2"
+    "test": "bash tests/run.sh",
+    "dev": "wrangler d1 migrations apply philong --local && wrangler dev",
+    "deploy": "wrangler d1 migrations apply philong --remote && wrangler deploy"
   },
   "devDependencies": {
-    "typescript": "^5.2.0",
-    "@types/react": "^18.2.0",
-    "@types/node": "^20.0.0"
+    "wrangler": "^4.173.1"
   }
 }

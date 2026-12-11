@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Phi Long · Đặt thợ sửa chữa</title>
+  <meta name="description" content="Phi Long nhận sửa điện, nước, máy lạnh, thiết bị gia dụng. Gửi yêu cầu, nhận báo giá trước khi làm.">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <header class="bar"><div class="logo">PHI <span>LONG</span></div><div class="sp"></div><a href="/theo-doi" style="color:#fff">Theo dõi yêu cầu</a></header>
+  <section class="hero">
+    <h1>Cần thợ sửa chữa?</h1>
+    <p>Gửi yêu cầu, Phi Long báo giá trước. Anh/chị duyệt giá rồi thợ mới làm. Xong việc có ảnh trước, sau và phiếu bảo hành.</p>
+  </section>
+  <main>
+    <form id="f" class="card" novalidate>
+      <label for="service">Loại dịch vụ</label>
+      <select id="service" name="service_id"><option value="">Chọn loại việc…</option></select>
+      <label for="description">Hư hỏng thế nào?</label>
+      <textarea id="description" name="description" required maxlength="2000" placeholder="Ví dụ: máy lạnh phòng ngủ chảy nước, không lạnh từ hôm qua"></textarea>
+      <div class="grid2">
+        <div><label for="customer_name">Tên anh/chị</label><input id="customer_name" name="customer_name" required maxlength="80" autocomplete="name"></div>
+        <div><label for="phone">Số điện thoại</label><input id="phone" name="phone" required inputmode="tel" autocomplete="tel" maxlength="20"></div>
+      </div>
+      <label for="address">Địa chỉ</label>
+      <input id="address" name="address" required maxlength="300" autocomplete="street-address" placeholder="Số nhà, đường, phường, quận">
+      <div class="row" style="margin-top:6px"><button type="button" class="ghost" id="loc">📍 Gửi vị trí hiện tại</button><small class="muted" id="locmsg">Không bắt buộc, giúp thợ tìm nhà nhanh hơn.</small></div>
+      <label for="preferred_time">Khi nào tiện? <small class="muted">(không bắt buộc)</small></label>
+      <input id="preferred_time" name="preferred_time" maxlength="120" placeholder="Ví dụ: sáng mai, sau 17h">
+      <label for="photos">Ảnh chỗ hư <small class="muted">(không bắt buộc, tối đa 6)</small></label>
+      <input id="photos" type="file" accept="image/*" multiple>
+      <input name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px">
+      <p></p>
+      <button class="big" id="send">Gửi yêu cầu</button>
+    </form>
+    <div id="sent" class="card hidden"></div>
+  </main>
+  <script type="module" src="/js/request.js"></script>
+</body>
+</html>

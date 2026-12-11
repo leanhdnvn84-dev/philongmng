@@ -1,205 +1,48 @@
-# Phi Long Building Management System
+# Phi Long Service
 
-Modern Building Management System built with **Next.js + Supabase + TypeScript**
+Quản lý việc sửa chữa cho khách bên ngoài, từ lúc khách gửi yêu cầu đến lúc thu tiền và bảo hành.
+Chạy trên Cloudflare (Worker + D1 + R2), cùng kiểu với app camnow. Bản thiết kế:
+`docs/superpowers/specs/2026-12-11-phi-long-service-design.md`.
 
-## Features
+## Các trang
+| Đường dẫn | Ai dùng | Làm gì |
+|---|---|---|
+| `/` | Khách | Gửi yêu cầu sửa chữa (kèm ảnh, vị trí), nhận link theo dõi riêng |
+| `/theo-doi#<mã>` | Khách | Xem tình trạng, duyệt hoặc từ chối báo giá, xem ảnh trước/sau, báo lỗi bảo hành, huỷ |
+| `/van-phong` | Văn phòng, chủ | Danh sách việc, báo giá, mời thợ, ghi nhận khách đồng ý qua điện thoại, thu tiền, nhân viên, dịch vụ, nhật ký |
+| `/tho` | Thợ (điện thoại) | Nhận/từ chối việc (có đếm giờ), đến nơi, ảnh trước, bắt đầu, vật tư, báo giá phát sinh, ảnh sau, khách ký, hoàn thành |
 
-✅ **6 Main Modules:**
-- 🏢 Buildings & Structure (Tòa nhà, Tầng, Phòng)
-- 👥 Tenants & Contracts (Khách thuê, Hợp đồng)
-- 🔧 Maintenance (Quản lý bảo trì)
-- ⚙️ Equipment & Warehouse (Kho thiết bị)
-- 👤 Personnel & Users (Nhân viên, Người dùng)
-- 📊 System & Permissions (Hệ thống, Phân quyền)
+## Quy trình một việc
+1. Khách gửi trên web, hoặc văn phòng nhập khi khách gọi điện (rồi gửi link theo dõi cho khách qua Zalo/SMS).
+2. Văn phòng (hoặc thợ tại chỗ) gửi báo giá. Tổng tiền do máy chủ tính từ các dòng, không lấy từ trình duyệt.
+3. Khách duyệt trên link. Nếu khách đồng ý qua điện thoại, văn phòng ghi nhận và bắt buộc ghi chú (có trong nhật ký).
+4. Văn phòng mời một thợ. Thợ có 10 phút (chỉnh được) để nhận, quá giờ thì lời mời hết hạn.
+5. Thợ chỉ **bắt đầu** được khi báo giá đã duyệt và có ít nhất 1 ảnh trước.
+   Nếu phát sinh, thợ gửi báo giá mới; phải chờ khách duyệt lại mới hoàn thành được.
+6. Thợ chỉ **hoàn thành** được khi có ảnh sau và chữ ký của khách. Ngày hết bảo hành lấy theo dịch vụ.
+7. Văn phòng xác nhận đã nhận tiền (tiền mặt/chuyển khoản). Nếu khác báo giá thì bắt buộc ghi lý do.
+8. Trong hạn bảo hành, khách bấm "Báo lỗi bảo hành": tạo việc mới, giá 0 đ. Nếu lỗi không thuộc bảo hành thì văn phòng gửi báo giá mới.
 
-✅ **Technology Stack:**
-- Frontend: React 18 + Next.js 14
-- Backend: Next.js API Routes
-- Database: PostgreSQL (Supabase)
-- Authentication: Supabase Auth
-- Security: Row Level Security (RLS)
-- Styling: Tailwind CSS
-
-✅ **Key Features:**
-- Role-based Access Control (RBAC)
-- Row Level Security (RLS) policies
-- CRUD APIs for all entities
-- Responsive UI (mobile + desktop)
-- Audit logging
-- Search & filtering
-- Data export
-
-## Quick Start
-
-### 1. Prerequisites
-- Node.js 18+
-- npm or yarn
-- Supabase account
-
-### 2. Installation
-
+## Chạy thử trên máy
 ```bash
-# Clone repository
-git clone https://github.com/leanhdnvn84-dev/phi-long-building.git
-cd phi-long-building
-
-# Install dependencies
 npm install
-
-# Setup environment variables
-cp .env.local.example .env.local
-# Edit .env.local with your Supabase credentials
+echo 'SETUP_KEY=chon-mot-chuoi-bi-mat' > .dev.vars
+npm run dev                     # http://localhost:8787
+# tạo tài khoản chủ đầu tiên (chỉ chạy được khi chưa có nhân viên nào):
+curl -X POST localhost:8787/api/auth/setup -H 'content-type: application/json' \
+  -d '{"key":"chon-mot-chuoi-bi-mat","name":"Tên chủ","phone":"09xxxxxxxx","password":"mat-khau-dai"}'
 ```
 
-### 3. Database Setup
+## Kiểm thử
+`npm test` chạy bộ kiểm thử API trên SQLite trong bộ nhớ (cần Node 22 trở lên) và kiểm tra cú pháp JS của trình duyệt.
 
-1. Go to [Supabase Dashboard](https://app.supabase.com)
-2. Create a new project
-3. Go to SQL Editor
-4. Copy content from `src/db/schema.sql`
-5. Run the SQL query to create all tables
+## Đưa lên Cloudflare (chủ làm một lần)
+1. `npx wrangler login`
+2. `npx wrangler d1 create philong`, rồi chép `database_id` vào `wrangler.toml`.
+3. `npx wrangler r2 bucket create philong-photos`
+4. Khai báo secret: `npx wrangler secret put SETUP_KEY`. Muốn nhận báo qua Telegram thì thêm `TELEGRAM_BOT_TOKEN` và `TELEGRAM_CHAT_ID` (id nhóm văn phòng).
+5. `npm run deploy` (chạy migration rồi deploy), sau đó gọi `/api/auth/setup` như trên để tạo tài khoản chủ.
 
-### 4. Run Development Server
-
-```bash
-npm run dev
-```
-
-Visit http://localhost:3000
-
-### 5. API Testing
-
-```bash
-# Get all buildings
-curl http://localhost:3000/api/buildings
-
-# Create new building
-curl -X POST http://localhost:3000/api/buildings \
-  -H "Content-Type: application/json" \
-  -d '{
-    "name": "Phi Long Tower",
-    "address": "123 Main St",
-    "city": "Ho Chi Minh",
-    "total_floors": 10
-  }'
-```
-
-## Project Structure
-
-```
-phi-long-building/
-├── src/
-│   ├── app/
-│   │   ├── api/              # API routes (CRUD endpoints)
-│   │   ├── layout.tsx        # Root layout
-│   │   ├── page.tsx          # Home page
-│   │   └── globals.css       # Global styles
-│   ├── components/           # React components
-│   ├── lib/
-│   │   ├── supabase.ts       # Supabase client
-│   │   └── types.ts          # TypeScript types
-│   └── db/
-│       └── schema.sql        # Database schema
-├── public/                   # Static files
-├── package.json
-├── tsconfig.json
-├── tailwind.config.ts
-└── README.md
-```
-
-## API Endpoints
-
-### Buildings
-- `GET /api/buildings` - List all buildings
-- `GET /api/buildings?limit=10&offset=0` - Paginated list
-- `GET /api/buildings/[id]` - Get single building
-- `POST /api/buildings` - Create building
-- `PUT /api/buildings/[id]` - Update building
-- `DELETE /api/buildings/[id]` - Delete building
-
-### Similar endpoints for:
-- `/api/tenants`
-- `/api/contracts`
-- `/api/maintenance`
-- `/api/equipment`
-- `/api/users`
-
-## Environment Variables
-
-```
-NEXT_PUBLIC_SUPABASE_URL=<your-supabase-url>
-NEXT_PUBLIC_SUPABASE_ANON_KEY=<your-anon-key>
-SUPABASE_SERVICE_ROLE_KEY=<your-service-role-key>
-```
-
-## Database Schema
-
-### Main Tables:
-- `buildings` - Buildings info
-- `floors` - Floors in building
-- `rooms` - Individual rooms/units
-- `tenants` - Tenant info
-- `contracts` - Rental contracts
-- `maintenance_jobs` - Maintenance tasks
-- `equipment` - Equipment inventory
-- `users` - System users
-- `roles` - User roles
-- `permissions` - Role permissions
-- `audit_logs` - Change tracking
-
-## Authentication & Security
-
-- Uses Supabase Auth for user authentication
-- Row Level Security (RLS) for data access control
-- Role-based permissions system
-- Audit logging for all changes
-
-## Deployment
-
-### Deploy to Vercel (Recommended for development)
-```bash
-# Push to GitHub
-git push origin main
-
-# Connect to Vercel
-vercel
-```
-
-### Deploy to ZoneCloud VPS
-```bash
-# Build
-npm run build
-
-# Create Docker image
-docker build -t phi-long-building .
-
-# Push to VPS and run
-docker compose up -d
-```
-
-## Development Roadmap
-
-**Phase 1 (Weeks 1-2):** 
-- ✅ Setup Next.js + Supabase
-- ✅ Database schema
-- ✅ API templates
-
-**Phase 2 (Weeks 3-4):**
-- [ ] Complete API endpoints for all modules
-- [ ] React components for each module
-- [ ] Authentication flow
-- [ ] RLS policies
-
-**Phase 3 (Weeks 5-6):**
-- [ ] Data migration from Google Sheets
-- [ ] Testing
-- [ ] Deployment setup
-- [ ] User training materials
-
-## Support
-
-For issues or questions, contact: anh@leanhdnvn.com
-
-## License
-
-© 2025 Phi Long Building Management System
+## Chưa có trong bản này
+Thanh toán QR, app Android chạy ngầm, bản đồ trực tiếp, hợp đồng bảo trì định kỳ, kho vật tư, hoá đơn VAT, gửi SMS/Zalo tự động.
+Thiết kế dữ liệu quản lý toà nhà (bản Next.js cũ) giữ ở `docs/legacy/` để tham khảo.

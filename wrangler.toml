@@ -1,0 +1,29 @@
+# Phi Long Service. Deploy: see README.md. Secrets (never in this file): SETUP_KEY, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID.
+name = "philong"
+main = "worker/index.js"
+compatibility_date = "2026-11-27"
+
+[assets]
+directory = "public"
+binding = "ASSETS"
+run_worker_first = ["/api/*"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "philong"
+database_id = "REPLACE_WITH_D1_ID"
+migrations_dir = "db/migrations"
+
+[[r2_buckets]]
+binding = "PHOTOS"
+bucket_name = "philong-photos"
+
+[[ratelimits]]
+name = "RL_LOGIN"
+namespace_id = "8101"
+simple = { limit = 10, period = 60 }
+
+[[ratelimits]]
+name = "RL_REQUEST"
+namespace_id = "8102"
+simple = { limit = 20, period = 60 }
