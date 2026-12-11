@@ -11,7 +11,7 @@ export const D1_TABLES: Record<string, string> = {
   nhan_vien: 'id ho_ten ten_goi_khac phong_ban chuc_vu dien_thoai email doi_pccc:b nhiem_vu_pccc trang_thai ghi_chu extra:j created_at updated_at',
   nha_thau: 'id ten_cong_ty nguoi_lien_he dien_thoai email linh_vuc ma_so_thue dia_chi trang_thai ghi_chu extra:j created_at',
   nha_cung_cap: 'id ten_nha_cung_cap nguoi_lien_he dien_thoai email ma_so_thue dia_chi trang_thai ghi_chu extra:j created_at',
-  khu_vuc: 'id ma_khu_vuc tang ten_khu_vuc loai_khu_vuc trang_thai ghi_chu extra:j created_at',
+  khu_vuc: 'id ma_khu_vuc tang ten_khu_vuc loai_khu_vuc trang_thai ghi_chu extra:j created_at id_toa_nha id_tang',
   hang_muc_bao_tri: 'id ten_hang_muc nhom chu_ky_mac_dinh:i canh_bao_truoc_ngay:i ap_dung_loai_khu_vuc trang_thai ghi_chu extra:j created_at',
   chi_tiet_van_hanh: 'id id_nhom stt_nhom:i nhom_he_thong hang_muc_thiet_bi noi_dung_kiem_tra tan_suat chu_ky_ngay:i van_ban_theo_doi trang_thai ghi_chu extra:j created_at',
   lich_bao_tri: 'id id_khu_vuc id_hang_muc chu_ky_ngay:i canh_bao_truoc_ngay:i id_nguoi_phu_trach trang_thai ghi_chu extra:j created_at',

@@ -193,6 +193,14 @@ async function nhanVienDaCoDuLieu(id: string): Promise<boolean> {
 
 /** Rules that must also run before deleting. */
 export async function validateDelete(res: Resource, existing: any): Promise<string | null> {
+  if (res.key === 'toa_nha') {
+    const db = dataDb()
+    const [t, v] = await Promise.all([
+      db.from('tang').select('id', { count: 'exact', head: true }).eq('id_toa_nha', existing.id),
+      db.from('khu_vuc').select('id', { count: 'exact', head: true }).eq('id_toa_nha', existing.id),
+    ])
+    if ((t.count ?? 0) + (v.count ?? 0) > 0) return `Tòa nhà còn ${t.count ?? 0} tầng và ${v.count ?? 0} vị trí, không xóa được. Chuyển hoặc xóa chúng trước.`
+  }
   if (res.key === 'nhan_vien' && await nhanVienDaCoDuLieu(existing.id)) return 'Nhân viên đã có dữ liệu (công việc, thiết bị, tài khoản…), không xóa được. Dùng "Cho nghỉ việc" để ẩn.'
   if (res.key === 'de_xuat_chi_tiet') {
     const { data: dx } = await dataDb().from('de_xuat').select('trang_thai').eq('id', existing.id_de_xuat).maybeSingle()

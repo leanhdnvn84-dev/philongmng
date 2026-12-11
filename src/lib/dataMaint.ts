@@ -227,7 +227,7 @@ const CHECKS: Check[] = [
     },
   },
   {
-    key: 'dm_thieu_thong_tin', group: 'Chuẩn hóa & trùng lặp', title: 'Danh mục còn thiếu thông tin liên hệ hoặc nội dung', level: 'thong_tin', mode: 'xem',
+    key: 'dm_thieu_thong_tin', group: 'Chuẩn hóa & trùng lặp', title: 'Danh mục còn thiếu thông tin (liên hệ, nội dung, tòa nhà, tầng)', level: 'thong_tin', mode: 'xem',
     hint: 'Bổ sung dần số điện thoại, email, mã số thuế và nội dung kiểm tra để tra cứu và gửi thông báo được đủ.',
     scan: async (c) => {
       const out: Item[] = []
@@ -238,6 +238,9 @@ const CHECKS: Check[] = [
       add((await c.get('nhan_vien')).filter((r) => r.trang_thai !== 'Đã nghỉ việc'), '/nhan_vien', (r) => r.ho_ten, [['dien_thoai', 'điện thoại'], ['email', 'email']])
       add((await c.get('nha_thau')).filter((r) => r.trang_thai !== 'Ngưng hoạt động'), '/nha_thau', (r) => r.ten_cong_ty, [['dien_thoai', 'điện thoại'], ['email', 'email'], ['linh_vuc', 'lĩnh vực']])
       add((await c.get('nha_cung_cap')).filter((r) => r.trang_thai !== 'Ngưng hoạt động'), '/nha_cung_cap', (r) => r.ten_nha_cung_cap, [['dien_thoai', 'điện thoại'], ['ma_so_thue', 'mã số thuế']])
+      add((await c.get('khu_vuc')).filter((r) => r.trang_thai !== 'Ngưng hoạt động'), '/khu_vuc', (r) => [r.tang, r.ten_khu_vuc].filter(Boolean).join(' · '), [['id_toa_nha', 'tòa nhà']])
+      add(await c.get('tang'), '/tang', (r) => r.ten_tang, [['id_toa_nha', 'tòa nhà']])
+      add((await c.get('khach_thue')).filter((r) => r.trang_thai === 'Đang thuê'), '/khach_thue', (r) => r.ten_khach_thue, [['id_tang', 'tầng đang thuê']])
       add((await c.get('chi_tiet_van_hanh')).filter((r) => r.trang_thai !== 'Ngưng hoạt động'), '/chi_tiet_van_hanh', (r) => `${r.nhom_he_thong} – ${r.hang_muc_thiet_bi}`, [['noi_dung_kiem_tra', 'nội dung kiểm tra'], ['tan_suat', 'tần suất']])
       return out
     },

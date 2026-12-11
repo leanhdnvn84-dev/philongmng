@@ -52,10 +52,12 @@ FROM (SELECT ${cot('cong_viec', 'w')}, ${cach('w.deadline', HOM_NAY)} AS so_ngay
 FROM cong_viec w) x`,
   },
   v_khach_thue: {
-    goc: 'khach_thue', them: 'so_ngay_con_lai:i canh_bao',
+    goc: 'khach_thue', them: 'so_ngay_con_lai:i canh_bao cac_tang',
     sql: `SELECT ${cot('khach_thue')}, ${cach('ngay_ket_thuc', HOM_NAY)} AS so_ngay_con_lai,
   CASE WHEN ngay_ket_thuc IS NULL THEN '' WHEN ngay_ket_thuc < ${HOM_NAY} THEN 'ĐÃ HẾT HẠN'
-    WHEN ${cach('ngay_ket_thuc', HOM_NAY)} <= 60 THEN 'SẮP HẾT HẠN' ELSE '' END AS canh_bao
+    WHEN ${cach('ngay_ket_thuc', HOM_NAY)} <= 60 THEN 'SẮP HẾT HẠN' ELSE '' END AS canh_bao,
+  (SELECT group_concat(t.ten_tang, ', ' ORDER BY t.id) FROM thue_mat_bang h JOIN tang t ON t.id = h.id_tang
+    WHERE h.id_khach_thue = k.id AND h.trang_thai = 'Đang thuê') AS cac_tang
 FROM khach_thue k`,
   },
   v_vat_tu: {

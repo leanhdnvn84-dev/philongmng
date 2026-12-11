@@ -98,11 +98,11 @@ export const MODULE_INFO: { key: string; label: string; group: string; pages: st
   { key: 'THIET_BI', label: 'Thiết bị', group: 'Thiết bị & kho', pages: 'Đang dùng, kho thiết bị, tất cả, lịch sử chuyển' },
   { key: 'KHO', label: 'Kho vật tư', group: 'Thiết bị & kho', pages: 'Kho vật tư, lịch sử nhập xuất' },
   { key: 'THU_HOI', label: 'Thu hồi / thanh lý', group: 'Thiết bị & kho', pages: 'Thu hồi / thanh lý' },
-  { key: 'QUAN_LY_TANG', label: 'Toà nhà, tầng cho thuê', group: 'Cho thuê', pages: 'Toà nhà, tầng / khu cho thuê' },
-  { key: 'KHACH_THUE', label: 'Khách đang thuê', group: 'Cho thuê', pages: 'Khách đang thuê' },
+  { key: 'QUAN_LY_TANG', label: 'Tầng cho thuê', group: 'Cho thuê', pages: 'Tầng / khu cho thuê, sơ đồ mặt bằng' },
+  { key: 'KHACH_THUE', label: 'Khách thuê', group: 'Cho thuê', pages: 'Khách thuê, hợp đồng thuê mặt bằng' },
   { key: 'KHACH_HANG_TIEM_NANG', label: 'Khách hàng tiềm năng', group: 'Cho thuê', pages: 'Khách hàng tiềm năng' },
   { key: 'TIEN_DIEN', label: 'Tiền điện', group: 'Cho thuê', pages: 'Kỳ tính tiền, nhập chỉ số, in giấy báo', approve: 'Chốt kỳ / mở lại kỳ' },
-  { key: 'DANH_MUC', label: 'Danh mục', group: 'Danh mục', pages: 'Nhân viên, Đội PCCC, nhà thầu, nhà cung cấp, chu kỳ bảo trì, khu vực, chi tiết vận hành, danh mục giá trị' },
+  { key: 'DANH_MUC', label: 'Danh mục', group: 'Danh mục', pages: 'Nhân viên, Đội PCCC, nhà thầu, nhà cung cấp, tòa nhà, danh mục vị trí, chu kỳ bảo trì, chi tiết vận hành, danh mục giá trị' },
   { key: 'NGUOI_SU_DUNG', label: 'Người dùng & nhật ký hệ thống', group: 'Hệ thống', pages: 'Người dùng, lịch sử đăng nhập, email cảnh báo, kiểm tra & sao lưu' },
   { key: 'VAI_TRO', label: 'Vai trò', group: 'Hệ thống', pages: 'Thêm / sửa / xóa vai trò' },
   { key: 'PHAN_QUYEN', label: 'Phân quyền', group: 'Hệ thống', pages: 'Bảng phân quyền theo vai trò' },
@@ -131,7 +131,7 @@ export const ALERT_CODES: Record<string, string> = {
 }
 export const ALERT_MODULES: Record<string, string> = {
   CONG_VIEC: 'Công việc', CVHN: 'Công việc hằng ngày', DM_LICH_BAO_TRI: 'Kế hoạch bảo trì', NHAT_KY_BAO_TRI: 'Nhật ký bảo trì', DE_XUAT: 'Đề xuất',
-  VAT_TU: 'Kho vật tư', KHACH_THUE: 'Khách đang thuê', KHACH_HANG_TIEM_NANG: 'Khách hàng tiềm năng',
+  VAT_TU: 'Kho vật tư', KHACH_THUE: 'Khách thuê', KHACH_HANG_TIEM_NANG: 'Khách hàng tiềm năng',
 }
 
 const progressAction: Action = {
@@ -529,7 +529,7 @@ export const RESOURCES: Resource[] = [
 
   // ───────── CHO THUÊ ─────────
   {
-    key: 'toa_nha', table: 'toa_nha', module: 'QUAN_LY_TANG', title: 'Toà nhà', singular: 'tòa nhà',
+    key: 'toa_nha', table: 'toa_nha', module: 'DANH_MUC', title: 'Tòa nhà', singular: 'tòa nhà',
     searchFields: ['ten_toa_nha', 'dia_chi_toa_nha'], orderBy: { column: 'ten_toa_nha', ascending: true },
     fields: [
       { name: 'ten_toa_nha', label: 'Tên tòa nhà', type: 'text', required: true },
@@ -554,7 +554,7 @@ export const RESOURCES: Resource[] = [
     optionLabel: (r) => `${r.toa_nha?.ten_toa_nha ? r.toa_nha.ten_toa_nha + ' · ' : ''}${r.ten_tang}`,
   },
   {
-    key: 'khach_thue', table: 'khach_thue', view: 'v_khach_thue', module: 'KHACH_THUE', title: 'Khách đang thuê', singular: 'khách thuê',
+    key: 'khach_thue', table: 'khach_thue', view: 'v_khach_thue', module: 'KHACH_THUE', title: 'Khách thuê', singular: 'khách thuê',
     searchFields: ['ten_khach_thue', 'nguoi_lien_he', 'dien_thoai', 'email'], orderBy: { column: 'ten_khach_thue', ascending: true },
     fields: [
       { name: 'ten_khach_thue', label: 'Khách thuê', type: 'text', required: true },
@@ -563,7 +563,8 @@ export const RESOURCES: Resource[] = [
       { name: 'email', label: 'Email', type: 'email', inList: false },
       { name: 'dia_chi', label: 'Địa chỉ', type: 'text', inList: false },
       { name: 'ma_so_thue', label: 'MST', type: 'text', inList: false },
-      { name: 'id_tang', label: 'Tầng / khu vực', type: 'ref', ref: 'tang' },
+      { name: 'id_tang', label: 'Tầng chính', type: 'ref', ref: 'tang' },
+      { name: 'cac_tang', label: 'Các tầng đang thuê', type: 'text', ro: true },
       { name: 'dien_tich', label: 'Diện tích (m²)', type: 'number' },
       { name: 'ngay_bat_dau', label: 'Bắt đầu', type: 'date' },
       { name: 'ngay_ket_thuc', label: 'Kết thúc', type: 'date' },
@@ -697,17 +698,21 @@ export const RESOURCES: Resource[] = [
     optionLabel: (r) => r.ten_hang_muc,
   },
   {
-    key: 'khu_vuc', table: 'khu_vuc', module: 'DANH_MUC', title: 'Khu vực tòa nhà', singular: 'khu vực',
+    key: 'khu_vuc', table: 'khu_vuc', module: 'DANH_MUC', title: 'Danh mục vị trí', singular: 'vị trí',
     searchFields: ['id', 'ma_khu_vuc', 'tang', 'ten_khu_vuc', 'loai_khu_vuc'], orderBy: { column: 'tang', ascending: true },
     fields: [
-      { name: 'ma_khu_vuc', label: 'Mã khu vực', type: 'text' },
+      { name: 'id_toa_nha', label: 'Tòa nhà', type: 'ref', ref: 'toa_nha', required: true },
+      { name: 'id_tang', label: 'Tầng cho thuê', type: 'ref', ref: 'tang' },
+      { name: 'ma_khu_vuc', label: 'Mã vị trí', type: 'text' },
       { name: 'tang', label: 'Tầng', type: 'text' },
-      { name: 'ten_khu_vuc', label: 'Khu vực', type: 'text', required: true },
-      { name: 'loai_khu_vuc', label: 'Loại khu vực', type: 'text' },
+      { name: 'ten_khu_vuc', label: 'Vị trí', type: 'text', required: true },
+      { name: 'loai_khu_vuc', label: 'Loại vị trí', type: 'text' },
       { name: 'trang_thai', label: 'Trạng thái', type: 'select', options: ACTIVE, default: 'Hoạt động' },
       { name: 'ghi_chu', label: 'Ghi chú', type: 'textarea', inList: false },
     ],
-    optionLabel: (r) => `${r.tang ? r.tang + ' · ' : ''}${r.ten_khu_vuc}`,
+    // ô chọn: Tòa nhà · Tầng · Vị trí, để phân biệt cùng tên tầng ở hai tòa
+    optionSelect: 'id, tang, ten_khu_vuc, toa_nha(ten_toa_nha)',
+    optionLabel: (r) => [r.toa_nha?.ten_toa_nha, r.tang, r.ten_khu_vuc].filter(Boolean).join(' · '),
   },
   {
     key: 'chi_tiet_van_hanh', table: 'chi_tiet_van_hanh', module: 'DANH_MUC', title: 'Chi tiết vận hành, kiểm tra thiết bị', singular: 'hạng mục vận hành',
@@ -928,6 +933,7 @@ export const NAV: { group: string; items: NavItem[] }[] = [
   { group: 'Cho thuê', items: [
     // buildings, floors and tenants on one screen (the three old lists still open by address: /toa_nha, /tang, /khach_thue)
     { label: 'Mặt bằng cho thuê', href: '/mat-bang', module: 'KHACH_THUE' },
+    { label: 'Khách thuê', href: '/khach_thue?trang_thai=Đang thuê', resource: 'khach_thue', module: 'KHACH_THUE' },
     { label: 'Khách hàng tiềm năng', href: '/khach_hang_tiem_nang', resource: 'khach_hang_tiem_nang', module: 'KHACH_HANG_TIEM_NANG' },
     { label: 'Tiền điện', href: '/tien_dien', resource: 'tien_dien', module: 'TIEN_DIEN' },
   ] },
@@ -936,8 +942,9 @@ export const NAV: { group: string; items: NavItem[] }[] = [
     { label: 'Danh bạ nhân viên', href: '/nhan_vien', resource: 'nhan_vien', module: 'DANH_MUC' },
     { label: 'Danh bạ nhà thầu', href: '/nha_thau', resource: 'nha_thau', module: 'DANH_MUC' },
     { label: 'Danh bạ nhà cung cấp', href: '/nha_cung_cap', resource: 'nha_cung_cap', module: 'DANH_MUC' },
+    { label: 'Tòa nhà', href: '/toa_nha', resource: 'toa_nha', module: 'DANH_MUC' },
+    { label: 'Danh mục vị trí', href: '/khu_vuc', resource: 'khu_vuc', module: 'DANH_MUC' },
     { label: 'Chu kỳ bảo trì', href: '/hang_muc_bao_tri', resource: 'hang_muc_bao_tri', module: 'DANH_MUC' },
-    { label: 'Khu vực tòa nhà', href: '/khu_vuc', resource: 'khu_vuc', module: 'DANH_MUC' },
     { label: 'Chi tiết vận hành', href: '/chi_tiet_van_hanh', resource: 'chi_tiet_van_hanh', module: 'DANH_MUC' },
   ] },
   { group: 'Hệ thống', items: [
