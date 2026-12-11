@@ -21,7 +21,9 @@ customer a written quote and a signed record before money changes hands.
 7. Staff login (phone + password, lockout), roles owner / office / tech, audit log, Telegram alerts to the office.
 
 ## Non-goals (v1, on purpose)
-- QR payment (KHQR / VietQR), online payment: country and bank not decided; payment is recorded by a person.
+- Automatic payment confirmation. Update 2026-12-11: Phi Long is in Vietnam, so a VietQR code (account, amount, job
+  code as note) is shown to the customer; a person still confirms the money arrived. Auto-confirm needs a bank-statement
+  service (SePay / Casso / PayOS), owner's choice.
 - Android background app, live map: the web app sends position while open; camnow's Android app was never built either.
 - Scheduled maintenance contracts, inventory/stock, invoices (VAT), customer accounts, SMS/Zalo sending.
 - Menu, cart, promos, loyalty from camnow.

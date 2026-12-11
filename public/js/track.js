@@ -1,5 +1,5 @@
 // Customer tracking page: /theo-doi#<token>. The token stays in the hash so it never reaches server logs.
-import { $, QUOTE, STATUS, act, api, day, esc, quoteTable, timeline, toast, upload, vnd, when } from './common.js';
+import { $, QUOTE, STATUS, act, api, day, esc, payBox, quoteTable, timeline, toast, upload, vnd, when } from './common.js';
 
 const app = $('#app');
 const token = location.hash.slice(1);
@@ -49,7 +49,7 @@ function render(j) {
       j.status === 'done' || j.status === 'closed'
         ? `<div class="card"><h2>Hoàn thành</h2>
            <p>Xong lúc ${when(j.done_at)}, người ký nhận: <b>${esc(j.signed_name || '')}</b>.</p>
-           ${j.status === 'closed' ? `<p>Đã thanh toán: <b>${vnd(j.paid_amount)}</b></p>` : `<p>Số tiền theo báo giá: <b>${vnd(j.quote_total)}</b></p>`}
+           ${j.status === 'closed' ? `<p>Đã thanh toán: <b>${vnd(j.paid_amount)}</b></p>` : `<p>Số tiền theo báo giá: <b>${vnd(j.quote_total)}</b></p>${payBox(j.pay, j.pay && j.pay.amount < j.quote_total ? 'Phần còn lại: chuyển khoản' : 'Thanh toán bằng chuyển khoản')}`}
            ${j.warranty_until ? `<p class="notice ok">Bảo hành đến hết ngày <b>${day(j.warranty_until)}</b>.</p>` : ''}
            ${j.can_claim_warranty ? warrantyForm() : ''}</div>`
         : ''

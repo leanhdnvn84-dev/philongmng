@@ -1,5 +1,6 @@
 // Job rules shared by the customer link, the office and the technician app.
 import { tellOffice, jobLine } from './notify.js';
+import { BANKS, transferNote, vietqrPayload } from './vietqr.js';
 import {
   coord,
   event,
@@ -203,6 +204,27 @@ export async function photoResponse(env, jobId, photoId, kinds = null) {
   });
 }
 
+// ---------- bank transfer (VietQR) ----------
+// What is still owed by transfer: quote total minus cash the technician says they took. null = nothing to show.
+export async function paymentInfo(env, job) {
+  if (!['in_progress', 'done'].includes(job.status) || job.quote_state !== 'approved') return null;
+  const st = Object.fromEntries(
+    (await queryAll(env, `select k, v from settings where k in ('bank_bin','bank_account','bank_holder')`)).map((r) => [r.k, r.v])
+  );
+  if (!st.bank_bin || !st.bank_account) return null;
+  const amount = job.quote_total - (job.cash_collected || 0);
+  if (amount <= 0) return null;
+  const note = transferNote(job.code);
+  return {
+    bank: BANKS[st.bank_bin] || st.bank_bin,
+    account: st.bank_account,
+    holder: st.bank_holder || '',
+    amount,
+    note,
+    payload: vietqrPayload({ bin: st.bank_bin, account: st.bank_account, amount, note })
+  };
+}
+
 // ---------- views ----------
 export async function jobDetail(env, job) {
   const [items, materials, photos, events, offers, tech, service] = await Promise.all([
@@ -219,7 +241,7 @@ export async function jobDetail(env, job) {
     job.service_id ? queryOne(env, `select * from services where id = ?`, job.service_id) : null
   ]);
   const { token_hash, ...j } = job;
-  return { ...j, items, materials, photos, events, offers, tech, service };
+  return { ...j, items, materials, photos, events, offers, tech, service, pay: await paymentInfo(env, job) };
 }
 export async function customerView(env, job) {
   const d = await jobDetail(env, job);
@@ -245,6 +267,7 @@ export async function customerView(env, job) {
     signed_name: d.signed_name,
     warranty_until: d.warranty_until,
     paid_amount: d.paid_amount,
+    pay: d.status === 'done' ? d.pay : null,
     cancel_reason: d.cancel_reason,
     can_cancel: ['new', 'assigned'].includes(d.status),
     can_claim_warranty: ['done', 'closed'].includes(d.status) && !!d.warranty_until && d.warranty_until >= now()

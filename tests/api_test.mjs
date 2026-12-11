@@ -2,6 +2,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync, readdirSync } from 'node:fs';
 import { handleApi } from '../worker/api.js';
+import { crc16, transferNote, vietqrPayload } from '../worker/vietqr.js';
 
 const sqldb = new DatabaseSync(':memory:');
 sqldb.exec('PRAGMA foreign_keys = ON;');
@@ -78,6 +79,7 @@ const call = async (method, path, { body, cookie, raw, type, origin } = {}) => {
   const data = ct.includes('json') ? await res.json() : await res.arrayBuffer();
   return { status: res.status, data, cookie: setc ? (setc.match(/pl_staff=([0-9a-f]*)/) || [])[1] : undefined };
 };
+const q1s = (sql, ...a) => sqldb.prepare(sql).get(...a);
 let pass = 0,
   fails = 0;
 const check = (name, ok, extra = '') => {
@@ -127,6 +129,18 @@ r = await call('GET', '/api/office/jobs');
 check('no cookie -> 401', r.status === 401);
 r = await call('POST', '/api/auth/logout', { cookie: owner, origin: 'https://evil.test' });
 check('cross-site POST refused', r.status === 403);
+
+// bank account for VietQR: owner only, validated, alerted
+r = await call('PUT', '/api/office/settings', { cookie: office, body: { bank_bin: '970436', bank_account: '0123456789', bank_holder: 'Phi Long' } });
+check('office cannot change bank account', r.status === 403);
+r = await call('PUT', '/api/office/settings', { cookie: owner, body: { bank_bin: '97043', bank_account: '0123456789', bank_holder: 'Phi Long' } });
+check('bad bank BIN refused', r.status === 400 && r.data.error === 'bad_bank_bin');
+r = await call('PUT', '/api/office/settings', { cookie: owner, body: { bank_bin: '970436', bank_account: '0123456789' } });
+check('bank holder required', r.status === 400 && r.data.error === 'missing_bank_holder');
+tg.length = 0;
+r = await call('PUT', '/api/office/settings', { cookie: owner, body: { bank_bin: '970436', bank_account: '0123456789', bank_holder: 'Cong ty Phi Long' } });
+check('owner sets bank account', r.status === 200 && q1s(`select v from settings where k = 'bank_holder'`).v === 'CONG TY PHI LONG');
+check('bank change alerts the office', tg.length === 1 && tg[0].includes('0123456789'));
 
 // lockout after 5 wrong passwords
 for (let i = 0; i < 5; i++) r = await call('POST', '/api/auth/login', { body: { phone: '0901000004', password: 'wrong-pass' } });
@@ -206,6 +220,8 @@ r = await call('GET', `/api/tech/jobs/${jobId}`, { cookie: techA });
 check('tech cannot open job before accepting', r.status === 404);
 r = await call('POST', `/api/tech/offers/${offerId}`, { cookie: techA, body: { accept: true } });
 check('tech A accepts', r.status === 200);
+r = await call('GET', `/api/tech/jobs/${jobId}`, { cookie: techA });
+check('tech sees no QR before work starts', r.data.pay === null);
 r = await call('POST', `/api/tech/offers/${offerId}`, { cookie: techA, body: { accept: true } });
 check('accept twice refused', r.status === 409);
 r = await call('GET', `/api/c/${tok}`);
@@ -230,6 +246,7 @@ r = await call('PUT', `/api/tech/jobs/${jobId}/quote`, {
   cookie: techA,
   body: { items: [{ kind: 'labor', name: 'Vệ sinh máy', qty: 1, unit_price: 200000 }, { kind: 'material', name: 'Ống thoát', qty: 2, unit_price: 45000 }, { kind: 'material', name: 'Gas R32', qty: 1, unit_price: 350000 }] }
 });
+check('no QR while the new quote waits', r.data.pay === null);
 check('tech revises quote mid-job', r.status === 200 && r.data.quote_state === 'sent' && r.data.quote_total === 640000);
 check('office alerted on tech quote', tg.some((t) => t.includes('Thợ gửi báo giá')));
 r = await call('POST', `/api/tech/jobs/${jobId}/photos?kind=after`, { cookie: techA, raw: JPG });
@@ -242,6 +259,12 @@ r = await call('POST', `/api/office/jobs/${jobId}/quote/approve`, { cookie: offi
 check('office records phone approval', r.status === 200 && r.data.quote_state === 'approved' && r.data.quote_decided_by === 'office');
 r = await call('POST', `/api/tech/jobs/${jobId}/done`, { cookie: techA, body: { signed_name: 'Lan', cash_collected: 640000 } });
 check('done', r.status === 200 && r.data.status === 'done' && r.data.warranty_until > new Date().toISOString(), r.data);
+check('no QR when the technician took all in cash', r.data.pay === null);
+sqldb.prepare(`update jobs set cash_collected = 140000 where id = ?`).run(jobId);
+r = await call('GET', `/api/c/${tok}`);
+check('customer gets QR for the rest', r.data.pay && r.data.pay.amount === 500000 && r.data.pay.note === 'PL00001' && r.data.pay.bank === 'Vietcombank', r.data.pay);
+check('QR payload carries amount and note', r.data.pay.payload.includes('5406500000') && r.data.pay.payload.includes('0807PL00001') && r.data.pay.payload.endsWith(crc16(r.data.pay.payload.slice(0, -4))));
+sqldb.prepare(`update jobs set cash_collected = 640000 where id = ?`).run(jobId);
 
 // ---------- payment ----------
 r = await call('GET', `/api/c/${tok}`);
@@ -289,6 +312,17 @@ check('audit has close', r.status === 200 && r.data.some((a) => a.action === 'cl
 r = await call('PATCH', `/api/office/staff/${techAId}`, { cookie: owner, body: { is_active: false } });
 r = await call('GET', '/api/tech/home', { cookie: techA });
 check('deactivated tech signed out', r.status === 401);
+
+// ---------- VietQR encoding ----------
+check('CRC-16/CCITT-FALSE check value', crc16('123456789') === '29B1');
+check('transfer note keeps letters and digits', transferNote('PL-00012') === 'PL00012');
+const p = vietqrPayload({ bin: '970436', account: '0123456789', amount: 340000, note: 'PL00001' });
+check(
+  'VietQR payload layout',
+  p.startsWith('000201010212' + '38540010A000000727' + '0124' + '0006970436' + '01100123456789' + '0208QRIBFTTA') &&
+    p.includes('5303704' + '5406340000' + '5802VN' + '62110807PL00001' + '6304'),
+  p
+);
 
 console.log(`${fails ? 'FAILED' : 'ok'}: ${pass} passed, ${fails} failed`);
 process.exit(fails ? 1 : 0);

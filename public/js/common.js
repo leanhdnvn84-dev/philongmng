@@ -70,6 +70,9 @@ const ERR = {
   stale: 'Người khác vừa sửa việc này. Tải lại rồi làm lại.',
   phone_taken: 'Số điện thoại đã có người dùng.',
   weak_password: 'Mật khẩu cần ít nhất 8 ký tự.',
+  bad_bank_bin: 'Mã ngân hàng (BIN) phải có 6 chữ số.',
+  bad_bank_account: 'Số tài khoản không đúng.',
+  missing_bank_holder: 'Thiếu tên chủ tài khoản.',
   bad_location: 'Không lấy được vị trí.',
   cannot_demote_self: 'Không thể tự khoá hoặc hạ quyền mình.',
   bad_tech: 'Chọn thợ.',
@@ -219,4 +222,26 @@ export function timeline(events) {
   return `<ol class="timeline">${events
     .map((e) => `<li><time>${when(e.at)}</time> <b>${esc(e.action)}</b>${e.note ? ' · ' + esc(e.note) : ''}</li>`)
     .join('')}</ol>`;
+}
+
+// VietQR box: the QR (drawn locally by vendor/qrcode.js) plus the same data as text, for customers who type it in.
+export function payBox(pay, title = 'Chuyển khoản bằng mã QR') {
+  if (!pay) return '';
+  let qr = '';
+  if (window.qrcode) {
+    const q = window.qrcode(0, 'M');
+    q.addData(pay.payload);
+    q.make();
+    qr = q.createSvgTag({ cellSize: 4, margin: 4, scalable: true, alt: 'Mã VietQR' });
+  }
+  return `<div class="paybox"><h3>${esc(title)}</h3>
+    <div class="qr">${qr}</div>
+    <dl class="kv">
+      <dt>Ngân hàng</dt><dd>${esc(pay.bank)}</dd>
+      <dt>Số tài khoản</dt><dd><b>${esc(pay.account)}</b></dd>
+      <dt>Chủ tài khoản</dt><dd>${esc(pay.holder)}</dd>
+      <dt>Số tiền</dt><dd><b>${vnd(pay.amount)}</b></dd>
+      <dt>Nội dung</dt><dd><b>${esc(pay.note)}</b></dd>
+    </dl>
+    <p class="muted"><small>Mở app ngân hàng, quét mã. Giữ nguyên nội dung <b>${esc(pay.note)}</b> để Phi Long đối chiếu. Việc chỉ được đóng khi văn phòng thấy tiền về tài khoản.</small></p></div>`;
 }

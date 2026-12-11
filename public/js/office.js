@@ -165,6 +165,8 @@ function renderJob(j) {
       <div class="grid2"><div><label for="pa">Số tiền đã nhận</label><input id="pa" type="number" inputmode="numeric" value="${j.quote_total}"></div>
       <div><label for="pm">Hình thức</label><select id="pm"><option value="cash">Tiền mặt</option><option value="transfer">Chuyển khoản</option></select></div></div>
       <label for="pnote">Ghi chú <small class="muted">(bắt buộc nếu khác báo giá ${vnd(j.quote_total)})</small></label><input id="pnote" maxlength="500">
+      ${j.cash_collected != null ? `<p>Thợ báo đã thu tiền mặt: <b>${vnd(j.cash_collected)}</b>. Nhận lại tiền từ thợ trước khi xác nhận.</p>` : ''}
+      ${j.pay ? `<p class="notice">Nếu khách chuyển khoản: tìm trong sao kê khoản <b>${vnd(j.pay.amount)}</b> với nội dung <b>${esc(j.pay.note)}</b> vào tài khoản ${esc(j.pay.bank)} ${esc(j.pay.account)}. Chưa thấy tiền về thì chưa bấm xác nhận.</p>` : ''}
       <p></p><button class="ok" id="close">Xác nhận đã nhận tiền</button></div>`
       : ''
   }
@@ -328,7 +330,20 @@ async function servicesView() {
       .join('')}</tbody></table>
     ${owner ? `<h3 style="margin-top:14px">Thêm dịch vụ</h3><div class="row"><input id="nvn" placeholder="Tên dịch vụ"><input id="nvd" type="number" placeholder="Bảo hành (ngày)" value="90" style="max-width:160px"><button id="nvadd">Thêm</button></div>` : ''}</div>
     <div class="card"><h2>Cài đặt</h2><label for="om">Thời gian thợ được trả lời lời mời (phút)</label>
-    <div class="row"><input id="om" type="number" min="1" max="240" value="${esc(st.offer_minutes || 10)}" ${owner ? '' : 'disabled'} style="max-width:160px">${owner ? '<button id="omsave">Lưu</button>' : ''}</div></div>`;
+    <div class="row"><input id="om" type="number" min="1" max="240" value="${esc(st.offer_minutes || 10)}" ${owner ? '' : 'disabled'} style="max-width:160px">${owner ? '<button id="omsave">Lưu</button>' : ''}</div></div>
+    <div class="card"><h2>Tài khoản nhận chuyển khoản (VietQR)</h2>
+    <p class="muted"><small>Khách quét mã QR sẽ chuyển vào tài khoản này. Mỗi lần đổi đều ghi nhật ký và báo vào nhóm Telegram văn phòng.</small></p>
+    <label for="bb">Ngân hàng</label><select id="bb" ${owner ? '' : 'disabled'}><option value="">— Không dùng QR —</option>${Object.entries(st.banks).map(([bin, name]) => `<option value="${bin}" ${bin === st.bank_bin ? 'selected' : ''}>${esc(name)} (${bin})</option>`).join('')}${st.bank_bin && !st.banks[st.bank_bin] ? `<option value="${esc(st.bank_bin)}" selected>${esc(st.bank_bin)}</option>` : ''}</select>
+    <div class="grid2"><div><label for="ba">Số tài khoản</label><input id="ba" inputmode="numeric" value="${esc(st.bank_account || '')}" ${owner ? '' : 'disabled'}></div>
+    <div><label for="bh">Chủ tài khoản (không dấu)</label><input id="bh" value="${esc(st.bank_holder || '')}" ${owner ? '' : 'disabled'}></div></div>
+    ${owner ? '<p></p><button id="bsave">Lưu tài khoản</button>' : ''}</div>`;
+  if ($('#bsave'))
+    $('#bsave').onclick = () =>
+      act($('#bsave'), async () => {
+        if (!confirm('Đổi tài khoản nhận tiền? Kiểm tra lại số tài khoản thật kỹ.')) return;
+        await api('PUT', '/office/settings', { bank_bin: $('#bb').value, bank_account: $('#ba').value.trim(), bank_holder: $('#bh').value });
+        toast('Đã lưu tài khoản');
+      });
   $$('.vs').forEach(
     (b) =>
       (b.onclick = () =>

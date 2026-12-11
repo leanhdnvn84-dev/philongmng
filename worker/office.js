@@ -14,8 +14,11 @@ import {
   photoResponse,
   sendQuote
 } from './jobs.js';
+import { tellOffice } from './notify.js';
+import { BANKS, validAccount, validBin } from './vietqr.js';
 import {
   audit,
+  htmlEsc,
   event,
   exec,
   fail,
@@ -270,7 +273,8 @@ export async function officeRoute(request, env, parts) {
   }
 
   if (area === 'settings') {
-    if (m === 'GET') return json(Object.fromEntries((await queryAll(env, `select k, v from settings`)).map((r) => [r.k, r.v])));
+    if (m === 'GET')
+      return json({ ...Object.fromEntries((await queryAll(env, `select k, v from settings`)).map((r) => [r.k, r.v])), banks: BANKS });
     ownerOnly();
     const b = await readJson(request);
     if (b.offer_minutes !== undefined) {
@@ -278,6 +282,23 @@ export async function officeRoute(request, env, parts) {
       if (!Number.isInteger(v) || v < 1 || v > 240) rule('bad_offer_minutes', 400);
       await exec(env, `insert into settings (k, v) values ('offer_minutes', ?) on conflict(k) do update set v = excluded.v`, String(v));
       await audit(env, actor, 'settings', 'offer_minutes', String(v));
+    }
+    if (b.bank_bin !== undefined || b.bank_account !== undefined || b.bank_holder !== undefined) {
+      // the account customers pay into: a wrong or swapped number sends real money elsewhere
+      const bin = String(b.bank_bin || '').trim(),
+        acc = String(b.bank_account || '').trim(),
+        holder = text(b.bank_holder, 60) || '';
+      if (bin || acc) {
+        if (!validBin(bin)) rule('bad_bank_bin', 400);
+        if (!validAccount(acc)) rule('bad_bank_account', 400);
+        if (!holder) rule('missing_bank_holder', 400);
+      }
+      const old = Object.fromEntries((await queryAll(env, `select k, v from settings where k like 'bank_%'`)).map((r) => [r.k, r.v]));
+      for (const [k, v] of [['bank_bin', bin], ['bank_account', acc], ['bank_holder', holder.toUpperCase()]])
+        await exec(env, `insert into settings (k, v) values (?, ?) on conflict(k) do update set v = excluded.v`, k, v);
+      const desc = bin ? `${BANKS[bin] || bin} ${acc} ${holder.toUpperCase()}` : '(tắt)';
+      await audit(env, actor, 'bank account', null, `${old.bank_bin || ''} ${old.bank_account || ''} -> ${desc}`);
+      await tellOffice(env, `⚠️ Tài khoản nhận chuyển khoản vừa được đổi bởi ${htmlEsc(me.name)}:\n${htmlEsc(desc)}\nKhông phải anh/chị đổi? Kiểm tra ngay.`);
     }
     return json({ ok: true });
   }

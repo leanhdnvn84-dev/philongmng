@@ -20,8 +20,16 @@ Chạy trên Cloudflare (Worker + D1 + R2), cùng kiểu với app camnow. Bản
 5. Thợ chỉ **bắt đầu** được khi báo giá đã duyệt và có ít nhất 1 ảnh trước.
    Nếu phát sinh, thợ gửi báo giá mới; phải chờ khách duyệt lại mới hoàn thành được.
 6. Thợ chỉ **hoàn thành** được khi có ảnh sau và chữ ký của khách. Ngày hết bảo hành lấy theo dịch vụ.
-7. Văn phòng xác nhận đã nhận tiền (tiền mặt/chuyển khoản). Nếu khác báo giá thì bắt buộc ghi lý do.
+7. Khách trả tiền mặt cho thợ (thợ ghi số tiền) hoặc quét mã **VietQR** (trên trang theo dõi hoặc máy của thợ).
+   Mã điền sẵn tài khoản công ty, số tiền còn lại và nội dung là mã việc (ví dụ `PL00012`).
+   Mã QR **không** xác nhận tiền đã về: văn phòng xem sao kê, thấy đúng khoản đó rồi mới bấm "Xác nhận đã nhận tiền".
+   Nếu số tiền khác báo giá thì bắt buộc ghi lý do.
 8. Trong hạn bảo hành, khách bấm "Báo lỗi bảo hành": tạo việc mới, giá 0 đ. Nếu lỗi không thuộc bảo hành thì văn phòng gửi báo giá mới.
+
+## Tài khoản nhận chuyển khoản
+Chủ cài trong Văn phòng → Dịch vụ & cài đặt: ngân hàng, số tài khoản, tên chủ tài khoản.
+Mỗi lần đổi đều ghi nhật ký và báo vào nhóm Telegram văn phòng (chống bị đổi tài khoản để chiếm tiền).
+Mã QR được vẽ ngay trên máy người xem (`public/vendor/qrcode.js`, giấy phép MIT), không gửi dữ liệu ra dịch vụ ngoài.
 
 ## Chạy thử trên máy
 ```bash
@@ -44,5 +52,5 @@ curl -X POST localhost:8787/api/auth/setup -H 'content-type: application/json' \
 5. `npm run deploy` (chạy migration rồi deploy), sau đó gọi `/api/auth/setup` như trên để tạo tài khoản chủ.
 
 ## Chưa có trong bản này
-Thanh toán QR, app Android chạy ngầm, bản đồ trực tiếp, hợp đồng bảo trì định kỳ, kho vật tư, hoá đơn VAT, gửi SMS/Zalo tự động.
+Tự động xác nhận chuyển khoản (cần dịch vụ đọc sao kê như SePay/Casso/PayOS), app Android chạy ngầm, bản đồ trực tiếp, hợp đồng bảo trì định kỳ, kho vật tư, hoá đơn VAT, gửi SMS/Zalo tự động.
 Thiết kế dữ liệu quản lý toà nhà (bản Next.js cũ) giữ ở `docs/legacy/` để tham khảo.

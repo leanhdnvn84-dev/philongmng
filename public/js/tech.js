@@ -1,5 +1,5 @@
 // Technician app: offers with a countdown, own jobs, on-site steps (arrive, photos, quote, start, materials, sign, done).
-import { $, $$, QUOTE, STATUS, act, api, esc, mapLink, quoteEditor, quoteTable, timeline, toast, upload, vnd, when, where } from './common.js';
+import { $, $$, QUOTE, STATUS, act, api, esc, mapLink, payBox, quoteEditor, quoteTable, timeline, toast, upload, vnd, when, where } from './common.js';
 import { loginForm, logoutButton, signedIn } from './login.js';
 
 const app = $('#app');
@@ -173,11 +173,12 @@ function renderJob(j) {
       <label for="wn">Ghi chú công việc</label><textarea id="wn" maxlength="2000" placeholder="Đã làm gì, lưu ý cho khách"></textarea>
       <label for="cc">Tiền mặt đã thu của khách <small class="muted">(để trống nếu chưa thu / khách chuyển khoản)</small></label>
       <input id="cc" type="number" inputmode="numeric" placeholder="${j.quote_total}">
+      <details><summary>Khách muốn chuyển khoản? Cho khách quét mã</summary>${j.pay ? payBox(j.pay, 'Mã QR ' + vnd(j.pay.amount)) : '<p class="muted">Chưa cài tài khoản ngân hàng (chủ cài trong Văn phòng → Dịch vụ & cài đặt).</p>'}</details>
       <p></p><button class="big ok" id="done">Hoàn thành việc</button>
     </div>`
         : ''
     }
-    ${j.status === 'done' || j.status === 'closed' ? `<div class="card notice ok">Đã xong lúc ${when(j.done_at)}, khách ký: ${esc(j.signed_name || '')}${j.cash_collected != null ? ' · bạn đã thu ' + vnd(j.cash_collected) : ''}</div>` : ''}
+    ${j.status === 'done' || j.status === 'closed' ? `<div class="card notice ok">Đã xong lúc ${when(j.done_at)}, khách ký: ${esc(j.signed_name || '')}${j.cash_collected != null ? ' · bạn đã thu ' + vnd(j.cash_collected) : ''}${j.status === 'done' && j.pay ? payBox(j.pay, 'Khách còn phải trả ' + vnd(j.pay.amount)) : ''}</div>` : ''}
     <div class="card"><h2>Diễn biến</h2>${timeline(j.events)}</div>`;
 
   const q = active ? quoteEditor($('#qe'), j.items) : null;
