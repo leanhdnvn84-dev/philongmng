@@ -49,6 +49,7 @@ async function loadHome() {
   skew = Date.now() - new Date(home.server_time).getTime();
   app.innerHTML = `
     <h1>Chào ${esc(home.me.name)}</h1>
+    ${home.cash.held > 0 ? `<div class="notice">Tiền mặt bạn đang giữ: <b>${vnd(home.cash.held)}</b>. Nộp lại văn phòng${home.cash.last_handover ? ' (lần nộp trước: ' + when(home.cash.last_handover) + ')' : ''}.</div>` : ''}
     ${home.offers.length ? '<h2>Việc mới mời bạn</h2>' : ''}
     ${home.offers
       .map(

@@ -16,6 +16,8 @@ import {
 } from './jobs.js';
 import { tellOffice } from './notify.js';
 import { bankOfficeRoute, transferReceived } from './bank.js';
+import { cashRoute, fixJobCash } from './cash.js';
+import { contractRoute } from './contracts.js';
 import { BANKS, validAccount, validBin } from './vietqr.js';
 import {
   audit,
@@ -40,6 +42,8 @@ const STATUSES = ['new', 'assigned', 'in_progress', 'done', 'closed', 'cancelled
 
 export async function officeRoute(request, env, parts) {
   if (parts[1] === 'bank') return bankOfficeRoute(request, env, parts);
+  if (parts[1] === 'cash') return cashRoute(request, env, parts);
+  if (parts[1] === 'contracts') return contractRoute(request, env, parts);
   const me = await staffAuth(request, env, ['owner', 'office']);
   const actor = actorOf(me),
     m = request.method,
@@ -165,6 +169,8 @@ export async function officeRoute(request, env, parts) {
     } else if (m === 'POST' && what === 'cancel') {
       await cancelJob(env, job, text(b.reason, 500, true, 'reason'), actor);
       await audit(env, actor, 'cancel job', job.code, b.reason);
+    } else if (m === 'POST' && what === 'cash') {
+      await fixJobCash(env, job, b, actor);
     } else if (m === 'POST' && what === 'link') {
       const token = await newLink(env, job);
       await audit(env, actor, 'new customer link', job.code);
@@ -293,6 +299,12 @@ export async function officeRoute(request, env, parts) {
       if (!Number.isInteger(v) || v < 1 || v > 240) rule('bad_offer_minutes', 400);
       await exec(env, `insert into settings (k, v) values ('offer_minutes', ?) on conflict(k) do update set v = excluded.v`, String(v));
       await audit(env, actor, 'settings', 'offer_minutes', String(v));
+    }
+    if (b.contract_lead_days !== undefined) {
+      const v = Number(b.contract_lead_days);
+      if (!Number.isInteger(v) || v < 0 || v > 30) rule('bad_lead_days', 400);
+      await exec(env, `insert into settings (k, v) values ('contract_lead_days', ?) on conflict(k) do update set v = excluded.v`, String(v));
+      await audit(env, actor, 'settings', 'contract_lead_days', String(v));
     }
     if (b.bank_bin !== undefined || b.bank_account !== undefined || b.bank_holder !== undefined) {
       // the account customers pay into: a wrong or swapped number sends real money elsewhere

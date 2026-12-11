@@ -24,6 +24,8 @@ function start() {
   const tabs = [
     ['jobs', 'Việc'],
     ['bank', 'Tiền vào'],
+    ['cash', 'Tiền mặt thợ'],
+    ['contracts', 'Hợp đồng'],
     ['techs', 'Thợ'],
     ['staff', 'Nhân viên'],
     ['services', 'Dịch vụ & cài đặt'],
@@ -38,7 +40,7 @@ const busy = () => document.activeElement && document.activeElement.matches('inp
 
 function show(tab) {
   $$('.tabs button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.t === tab)));
-  ({ jobs: jobsView, bank: bankView, techs: techsView, staff: staffView, services: servicesView, audit: auditView })[tab]();
+  ({ jobs: jobsView, bank: bankView, cash: () => cashView(), contracts: contractsView, techs: techsView, staff: staffView, services: servicesView, audit: auditView })[tab]();
 }
 
 // ---------------- jobs ----------------
@@ -115,6 +117,7 @@ function renderJob(j) {
       <dt>Thời gian khách muốn</dt><dd>${esc(j.preferred_time || '—')}</dd>
       <dt>Nguồn</dt><dd>${j.source === 'web' ? 'Khách gửi trên web' : 'Văn phòng nhập'} · ${when(j.created_at)}</dd>
       ${j.parent_job_id ? `<dt>Bảo hành cho</dt><dd>việc #${j.parent_job_id}</dd>` : ''}
+      ${j.contract ? `<dt>Hợp đồng</dt><dd>${esc(j.contract.code)}${j.contract.company ? ' · ' + esc(j.contract.company) : ''} · bảo trì ${j.contract.interval_months} tháng/lần</dd>` : ''}
     </dl>
     <p class="row">${open ? '<button class="ghost" id="edit">Sửa thông tin</button>' : ''}<button class="ghost" id="link">Tạo link mới cho khách</button></p>
     <div id="editbox"></div><div id="linkbox"></div>
@@ -169,7 +172,8 @@ function renderJob(j) {
       ${j.transfers.length ? `<div class="notice ok">Chuyển khoản đã về (SePay xác nhận): <b>${vnd(j.transfer_received)}</b><ul>${j.transfers.map((t) => `<li>${vnd(t.amount)} · ${esc(t.txn_at || when(t.received_at))} · ${esc(t.content || '')}${t.note ? ' · ' + esc(t.note) : ''}</li>`).join('')}</ul></div>` : ''}
       ${j.cash_collected != null ? `<p>Thợ báo đã thu tiền mặt: <b>${vnd(j.cash_collected)}</b>. Nhận lại tiền từ thợ trước khi xác nhận.</p>` : ''}
       ${j.pay ? `<p class="notice">Nếu khách chuyển khoản: tìm trong sao kê khoản <b>${vnd(j.pay.amount)}</b> với nội dung <b>${esc(j.pay.note)}</b> vào tài khoản ${esc(j.pay.bank)} ${esc(j.pay.account)}. Chưa thấy tiền về thì chưa bấm xác nhận.</p>` : ''}
-      <p></p><button class="ok" id="close">Xác nhận đã nhận tiền</button></div>`
+      <p></p><button class="ok" id="close">Xác nhận đã nhận tiền</button>
+      <details><summary>Sửa số tiền mặt thợ đã thu</summary><div class="row"><input id="fc" type="number" inputmode="numeric" placeholder="Số đúng" value="${j.cash_collected ?? ''}" style="max-width:180px"><input id="fcn" placeholder="Lý do (bắt buộc)"><button class="ghost" id="fcsave">Lưu</button></div></details></div>`
       : ''
   }
   ${j.status === 'closed' ? `<div class="card"><h2>Đã thu tiền</h2><p>${vnd(j.paid_amount)} · ${j.paid_method === 'cash' ? 'tiền mặt' : 'chuyển khoản'} · ${when(j.paid_at)}${j.paid_note ? ' · ' + esc(j.paid_note) : ''}</p></div>` : ''}
@@ -196,6 +200,11 @@ function renderJob(j) {
     loadList();
   });
   on('#unassign', async () => confirm('Gỡ thợ khỏi việc này?') && post('/unassign', {}));
+  on('#fcsave', async () => {
+    const v = $('#fc').value.trim();
+    await post('/cash', { cash_collected: v === '' ? null : Number(v), note: $('#fcn').value });
+    toast('Đã sửa');
+  });
   on('#close', async () => {
     await post('/close', { amount: Number($('#pa').value), method: $('#pm').value, note: $('#pnote').value });
     toast('Đã đóng việc');
@@ -290,6 +299,99 @@ async function bankView() {
   });
 }
 
+// ---------------- technician cash ----------------
+async function cashView(techId = null) {
+  const rows = await api('GET', '/office/cash');
+  const d = techId ? await api('GET', '/office/cash/' + techId) : null;
+  $('#view').innerHTML = `<div class="split"><div class="card"><h2>Tiền mặt thợ đang giữ</h2>
+    <table><thead><tr><th>Thợ</th><th>Đang giữ</th><th>Nộp lần cuối</th></tr></thead><tbody>
+    ${rows.map((t) => `<tr><td><a href="#" data-tech="${t.id}">${esc(t.name)}</a>${t.is_active ? '' : ' <small class="muted">(đã khoá)</small>'}</td><td><b style="color:${t.held > 0 ? 'var(--bad)' : 'inherit'}">${vnd(t.held)}</b></td><td>${when(t.last_handover) || '—'}</td></tr>`).join('') || '<tr><td colspan="3" class="muted">Chưa có thợ.</td></tr>'}
+    </tbody></table><p class="muted"><small>Đang giữ = tiền mặt thợ báo đã thu ở các việc đã xong − tiền thợ đã nộp lại văn phòng.</small></p></div>
+    <div>${
+      d
+        ? `<div class="card"><h2>${esc(d.tech.name)}: đang giữ ${vnd(d.held)}</h2>
+      <p class="muted">Đã thu ${vnd(d.collected)} · đã nộp ${vnd(d.handed)}</p>
+      ${d.held > 0 ? `<div class="row"><input id="ha" type="number" inputmode="numeric" value="${d.held}" style="max-width:180px"><input id="hn" placeholder="Ghi chú (không bắt buộc)"><button class="ok" id="hsave">Đã nhận tiền từ thợ</button></div>` : '<p class="notice ok">Thợ không giữ tiền nào.</p>'}
+      </div>
+      <div class="card"><h3>Việc thợ thu tiền mặt</h3><table><thead><tr><th>Việc</th><th>Xong lúc</th><th>Báo giá</th><th>Thợ thu</th></tr></thead><tbody>
+      ${d.jobs.map((j) => `<tr><td>${esc(j.code)} · ${esc(j.customer_name)}</td><td>${when(j.done_at)}</td><td>${vnd(j.quote_total)}</td><td><b>${vnd(j.cash_collected)}</b></td></tr>`).join('') || '<tr><td colspan="4" class="muted">Chưa có.</td></tr>'}</tbody></table></div>
+      <div class="card"><h3>Các lần nộp</h3><ul>${d.handovers.map((h) => `<li>${when(h.received_at)}: <b>${vnd(h.amount)}</b> · ${esc(h.received_by.split(':').slice(2).join(':'))}${h.note ? ' · ' + esc(h.note) : ''}</li>`).join('') || '<li class="muted">Chưa nộp lần nào.</li>'}</ul></div>`
+        : '<div class="card muted">Chọn một thợ để xem chi tiết và ghi nhận tiền nộp.</div>'
+    }</div></div>`;
+  $$('[data-tech]').forEach((a) => (a.onclick = (e) => (e.preventDefault(), cashView(Number(a.dataset.tech)))));
+  if ($('#hsave'))
+    $('#hsave').onclick = () =>
+      act($('#hsave'), async () => {
+        const amount = Number($('#ha').value);
+        if (!confirm(`Xác nhận đã nhận ${vnd(amount)} tiền mặt từ ${d.tech.name}?`)) return;
+        await api('POST', '/office/cash/' + techId, { amount, note: $('#hn').value });
+        toast('Đã ghi nhận');
+        cashView(techId);
+      });
+}
+
+// ---------------- maintenance contracts ----------------
+async function contractsView() {
+  const rows = await api('GET', '/office/contracts');
+  await svcList();
+  const owner = me.role === 'owner';
+  const ST = { active: 'Đang chạy', paused: 'Tạm dừng', ended: 'Đã kết thúc' };
+  const d2 = (s) => (s ? s.split('-').reverse().join('/') : '—');
+  $('#view').innerHTML = `<div class="card"><div class="section-title"><h2>Hợp đồng bảo trì định kỳ</h2><button class="ghost" id="crun">Tạo việc đến hạn ngay</button></div>
+    <p class="muted"><small>Mỗi sáng hệ thống tự tạo việc cho hợp đồng sắp đến hạn (trước số ngày cài ở "Dịch vụ & cài đặt"). Việc tạo ra đã có giá theo hợp đồng và coi như khách đã duyệt; văn phòng chỉ cần mời thợ.</small></p>
+    <table><thead><tr><th>Mã</th><th>Khách</th><th>Chu kỳ</th><th>Giá / lần</th><th>Lần tới</th><th>Trạng thái</th>${owner ? '<th></th>' : ''}</tr></thead><tbody>
+    ${rows
+      .map(
+        (c) => `<tr><td>${esc(c.code)}</td><td>${esc(c.customer_name)}${c.company ? ' · ' + esc(c.company) : ''}<br><small class="muted">${esc(c.address)} · ${esc(c.service || '')}</small></td>
+      <td>${c.interval_months} tháng</td><td>${c.visit_price ? vnd(c.visit_price) : 'Trả trước'}</td><td>${d2(c.next_due)}${c.end_date ? `<br><small class="muted">hết HĐ ${d2(c.end_date)}</small>` : ''}</td>
+      <td>${ST[c.status]}${c.open_job ? `<br><small>đang có việc ${esc(c.open_job)}</small>` : ''}<br><small class="muted">${c.visits_done} lần đã làm</small></td>
+      ${owner ? `<td class="row"><button class="ghost" data-cedit="${c.id}">Sửa</button>${c.status === 'active' ? `<button class="ghost" data-cst="${c.id}" data-to="paused">Tạm dừng</button>` : c.status === 'paused' ? `<button class="ghost" data-cst="${c.id}" data-to="active">Chạy lại</button>` : ''}</td>` : ''}</tr>`
+      )
+      .join('') || `<tr><td colspan="7" class="muted">Chưa có hợp đồng.</td></tr>`}</tbody></table></div>
+    ${owner ? `<div class="card" id="cform"></div>` : '<p class="muted">Chỉ chủ thêm hoặc sửa hợp đồng (có giá tiền).</p>'}`;
+  const form = (c = {}) => {
+    $('#cform').innerHTML = `<h2>${c.id ? 'Sửa hợp đồng ' + esc(c.code) : 'Thêm hợp đồng'}</h2>
+      <div class="grid2"><div><label for="kn">Người liên hệ</label><input id="kn" value="${esc(c.customer_name || '')}"></div><div><label for="kc">Công ty / toà nhà</label><input id="kc" value="${esc(c.company || '')}"></div></div>
+      <div class="grid2"><div><label for="kp">Số điện thoại</label><input id="kp" inputmode="tel" value="${esc(c.phone || '')}"></div><div><label for="ks">Dịch vụ</label><select id="ks"><option value="">—</option>${services.map((s) => `<option value="${s.id}" ${s.id === c.service_id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></div></div>
+      <label for="ka">Địa chỉ</label><input id="ka" value="${esc(c.address || '')}">
+      <label for="kw">Nội dung mỗi lần bảo trì</label><textarea id="kw" placeholder="Ví dụ: vệ sinh 6 máy lạnh tầng 2, kiểm tra gas, đo dòng">${esc(c.scope || '')}</textarea>
+      <div class="grid2"><div><label for="ki">Chu kỳ (tháng)</label><input id="ki" type="number" min="1" max="24" value="${c.interval_months || 3}"></div><div><label for="kv">Giá mỗi lần (0 = khách đã trả trước)</label><input id="kv" type="number" inputmode="numeric" value="${c.visit_price ?? 0}"></div></div>
+      <div class="grid2"><div><label for="kd">Lần bảo trì tới</label><input id="kd" type="date" value="${esc(c.next_due || '')}"></div><div><label for="ke">Ngày hết hợp đồng (không bắt buộc)</label><input id="ke" type="date" value="${esc(c.end_date || '')}"></div></div>
+      <label for="kx">Ghi chú nội bộ</label><input id="kx" value="${esc(c.note || '')}">
+      <p class="row"><button id="ksave">${c.id ? 'Lưu' : 'Thêm hợp đồng'}</button>${c.id ? '<button class="ghost" id="knew">Thêm hợp đồng mới</button>' : ''}</p>`;
+    $('#ksave').onclick = () =>
+      act($('#ksave'), async () => {
+        const body = {
+          customer_name: $('#kn').value, company: $('#kc').value, phone: $('#kp').value, address: $('#ka').value,
+          service_id: $('#ks').value ? Number($('#ks').value) : null, scope: $('#kw').value,
+          interval_months: Number($('#ki').value), visit_price: Number($('#kv').value),
+          next_due: $('#kd').value, end_date: $('#ke').value || null, note: $('#kx').value
+        };
+        if (c.id) await api('PATCH', '/office/contracts/' + c.id, { ...body, ver: c.row_ver });
+        else await api('POST', '/office/contracts', body);
+        toast('Đã lưu hợp đồng');
+        contractsView();
+      });
+    if ($('#knew')) $('#knew').onclick = () => form();
+  };
+  if (owner) form();
+  $('#crun').onclick = () =>
+    act($('#crun'), async () => {
+      const r = await api('POST', '/office/contracts/run', {});
+      toast(r.created.length ? `Đã tạo ${r.created.length} việc: ${r.created.map((x) => x.job).join(', ')}` : r.skipped.length ? 'Hợp đồng đến hạn còn việc lần trước chưa xong' : 'Chưa có hợp đồng nào đến hạn');
+      contractsView();
+    });
+  $$('[data-cedit]').forEach((b) => (b.onclick = () => (form(rows.find((c) => c.id === Number(b.dataset.cedit))), $('#cform').scrollIntoView())));
+  $$('[data-cst]').forEach(
+    (b) =>
+      (b.onclick = () =>
+        act(b, async () => {
+          await api('PATCH', '/office/contracts/' + b.dataset.cst, { status: b.dataset.to });
+          contractsView();
+        }))
+  );
+}
+
 // ---------------- technicians ----------------
 async function techsView() {
   const ts = await api('GET', '/office/techs');
@@ -362,7 +464,10 @@ async function servicesView() {
       )
       .join('')}</tbody></table>
     ${owner ? `<h3 style="margin-top:14px">Thêm dịch vụ</h3><div class="row"><input id="nvn" placeholder="Tên dịch vụ"><input id="nvd" type="number" placeholder="Bảo hành (ngày)" value="90" style="max-width:160px"><button id="nvadd">Thêm</button></div>` : ''}</div>
-    <div class="card"><h2>Cài đặt</h2><label for="om">Thời gian thợ được trả lời lời mời (phút)</label>
+    <div class="card"><h2>Cài đặt</h2>
+    <label for="cl">Tạo việc bảo trì trước hạn bao nhiêu ngày</label>
+    <div class="row"><input id="cl" type="number" min="0" max="30" value="${esc(st.contract_lead_days ?? 3)}" ${owner ? '' : 'disabled'} style="max-width:160px">${owner ? '<button id="clsave">Lưu</button>' : ''}</div>
+    <label for="om">Thời gian thợ được trả lời lời mời (phút)</label>
     <div class="row"><input id="om" type="number" min="1" max="240" value="${esc(st.offer_minutes || 10)}" ${owner ? '' : 'disabled'} style="max-width:160px">${owner ? '<button id="omsave">Lưu</button>' : ''}</div></div>
     <div class="card"><h2>Tài khoản nhận chuyển khoản (VietQR)</h2>
     <p class="muted"><small>Khách quét mã QR sẽ chuyển vào tài khoản này. Mỗi lần đổi đều ghi nhật ký và báo vào nhóm Telegram văn phòng.</small></p>
@@ -398,6 +503,7 @@ async function servicesView() {
         await api('POST', '/office/services', { name: $('#nvn').value, warranty_days: Number($('#nvd').value) });
         servicesView();
       });
+  if ($('#clsave')) $('#clsave').onclick = () => act($('#clsave'), async () => (await api('PUT', '/office/settings', { contract_lead_days: Number($('#cl').value) }), toast('Đã lưu')));
   if ($('#omsave')) $('#omsave').onclick = () => act($('#omsave'), async () => (await api('PUT', '/office/settings', { offer_minutes: Number($('#om').value) }), toast('Đã lưu')));
 }
 

@@ -345,6 +345,77 @@ check('edit job', r.status === 200 && r.data.address === '7 Hai Bà Trưng');
 r = await call('PATCH', `/api/office/jobs/${j3}`, { cookie: office, body: { address: 'old', ver: 0 } });
 check('stale edit refused', r.status === 409 && r.data.error === 'stale');
 
+// ---------- technician cash ----------
+r = await call('GET', '/api/office/cash', { cookie: office });
+const cashA = r.data.find((t) => t.id === techAId);
+check('office sees cash held by tech', r.status === 200 && cashA.held === 640000 && cashA.collected === 640000);
+r = await call('GET', '/api/tech/home', { cookie: techA });
+check('tech sees own cash held', r.data.cash.held === 640000);
+r = await call('POST', `/api/office/cash/${techAId}`, { cookie: office, body: { amount: 700000 } });
+check('handover above held refused', r.status === 409 && r.data.error === 'more_than_held');
+tg.length = 0;
+r = await call('POST', `/api/office/cash/${techAId}`, { cookie: office, body: { amount: 600000, note: 'Nộp cuối ngày' } });
+check('office records handover', r.status === 200 && r.data.held === 40000 && r.data.handed === 600000);
+check('handover alert', tg.length === 1 && tg[0].includes('600.000') && tg[0].includes('40.000'));
+r = await call('GET', `/api/office/cash/${techAId}`, { cookie: office });
+check('cash detail lists jobs and handovers', r.data.jobs.length === 1 && r.data.handovers.length === 1);
+r = await call('POST', `/api/office/cash/${techAId}`, { cookie: techA, body: { amount: 1 } });
+check('tech cannot record own handover', r.status === 403);
+r = await call('POST', `/api/office/jobs/${jobId}/cash`, { cookie: office, body: { cash_collected: 1, note: 'x' } });
+check('cash on closed job cannot be changed', r.status === 409);
+
+// ---------- maintenance contracts ----------
+const { addMonths, vnToday } = await import('../worker/contracts.js');
+check('month math clamps month ends', addMonths('2026-01-31', 1) === '2026-02-28' && addMonths('2024-01-31', 1) === '2024-02-29' && addMonths('2026-11-30', 3) === '2027-02-28');
+const today = vnToday();
+const inDays = (n) => new Date(Date.parse(today + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10);
+const contract = { customer_name: 'Chị Mai', company: 'Cty ABC', phone: '0977000111', address: '20 Nguyễn Huệ', scope: 'Vệ sinh 4 máy lạnh văn phòng', interval_months: 3, visit_price: 800000, next_due: inDays(2), service_id: svc.id };
+r = await call('POST', '/api/office/contracts', { cookie: office, body: contract });
+check('office cannot add contract (prices)', r.status === 403);
+r = await call('POST', '/api/office/contracts', { cookie: owner, body: { ...contract, interval_months: 0 } });
+check('bad interval refused', r.status === 400);
+r = await call('POST', '/api/office/contracts', { cookie: owner, body: contract });
+check('owner adds contract', r.status === 201 && r.data.code === 'HD-0001');
+const c1 = r.data.id;
+tg.length = 0;
+r = await call('POST', '/api/office/contracts/run', { cookie: office, body: {} });
+check('due contract creates a job', r.status === 200 && r.data.created.length === 1, r.data);
+const cjob = sqldb.prepare(`select * from jobs where contract_id = ?`).get(c1);
+check('contract job priced and approved', cjob.quote_state === 'approved' && cjob.quote_total === 800000 && cjob.quote_decided_by === 'contract' && cjob.customer_name === 'Chị Mai (Cty ABC)');
+check('contract job has the price line', sqldb.prepare(`select count(*) n from quote_items where job_id = ?`).get(cjob.id).n === 1);
+check('contract alert', tg.some((t) => t.includes('HD-0001')));
+check('next visit moved 3 months', sqldb.prepare(`select next_due from contracts where id = ?`).get(c1).next_due === addMonths(inDays(2), 3));
+r = await call('POST', '/api/office/contracts/run', { cookie: office, body: {} });
+check('nothing due twice', r.data.created.length === 0);
+sqldb.prepare(`update contracts set next_due = ? where id = ?`).run(today, c1);
+tg.length = 0;
+r = await call('POST', '/api/office/contracts/run', { cookie: office, body: {} });
+check('due again while last visit open: skipped and alerted', r.data.created.length === 0 && r.data.skipped.length === 1 && tg.some((t) => t.includes('chưa xong')));
+r = await call('PATCH', `/api/office/contracts/${c1}`, { cookie: owner, body: { status: 'paused' } });
+check('pause contract', r.status === 200);
+r = await call('GET', '/api/office/contracts', { cookie: office });
+check('contract list shows open visit', r.data[0].open_job === cjob.code && r.data[0].status === 'paused');
+
+// prepaid contract with one last visit: job at 0 d, contract ends
+r = await call('POST', '/api/office/contracts', { cookie: owner, body: { ...contract, visit_price: 0, next_due: today, end_date: today } });
+const c2 = r.data.id;
+const { default: worker } = await import('../worker/index.js');
+const waits = [];
+await worker.scheduled({}, env, { waitUntil: (p) => waits.push(p) });
+await Promise.all(waits);
+const c2job = sqldb.prepare(`select * from jobs where contract_id = ?`).get(c2);
+check('daily cron creates prepaid visit at 0 đ', c2job && c2job.quote_state === 'approved' && c2job.quote_total === 0);
+check('contract past its end date is ended', sqldb.prepare(`select status from contracts where id = ?`).get(c2).status === 'ended');
+
+// office corrects cash the technician typed on a finished job
+sqldb.prepare(`update jobs set status = 'done', tech_id = ?, cash_collected = 800000, done_at = ? where id = ?`).run(techBId, new Date().toISOString(), cjob.id);
+r = await call('POST', `/api/office/jobs/${cjob.id}/cash`, { cookie: office, body: { cash_collected: 500000 } });
+check('cash fix needs a reason', r.status === 400);
+r = await call('POST', `/api/office/jobs/${cjob.id}/cash`, { cookie: office, body: { cash_collected: 500000, note: 'Khách chuyển khoản 300k' } });
+check('office fixes job cash', r.status === 200 && r.data.cash_collected === 500000 && r.data.contract.code === 'HD-0001');
+r = await call('GET', `/api/office/cash/${techBId}`, { cookie: office });
+check('tech balance follows the fix', r.data.held === 500000);
+
 // ---------- owner-only ----------
 r = await call('GET', '/api/office/audit', { cookie: office });
 check('audit owner only', r.status === 403);

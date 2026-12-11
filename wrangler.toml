@@ -27,3 +27,7 @@ simple = { limit = 10, period = 60 }
 name = "RL_REQUEST"
 namespace_id = "8102"
 simple = { limit = 20, period = 60 }
+
+# 07:12 Vietnam time every day: create jobs for maintenance contracts that are due
+[triggers]
+crons = ["12 0 * * *"]

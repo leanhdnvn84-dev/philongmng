@@ -28,6 +28,17 @@ Chạy trên Cloudflare (Worker + D1 + R2), cùng kiểu với app camnow. Bản
    Nếu số tiền khác báo giá thì bắt buộc ghi lý do.
 8. Trong hạn bảo hành, khách bấm "Báo lỗi bảo hành": tạo việc mới, giá 0 đ. Nếu lỗi không thuộc bảo hành thì văn phòng gửi báo giá mới.
 
+## Tiền mặt thợ giữ
+Thợ ghi số tiền mặt đã thu khi hoàn thành việc. Tab **Tiền mặt thợ** cho thấy mỗi thợ đang giữ bao nhiêu
+(đã thu − đã nộp). Khi thợ nộp tiền, văn phòng bấm "Đã nhận tiền từ thợ" (không được nhận quá số đang giữ).
+Thợ thấy số đang giữ trên app. Nếu thợ ghi sai, văn phòng sửa trong việc (bắt buộc ghi lý do, có nhật ký).
+
+## Hợp đồng bảo trì định kỳ
+Tab **Hợp đồng** (chỉ chủ thêm/sửa vì có giá): khách, nội dung mỗi lần, chu kỳ (tháng), giá mỗi lần (0 = trả trước),
+lần tới, ngày hết hợp đồng. Mỗi sáng 7:12 (giờ VN) hệ thống tự tạo việc cho hợp đồng sắp đến hạn (mặc định trước 3 ngày),
+việc đã có giá theo hợp đồng và coi như khách đã duyệt; văn phòng chỉ cần mời thợ. Nếu lần trước chưa xong thì không tạo
+thêm, báo Telegram. Có nút "Tạo việc đến hạn ngay" để chạy tay.
+
 ## Tài khoản nhận chuyển khoản
 Chủ cài trong Văn phòng → Dịch vụ & cài đặt: ngân hàng, số tài khoản, tên chủ tài khoản.
 Mỗi lần đổi đều ghi nhật ký và báo vào nhóm Telegram văn phòng (chống bị đổi tài khoản để chiếm tiền).
@@ -63,5 +74,5 @@ curl -X POST localhost:8787/api/auth/setup -H 'content-type: application/json' \
 5. `npm run deploy` (chạy migration rồi deploy), sau đó gọi `/api/auth/setup` như trên để tạo tài khoản chủ.
 
 ## Chưa có trong bản này
-Tự đóng việc khi đủ tiền (hiện vẫn cần người bấm), hoàn tiền, app Android chạy ngầm, bản đồ trực tiếp, hợp đồng bảo trì định kỳ, kho vật tư, hoá đơn VAT, gửi SMS/Zalo tự động.
+Tự đóng việc khi đủ tiền (hiện vẫn cần người bấm), hoàn tiền, nhắc khách gia hạn hợp đồng, báo cáo doanh thu, app Android chạy ngầm, bản đồ trực tiếp, hợp đồng bảo trì định kỳ, kho vật tư, hoá đơn VAT, gửi SMS/Zalo tự động.
 Thiết kế dữ liệu quản lý toà nhà (bản Next.js cũ) giữ ở `docs/legacy/` để tham khảo.

@@ -49,7 +49,8 @@ async function checkService(env, id) {
     rule('bad_service', 400);
 }
 
-export async function createJob(env, f, { source, actor, parent = null }) {
+// contract: { id, code, visit_price } -> a periodic visit, already priced by the signed contract
+export async function createJob(env, f, { source, actor, parent = null, contract = null }) {
   await checkService(env, f.service_id);
   const token = randHex(24),
     t = now();
@@ -78,12 +79,33 @@ export async function createJob(env, f, { source, actor, parent = null }) {
   );
   const code = 'PL-' + String(row.id).padStart(5, '0');
   await exec(env, `update jobs set code = ? where id = ?`, code, row.id);
-  await event(env, row.id, actor, warranty ? 'Yêu cầu bảo hành' : 'Tạo yêu cầu', {
+  if (contract) {
+    const price = contract.visit_price;
+    await env.DB.batch([
+      env.DB.prepare(
+        `update jobs set contract_id = ?, quote_state = 'approved', quote_version = 1, quote_total = ?, quote_note = ?,
+           quote_sent_at = ?, quote_decided_at = ?, quote_decided_by = 'contract' where id = ?`
+      ).bind(contract.id, price, 'Theo hợp đồng ' + contract.code + (price ? '' : ' (đã trả trước)'), t, t, row.id),
+      ...(price
+        ? [
+            env.DB.prepare(`insert into quote_items (job_id, kind, name, qty, unit_price, sort) values (?, 'labor', ?, 1, ?, 0)`).bind(
+              row.id,
+              'Bảo trì định kỳ theo HĐ ' + contract.code,
+              price
+            )
+          ]
+        : [])
+    ]);
+  }
+  await event(env, row.id, actor, contract ? 'Bảo trì định kỳ' : warranty ? 'Yêu cầu bảo hành' : 'Tạo yêu cầu', {
     pub: 1,
-    note: parent ? 'Bảo hành cho ' + parent.code : null
+    note: parent ? 'Bảo hành cho ' + parent.code : contract ? 'Hợp đồng ' + contract.code : null
   });
   const job = await jobById(env, row.id);
-  await tellOffice(env, `${warranty ? '🛡 Bảo hành' : '🆕 Yêu cầu mới'} (${source})\n${jobLine(job)}\n${htmlEsc(f.description)}`);
+  await tellOffice(
+    env,
+    `${contract ? '🗓 Bảo trì định kỳ ' + htmlEsc(contract.code) : warranty ? '🛡 Bảo hành' : '🆕 Yêu cầu mới'} (${source})\n${jobLine(job)}\n${htmlEsc(f.description)}`
+  );
   return { job, token };
 }
 
@@ -230,7 +252,7 @@ export async function paymentInfo(env, job, received = null) {
 
 // ---------- views ----------
 export async function jobDetail(env, job) {
-  const [items, materials, photos, events, offers, tech, service, transfers] = await Promise.all([
+  const [items, materials, photos, events, offers, tech, service, transfers, contract] = await Promise.all([
     queryAll(env, `select * from quote_items where job_id = ? order by sort`, job.id),
     queryAll(env, `select * from materials_used where job_id = ? order by id`, job.id),
     queryAll(env, `select id, kind, created_at from photos where job_id = ? order by id`, job.id),
@@ -242,12 +264,13 @@ export async function jobDetail(env, job) {
     ),
     job.tech_id ? queryOne(env, `select id, name, phone, last_lat, last_lng, last_seen_at from staff where id = ?`, job.tech_id) : null,
     job.service_id ? queryOne(env, `select * from services where id = ?`, job.service_id) : null,
-    queryAll(env, `select id, amount, content, reference, txn_at, received_at, note from bank_txns where job_id = ? and state = 'matched' order by id`, job.id)
+    queryAll(env, `select id, amount, content, reference, txn_at, received_at, note from bank_txns where job_id = ? and state = 'matched' order by id`, job.id),
+    job.contract_id ? queryOne(env, `select id, code, company, interval_months from contracts where id = ?`, job.contract_id) : null
   ]);
   const { token_hash, ...j } = job;
   const transfer_received = transfers.reduce((s, t) => s + t.amount, 0);
   return {
-    ...j, items, materials, photos, events, offers, tech, service, transfers, transfer_received,
+    ...j, items, materials, photos, events, offers, tech, service, transfers, transfer_received, contract,
     pay: await paymentInfo(env, job, transfer_received)
   };
 }

@@ -26,7 +26,9 @@ customer a written quote and a signed record before money changes hands.
   service. Update: SePay webhook added (`worker/bank.js`): transfers are matched to jobs by the PLxxxxx note and shown
   as evidence; closing the job stays a person's decision.
 - Android background app, live map: the web app sends position while open; camnow's Android app was never built either.
-- Scheduled maintenance contracts, inventory/stock, invoices (VAT), customer accounts, SMS/Zalo sending.
+- Update: technician cash balance (collected - handed over) and periodic maintenance contracts (daily cron creates
+  pre-priced jobs) were added after v1 (`worker/cash.js`, `worker/contracts.js`).
+- Inventory/stock, invoices (VAT), customer accounts, SMS/Zalo sending.
 - Menu, cart, promos, loyalty from camnow.
 
 ## Anti-goals

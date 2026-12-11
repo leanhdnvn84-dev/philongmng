@@ -1,5 +1,6 @@
 // Worker entry: /api/* goes to the API, everything else to the static files in public/.
 import { handleApi } from './api.js';
+import { runDue } from './contracts.js';
 
 const SECURITY = {
   'x-content-type-options': 'nosniff',
@@ -15,5 +16,9 @@ export default {
     const out = new Response(res.body, res);
     for (const [k, v] of Object.entries(SECURITY)) out.headers.set(k, v);
     return out;
+  },
+  // daily (wrangler.toml [triggers]): create the maintenance visits that are due
+  async scheduled(controller, env, ctx) {
+    ctx.waitUntil(runDue(env, 'system:cron'));
   }
 };

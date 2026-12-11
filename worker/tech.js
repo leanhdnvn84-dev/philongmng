@@ -1,6 +1,7 @@
 // Technician app: offers, own jobs, arrive / start / finish with photos, materials and signature.
 import { actorOf, staffAuth } from './auth.js';
 import { tellOffice, jobLine } from './notify.js';
+import { cashHeld } from './cash.js';
 import { expireOffers, jobById, jobDetail, photoResponse, putPhoto, sendQuote } from './jobs.js';
 import { coord, event, exec, fail, json, money, now, queryAll, queryOne, readJson, rule, text, htmlEsc } from './lib.js';
 
@@ -40,7 +41,8 @@ export async function techRoute(request, env, parts) {
       me.id,
       new Date(Date.now() - 7 * DAY).toISOString()
     );
-    return json({ me: { id: me.id, name: me.name }, offers, jobs, done, server_time: now() });
+    const cash = await cashHeld(env, me.id);
+    return json({ me: { id: me.id, name: me.name }, offers, jobs, done, cash, server_time: now() });
   }
   if (area === 'ping' && m === 'POST') {
     const b = await readJson(request);
