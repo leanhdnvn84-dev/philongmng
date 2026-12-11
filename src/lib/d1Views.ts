@@ -60,6 +60,13 @@ FROM cong_viec w) x`,
     WHERE h.id_khach_thue = k.id AND h.trang_thai = 'Đang thuê') AS cac_tang
 FROM khach_thue k`,
   },
+  v_khu_vuc: {
+    goc: 'khu_vuc', them: 'khach_dang_thue',
+    sql: `SELECT ${cot('khu_vuc', 'k')},
+  (SELECT group_concat(kt.ten_khach_thue, ', ' ORDER BY kt.ten_khach_thue) FROM thue_mat_bang h JOIN khach_thue kt ON kt.id = h.id_khach_thue
+    WHERE h.id_tang = k.id_tang AND h.trang_thai = 'Đang thuê') AS khach_dang_thue
+FROM khu_vuc k`,
+  },
   v_vat_tu: {
     goc: 'vat_tu', them: 'tong_nhap:r tong_xuat:r ton_hien_tai:r canh_bao',
     sql: `SELECT ${cot('vat_tu', 'v')}, coalesce(s.tong_nhap, 0) AS tong_nhap, coalesce(s.tong_xuat, 0) AS tong_xuat,

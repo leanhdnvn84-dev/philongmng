@@ -16,6 +16,7 @@ export interface Field {
   ro?: boolean // computed / server-managed: listed, never accepted from the client
   inList?: boolean // force show/hide as a column
   inForm?: boolean // false = never in the edit form
+  inView?: boolean // false = not in the record's view popup (a computed copy is shown instead)
   multiline?: boolean // keep line breaks in table cells (proposal line lists)
   /** text column holding several codes of another resource, comma separated (NV0002,NV0010): picked from a list in forms */
   multiRef?: string
@@ -699,15 +700,17 @@ export const RESOURCES: Resource[] = [
     optionLabel: (r) => r.ten_hang_muc,
   },
   {
-    key: 'khu_vuc', table: 'khu_vuc', module: 'DANH_MUC', title: 'Danh mục vị trí', singular: 'vị trí',
-    searchFields: ['id', 'ma_khu_vuc', 'tang', 'ten_khu_vuc', 'loai_khu_vuc'], orderBy: { column: 'tang', ascending: true },
+    key: 'khu_vuc', table: 'khu_vuc', view: 'v_khu_vuc', module: 'DANH_MUC', title: 'Danh mục vị trí', singular: 'vị trí',
+    searchFields: ['id', 'ma_khu_vuc', 'tang', 'ten_khu_vuc', 'loai_khu_vuc', 'khach_dang_thue'], orderBy: { column: 'ma_khu_vuc', ascending: true },
+    // chuẩn: tên theo chỗ thật (không theo tên khách), mã <ký hiệu tòa>-<tầng>-<khu>; "Tầng" tự lấy theo tầng cho thuê
     fields: [
       { name: 'id_toa_nha', label: 'Tòa nhà', type: 'ref', ref: 'toa_nha', required: true },
-      { name: 'id_tang', label: 'Tầng cho thuê', type: 'ref', ref: 'tang' },
-      { name: 'ma_khu_vuc', label: 'Mã vị trí', type: 'text' },
-      { name: 'tang', label: 'Tầng', type: 'text' },
-      { name: 'ten_khu_vuc', label: 'Vị trí', type: 'text', required: true },
-      { name: 'loai_khu_vuc', label: 'Loại vị trí', type: 'text' },
+      { name: 'id_tang', label: 'Tầng', type: 'ref', ref: 'tang', inList: false, inView: false },
+      { name: 'ma_khu_vuc', label: 'Mã vị trí', type: 'text', required: true, place: 'VD: NVL-T12-VP' },
+      { name: 'tang', label: 'Tầng', type: 'text', ro: true },
+      { name: 'ten_khu_vuc', label: 'Vị trí', type: 'text', required: true, place: 'VD: Văn phòng tầng 12' },
+      { name: 'loai_khu_vuc', label: 'Loại vị trí', type: 'select', options: ['Văn phòng', 'Khu chung', 'Kỹ thuật'], default: 'Văn phòng' },
+      { name: 'khach_dang_thue', label: 'Khách thuê trên tầng', type: 'text', ro: true },
       { name: 'trang_thai', label: 'Trạng thái', type: 'select', options: ACTIVE, default: 'Hoạt động' },
       { name: 'ghi_chu', label: 'Ghi chú', type: 'textarea', inList: false },
     ],

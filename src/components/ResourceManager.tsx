@@ -853,7 +853,7 @@ export default function ResourceManager({
           <div className="px-4 py-3 lg:px-6 lg:py-5">
             {/* 2 columns on a phone, 4 from 640px, 6 from 768px; desktop keeps the 2-column sheet. Label and value share a line. */}
             <dl className="grid grid-flow-dense grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-4 gap-x-3 gap-y-2 lg:gap-x-6 lg:gap-y-3.5">
-              {res.fields.filter((f) => f.type !== 'password' && !f.name.startsWith('ds_')).map((f) => {
+              {res.fields.filter((f) => f.type !== 'password' && f.inView !== false && !f.name.startsWith('ds_')).map((f) => {
                 const long = f.type === 'textarea' || f.name === 'noi_dung'
                 const half = f.type === 'ref' || /^(ten|dia_chi|cong_ty|nguoi_)/.test(f.name)
                 return (

@@ -122,4 +122,19 @@ describe('view tính toán trên D1', () => {
     const w = taoD1Client(d1Gia(new DatabaseSync(':memory:')), { choGhi: true, auth: () => null }) as any
     expect((await w.from('v_khach_thue').delete().eq('id', 'KT1')).error?.message).toContain('chỉ đọc')
   })
+
+  it('v_khu_vuc: khách đang thuê trên tầng của vị trí, theo hợp đồng', async () => {
+    const { db } = tao({
+      khach_thue: [{ id: 'KT1', ten_khach_thue: 'Lotte' }, { id: 'KT2', ten_khach_thue: 'Chubb' }, { id: 'KT3', ten_khach_thue: 'Hitachi' }],
+      thue_mat_bang: [
+        { id: 'h1', ma_hop_dong: 'HD0001', id_tang: 'NVL-T10', id_khach_thue: 'KT2', trang_thai: 'Đang thuê' },
+        { id: 'h2', ma_hop_dong: 'HD0002', id_tang: 'NVL-T10', id_khach_thue: 'KT1', trang_thai: 'Đang thuê' },
+        { id: 'h3', ma_hop_dong: 'HD0003', id_tang: 'NVL-T10', id_khach_thue: 'KT3', trang_thai: 'Đã trả' },
+      ],
+      khu_vuc: [{ id: 'KV1', id_tang: 'NVL-T10', ten_khu_vuc: 'Văn phòng tầng 10 – khu A' }, { id: 'KV2', ten_khu_vuc: 'Thang máy' }],
+    })
+    expect((await db.from('v_khu_vuc').select('id, khach_dang_thue').order('id')).data).toEqual([
+      { id: 'KV1', khach_dang_thue: 'Chubb, Lotte' }, { id: 'KV2', khach_dang_thue: null },
+    ])
+  })
 })

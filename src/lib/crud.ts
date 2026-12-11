@@ -100,6 +100,15 @@ export async function validate(
       }
       break
 
+    case 'khu_vuc':
+      if ('ma_khu_vuc' in data) {
+        data.ma_khu_vuc = String(data.ma_khu_vuc ?? '').trim().toUpperCase().replace(/\s+/g, '-')
+        if (!/^[A-Z]{2,5}-[A-Z0-9]+(-[A-Z0-9]+)*$/.test(data.ma_khu_vuc)) return 'Mã vị trí dạng <ký hiệu tòa>-<tầng>-<khu>, chữ không dấu, ví dụ NVL-T12-VP'
+        const { data: toa } = await admin.from('toa_nha').select('ky_hieu').eq('id', merged.id_toa_nha).maybeSingle()
+        if (toa?.ky_hieu && !data.ma_khu_vuc.startsWith(`${toa.ky_hieu}-`)) return `Mã vị trí của tòa này phải bắt đầu bằng ${toa.ky_hieu}-`
+      }
+      break
+
     case 'khach_ra_vao':
       if (!existing) {
         data.ngay ??= todayVN()

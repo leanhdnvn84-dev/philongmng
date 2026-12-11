@@ -243,6 +243,28 @@ const CHECKS: Check[] = [
     },
   },
   {
+    key: 'vt_sai_chuan', group: 'Chuẩn hóa & trùng lặp', title: 'Vị trí chưa theo chuẩn', level: 'canh_bao', mode: 'xem', href: '/khu_vuc',
+    hint: 'Chuẩn vị trí: tên theo chỗ thật (không theo tên khách thuê), mã <ký hiệu tòa>-<tầng>-<khu> (ví dụ NVL-T12-VP), loại là Văn phòng, Khu chung hoặc Kỹ thuật.',
+    scan: async (c) => {
+      const kh = new Map((await c.get('toa_nha')).map((t) => [t.id, t.ky_hieu as string | null]))
+      const khach = (await c.get('khach_thue')).map((k) => keyOf(k.ten_khach_thue)).filter((s) => s.length >= 4)
+      const ma = new Map<string, number>()
+      const rows = (await c.get('khu_vuc')).filter((r) => r.trang_thai !== 'Ngưng hoạt động')
+      for (const r of rows) ma.set(String(r.ma_khu_vuc ?? ''), (ma.get(String(r.ma_khu_vuc ?? '')) ?? 0) + 1)
+      const out: Item[] = []
+      for (const r of rows) {
+        const loi: string[] = [], k = kh.get(r.id_toa_nha), m = String(r.ma_khu_vuc ?? ''), ten = keyOf(r.ten_khu_vuc)
+        if (!/^[A-Z]{2,5}-[A-Z0-9]+(-[A-Z0-9]+)*$/.test(m)) loi.push('mã sai dạng')
+        else if (k && !m.startsWith(`${k}-`)) loi.push(`mã không bắt đầu bằng ${k}-`)
+        if ((ma.get(m) ?? 0) > 1) loi.push('trùng mã')
+        if (!['Văn phòng', 'Khu chung', 'Kỹ thuật'].includes(r.loai_khu_vuc)) loi.push('loại ngoài 3 loại chuẩn')
+        if (ten && khach.some((x) => x.includes(ten) || ten.includes(x))) loi.push('tên theo tên khách thuê')
+        if (loi.length) out.push({ id: r.id, label: `${r.id} · ${m || '—'} · ${r.ten_khu_vuc}`, detail: loi.join(', '), href: `/khu_vuc?xem=${r.id}` })
+      }
+      return out
+    },
+  },
+  {
     key: 'dm_thieu_thong_tin', group: 'Chuẩn hóa & trùng lặp', title: 'Danh mục còn thiếu thông tin (liên hệ, nội dung, tòa nhà, tầng)', level: 'thong_tin', mode: 'xem',
     hint: 'Bổ sung dần số điện thoại, email, mã số thuế và nội dung kiểm tra để tra cứu và gửi thông báo được đủ.',
     scan: async (c) => {
