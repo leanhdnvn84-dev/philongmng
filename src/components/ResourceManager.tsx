@@ -352,6 +352,11 @@ export default function ResourceManager({
   const isWork = res.key === 'cong_viec' || res.key === 'cong_viec_hang_ngay'
   // cell renderer: "Số ngày" is computed from the row; everything else uses the shared formatter
   const cellNode = (f: Field, r: any) => {
+    // tầng đã có tòa nhà ở ô bên cạnh: chỉ hiện tên tầng, không lặp lại tên tòa
+    if (f.type === 'ref' && f.ref === 'tang' && r[f.name] && r.id_toa_nha && res.fields.some((x) => x.name === 'id_toa_nha')) {
+      const l = String(labels.tang?.get(r[f.name]) ?? r[f.name])
+      return l.includes(' · ') ? l.slice(l.lastIndexOf(' · ') + 3) : l
+    }
     if (f.name === 'ket_qua' && res.key === 'nhat_ky_bao_tri' && r.ket_qua) return <span className={/hoàn thành|đạt/i.test(r.ket_qua) && !/không|chưa/i.test(r.ket_qua) ? 'pill-green' : 'pill-amber'}>{r.ket_qua}</span>
     // V191 shows the contractor's company when no unit was typed by hand
     if (f.name === 'don_vi_thuc_hien' && !r.don_vi_thuc_hien && r.id_nha_thau) return labels.nha_thau?.get(r.id_nha_thau) ?? r.id_nha_thau

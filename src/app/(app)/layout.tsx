@@ -28,7 +28,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     .filter((g) => g.items.length)
 
   return (
-    <div className="min-h-screen lg:h-screen lg:overflow-hidden flex flex-col print:h-auto print:overflow-visible">
+    <div className="min-h-screen w-full max-w-[100vw] overflow-x-clip lg:h-screen lg:overflow-hidden flex flex-col print:h-auto print:overflow-visible">
       <Presence />
       <Suspense fallback={<div className="h-16 bg-navy-900" />}>
         <TopNav groups={groups} name={auth.name} role={auth.roleName} avatar={avatar} />
