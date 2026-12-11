@@ -1,5 +1,9 @@
-import { D1_CHI_SUPABASE, D1_PK, D1_TABLES, d1Cols, type D1Col } from '@/lib/d1Spec'
-import { D1_VIEWS, d1ViewSpec, khoaXep, lowerVN } from '@/lib/d1Views'
+import { D1_CHI_SUPABASE, D1_KHONG_CHU, D1_PK, D1_TABLES, d1Cols, type D1Col } from '@/lib/d1Spec'
+import { D1_VIEWS, d1ViewSpec, lowerVN } from '@/lib/d1Views'
+
+/** so chữ như collation ICU "en-US" của Supabase; hai chuỗi tương đương (vd. dấu dựng sẵn và dấu tổ hợp) thì so từng byte như Postgres */
+const ICU = new Intl.Collator('en-US')
+export const soChu = (a: string, b: string) => ICU.compare(a, b) || (a < b ? -1 : a > b ? 1 : 0)
 
 /** cột và kiểu của một bảng hoặc view trên D1 */
 const cotCua = (t: string): D1Col[] | null =>
@@ -131,7 +135,7 @@ export class D1Query<T = any> implements PromiseLike<D1Res<T>> {
   private dem: 'exact' | null = null
   private chiDem = false
   private loc: W[] = []
-  private sapXep: string[] = []
+  private xep: { k: string; tang: boolean; nullDau: boolean; chu: boolean }[] = []
   private gioiHan: number | null = null
   private boQua = 0
   private mot: 'single' | 'maybe' | null = null
@@ -174,12 +178,12 @@ export class D1Query<T = any> implements PromiseLike<D1Res<T>> {
   match(o: Record<string, unknown>) { for (const [k, v] of Object.entries(o)) this.eq(k, v); return this }
 
   /** Postgres: tăng dần thì NULL ở cuối, giảm dần thì NULL ở đầu; SQLite ngược lại nên ghi rõ.
-   *  Cột chữ xếp theo khóa giống collation của Supabase (khoaXep), trùng khóa thì so nguyên văn. */
+   *  Cột chữ (không phải ngày/giờ/uuid) xếp như collation ICU en-US của Supabase, xem doc(). */
   order(c: string, o?: { ascending?: boolean; nullsFirst?: boolean }) {
     try {
-      const k = col(c), tang = o?.ascending ?? true, nullDau = o?.nullsFirst ?? !tang, chieu = tang ? 'ASC' : 'DESC'
-      const chu = cotCua(this.table)?.find((x) => x.name === c)?.kind === 't'
-      this.sapXep.push(`(${k} IS NULL) ${nullDau ? 'DESC' : 'ASC'}`, ...(chu ? [`${khoaXep(k)} ${chieu}`] : []), `${k} ${chieu}`)
+      const k = col(c), tang = o?.ascending ?? true, nullDau = o?.nullsFirst ?? !tang
+      const chu = cotCua(this.table)?.find((x) => x.name === c)?.kind === 't' && !D1_KHONG_CHU.has(`${this.table}.${c}`)
+      this.xep.push({ k, tang, nullDau, chu })
     } catch (e: any) { this.loiSom ??= e.message }
     return this
   }
@@ -220,11 +224,31 @@ export class D1Query<T = any> implements PromiseLike<D1Res<T>> {
       if (this.chiDem) return tra(null, null, count)
     }
     const sel = phanTichSelect(this.chon)
-    const cols = sel.tatCa ? '*' : sel.cot.join(', ')
-    let sql = `SELECT ${cols} FROM ${this.table}${w.sql}`
-    if (this.sapXep.length) sql += ` ORDER BY ${this.sapXep.join(', ')}`
-    if (this.gioiHan !== null || this.boQua) sql += ` LIMIT ${this.gioiHan ?? -1} OFFSET ${this.boQua}`
-    const { results } = await this.db.prepare(sql).bind(...w.params).all()
+    let results: Record<string, unknown>[]
+    if (this.xep.some((x) => x.chu)) {
+      // SQLite chỉ so từng byte, còn biểu thức đổi dấu quá sâu so với giới hạn 100 tầng của D1,
+      // nên lấy hết dòng khớp điều kiện rồi xếp bằng Intl.Collator('en-US') (cùng ICU với Supabase), sau đó mới cắt trang.
+      const an = sel.tatCa ? [] : this.xep.filter((x) => !sel.cot.includes(x.k)).map((x) => x.k)
+      const cols = sel.tatCa ? '*' : [...sel.cot, ...an.map((k) => `${k} AS __xep_${k}`)].join(', ')
+      const tat = (await this.db.prepare(`SELECT ${cols} FROM ${this.table}${w.sql}`).bind(...w.params).all()).results
+      const gt = (r: Record<string, unknown>, k: string) => (an.includes(k) ? r[`__xep_${k}`] : r[k])
+      tat.sort((a, b) => {
+        for (const x of this.xep) {
+          const p = gt(a, x.k) ?? null, q = gt(b, x.k) ?? null
+          if (p === null || q === null) { if (p !== q) return (p === null) === x.nullDau ? -1 : 1; continue }
+          const d = x.chu ? soChu(String(p), String(q)) : p < q ? -1 : p > q ? 1 : 0
+          if (d) return x.tang ? d : -d
+        }
+        return 0
+      })
+      results = tat.slice(this.boQua, this.gioiHan === null ? undefined : this.boQua + this.gioiHan)
+      for (const r of results) for (const k of an) delete r[`__xep_${k}`]
+    } else {
+      let sql = `SELECT ${sel.tatCa ? '*' : sel.cot.join(', ')} FROM ${this.table}${w.sql}`
+      if (this.xep.length) sql += ` ORDER BY ${this.xep.map((x) => `(${x.k} IS NULL) ${x.nullDau ? 'DESC' : 'ASC'}, ${x.k} ${x.tang ? 'ASC' : 'DESC'}`).join(', ')}`
+      if (this.gioiHan !== null || this.boQua) sql += ` LIMIT ${this.gioiHan ?? -1} OFFSET ${this.boQua}`
+      results = (await this.db.prepare(sql).bind(...w.params).all()).results
+    }
     const rows = results.map((r) => giaiMa(this.table, r))
     for (const n of sel.nhung) await this.nhung(rows, n)
     return this.ketQua(rows, tra, count)

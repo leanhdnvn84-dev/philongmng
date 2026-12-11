@@ -58,6 +58,29 @@ export const D1_PK: Record<string, string[]> = {
   cau_hinh_he_thong: ['khoa'], sys_id_sequence: ['prefix'], canh_bao_ngay: ['ma_canh_bao', 'ngay'], chat_doc: ['user_key', 'conv'], telegram_lien_ket: ['telegram_id'],
 }
 
+/** cột TEXT trên D1 nhưng trên Supabase là ngày, giờ hoặc uuid: xếp theo giá trị (so từng byte là đúng với định dạng ISO), không theo bảng chữ.
+ *  Lấy từ information_schema của Supabase. */
+export const D1_KHONG_CHU = new Set((
+  'canh_bao_ngay.ngay cong_viec.deadline cong_viec.ngay_giao cong_viec.ngay_hoan_thanh cong_viec_hang_ngay.ngay cong_viec_hang_ngay.ngay_hoan_thanh ' +
+  'de_xuat.ngay_de_xuat de_xuat.ngay_duyet hinh_anh_tien_do.ngay khach_hang_tiem_nang.ngay_hen_lien_he khach_hang_tiem_nang.ngay_tiep_nhan ' +
+  'khach_ra_vao.ngay khach_ra_vao.ngay_hen khach_thue.ngay_bat_dau khach_thue.ngay_ket_thuc lich_su_chuyen_thiet_bi.ngay_chuyen nhap_xuat_kho.ngay ' +
+  'nhat_ky_bao_tri.ngay_thuc_hien thanh_toan_dien.ngay_thanh_toan thiet_bi.han_bao_hanh thiet_bi.ngay_ban_giao thiet_bi.ngay_du_kien_thu_hoi ' +
+  'thiet_bi.ngay_mua thiet_bi.ngay_nhap_kho thu_hoi.ngay_thu_hoi thue_mat_bang.ngay_bat_dau thue_mat_bang.ngay_ket_thuc thue_mat_bang.ngay_tra ' +
+  'tien_dien.ngay_chot v_cong_viec.deadline v_cong_viec.ngay_giao v_cong_viec.ngay_hoan_thanh v_de_xuat.ngay_de_xuat v_de_xuat.ngay_duyet ' +
+  'v_khach_thue.ngay_bat_dau v_khach_thue.ngay_ket_thuc v_lich_bao_tri.ngay_goc_gan_nhat v_lich_bao_tri.ngay_ke_tiep v_nhat_ky_bao_tri.ngay_ke_tiep ' +
+  'v_nhat_ky_bao_tri.ngay_thuc_hien audit_logs.created_at canh_bao_ngay.giu_luc cau_hinh_he_thong.updated_at chat_doc.doc_den ' +
+  'chi_tiet_van_hanh.created_at cong_viec.created_at cong_viec.updated_at cong_viec_hang_ngay.created_at cong_viec_hang_ngay.updated_at ' +
+  'data_audit_archive.ngay_xu_ly de_xuat.created_at de_xuat.updated_at de_xuat_chi_tiet.created_at hang_muc_bao_tri.created_at ' +
+  'khach_hang_tiem_nang.created_at khach_ra_vao.created_at khach_ra_vao.updated_at khach_thue.created_at khach_thue.updated_at khu_vuc.created_at ' +
+  'lich_bao_tri.created_at lich_su_chuyen_thiet_bi.created_at lich_su_dang_nhap.thoi_gian lich_su_in.thoi_gian nha_cung_cap.created_at ' +
+  'nha_thau.created_at nhan_vien.created_at nhan_vien.updated_at nhap_xuat_kho.created_at nhat_ky_bao_tri.created_at nhat_ky_bao_tri.updated_at ' +
+  'nhat_ky_email_canh_bao.ngay_gui tang.created_at telegram_lien_ket.ngay_lien_ket tep_dinh_kem.created_at thanh_toan_dien.created_at thiet_bi.created_at ' +
+  'thiet_bi.updated_at thu_hoi.created_at thue_mat_bang.created_at thue_mat_bang.updated_at tien_dien.created_at tien_dien.updated_at tin_nhan.thoi_gian ' +
+  'toa_nha.created_at users.created_at users.updated_at v_cong_viec.created_at v_cong_viec.updated_at v_de_xuat.created_at v_de_xuat.updated_at ' +
+  'v_khach_thue.created_at v_khach_thue.updated_at v_lich_bao_tri.created_at v_nhat_ky_bao_tri.created_at v_nhat_ky_bao_tri.updated_at ' +
+  'v_vat_tu.created_at vai_tro.created_at vat_tu.created_at audit_logs.id audit_logs.user_id telegram_lien_ket.user_id thanh_toan_dien.id users.id'
+).split(' '))
+
 type Kind = 't' | 'i' | 'r' | 'b' | 'j'
 export interface D1Col { name: string; kind: Kind }
 export const d1Cols = (table: string): D1Col[] =>

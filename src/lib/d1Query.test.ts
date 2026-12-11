@@ -6,13 +6,19 @@ import { taoD1Client, boLoc, tachCap, type D1Db, type D1Stmt } from '@/lib/d1Que
 const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite')
 
 /** giả lập D1 (prepare/bind/all/run/batch) trên SQLite trong bộ nhớ */
+/** D1 thật báo "Expression tree is too large (maximum depth 100)"; SQLite của Node cho tới 1000 nên tự chặn ở đây (đếm độ sâu ngoặc) */
+function sauNhat(sql: string) { let d = 0, m = 0; for (const c of sql) { if (c === '(') m = Math.max(m, ++d); else if (c === ')') d-- } return m }
+
 function d1Gia(sq: any): D1Db {
-  const mk = (sql: string, p: unknown[] = []): D1Stmt => ({
+  const mk = (sql: string, p: unknown[] = []): D1Stmt => {
+    if (sauNhat(sql) >= 100) throw new Error('D1_ERROR: Expression tree is too large (maximum depth 100)')
+    return {
     bind: (...v: unknown[]) => mk(sql, v),
     all: async () => ({ results: sq.prepare(sql).all(...p) }),
     run: async () => sq.prepare(sql).run(...p),
     _sql: sql, _p: p,
-  } as any)
+  } as any
+  }
   return {
     prepare: (sql) => mk(sql),
     batch: async (stmts) => {
@@ -75,6 +81,10 @@ describe('lớp truy vấn D1 giả lập supabase-js', () => {
     expect(tang.data.map((r: any) => r.ten_khu_vuc)).toEqual(dung)
     const giam = await c2.from('khu_vuc').select('ten_khu_vuc').order('ten_khu_vuc', { ascending: false })
     expect(giam.data.map((r: any) => r.ten_khu_vuc)).toEqual([...dung].reverse())
+    // cột xếp không nằm trong select, có phân trang: vẫn đúng thứ tự và không lộ cột phụ
+    const trang = await c2.from('khu_vuc').select('id').order('ten_khu_vuc').range(8, 10)
+    const theoTen = new Map([...dung].reverse().map((t, i) => [t, `K${i}`]))
+    expect(trang.data).toEqual(dung.slice(8, 11).map((t) => ({ id: theoTen.get(t) })))
   })
 
   it('đếm, giới hạn, phân trang, single và maybeSingle', async () => {
