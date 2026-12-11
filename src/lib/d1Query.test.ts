@@ -113,7 +113,7 @@ describe('lớp truy vấn D1 giả lập supabase-js', () => {
     expect((await db.from('nhan_vien').select('id').eq('id; DROP TABLE x', 1)).error?.code).toBe('D1_TRUY_VAN')
     expect((await db.from('nhan_vien').select('id').or("id.eq.x'); DROP TABLE nhan_vien; --")).error).toBeNull()
     expect(sq.prepare('SELECT count(*) n FROM nhan_vien').get().n).toBe(3)
-    expect((await db.from('v_cong_viec').select('*')).error?.code).toBe('D1_CHUA_CO')
+    expect((await db.from('v_khong_co').select('*')).error?.code).toBe('D1_CHUA_CO')
     const ro = taoD1Client(d1Gia(sq), { choGhi: false, auth: () => null })
     expect((await (ro.from('nhan_vien') as any).delete().eq('id', 'NV0001')).error?.code).toBe('D1_CHI_DOC')
     expect((await db.rpc('kho_giao_dich')).error?.code).toBe('D1_CHUA_CO')
@@ -130,7 +130,8 @@ describe('đối chiếu truy vấn Supabase và D1', () => {
   it('bộ truy vấn mẫu chạy được trên D1 đủ bảng, phát hiện đúng chỗ lệch', async () => {
     const { boTruyVanMau, doiChieuTruyVan } = await import('@/lib/d1DoiChieu')
     const { D1_TABLES } = await import('@/lib/d1Spec')
-    const tao = () => { const s = new DatabaseSync(':memory:'); for (const t of Object.keys(D1_TABLES)) s.exec(d1CreateTable(t)); for (const x of d1Inserts('nhan_vien', [{ id: 'NV0001', ho_ten: 'A', trang_thai: 'Đang làm việc' }])) s.exec(x); return s }
+    const { d1ViewStmts } = await import('@/lib/d1Views')
+    const tao = () => { const s = new DatabaseSync(':memory:'); for (const t of Object.keys(D1_TABLES)) s.exec(d1CreateTable(t)); for (const v of d1ViewStmts()) s.exec(v); for (const x of d1Inserts('nhan_vien', [{ id: 'NV0001', ho_ten: 'A', trang_thai: 'Đang làm việc' }])) s.exec(x); return s }
     const a = tao(), b = tao()
     const ca = taoD1Client(d1Gia(a), { choGhi: false, auth: () => null }), cb = taoD1Client(d1Gia(b), { choGhi: false, auth: () => null })
     const giong = await doiChieuTruyVan(ca as any, cb as any)

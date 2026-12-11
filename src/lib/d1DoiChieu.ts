@@ -1,4 +1,5 @@
 import { D1_PK, D1_TABLES } from '@/lib/d1Spec'
+import { D1_VIEWS } from '@/lib/d1Views'
 
 /* Chạy cùng một bộ truy vấn trên Supabase và trên lớp D1, so kết quả. Dùng để kiểm chứng lớp D1 trước khi bật công tắc.
  * Hàm thuần: nhận hai client có cùng cách gọi from()…, không tự đọc cấu hình. */
@@ -15,7 +16,13 @@ export function boTruyVanMau(): MauTruyVan[] {
     ds.push({ ten: `${t}: 300 dòng đầu theo khóa`, chay: (c) => theoKhoa(c, t).limit(300) })
     ds.push({ ten: `${t}: đếm dòng`, chay: (c) => c.from(t).select('*', { count: 'exact', head: true }) })
   }
+  for (const v of Object.keys(D1_VIEWS)) {
+    ds.push({ ten: `${v}: 300 dòng đầu`, chay: (c) => c.from(v).select('*').order('id').limit(300) })
+    ds.push({ ten: `${v}: đếm dòng`, chay: (c) => c.from(v).select('*', { count: 'exact', head: true }) })
+  }
   ds.push(
+    { ten: 'việc quá hạn (v_cong_viec)', chay: (c) => c.from('v_cong_viec').select('id, so_ngay_con_lai, canh_bao').eq('canh_bao', 'QUÁ HẠN').order('deadline').order('id') },
+    { ten: 'vật tư dưới tồn tối thiểu (v_vat_tu)', chay: (c) => c.from('v_vat_tu').select('id, ton_hien_tai').eq('canh_bao', 'DƯỚI TỒN TỐI THIỂU').order('id') },
     { ten: 'nhân viên đang làm việc', chay: (c) => c.from('nhan_vien').select('id, ho_ten, doi_pccc').eq('trang_thai', 'Đang làm việc').order('ho_ten') },
     { ten: 'việc hằng ngày từ 01/12, mới nhất trước', chay: (c) => c.from('cong_viec_hang_ngay').select('id, ngay, trang_thai').gte('ngay', '2026-12-01').order('ngay', { ascending: false }).order('id').limit(100) },
     { ten: 'công việc tìm "tầng" (or + ilike)', chay: (c) => c.from('cong_viec').select('id').or('noi_dung.ilike.*tầng*,id.eq.CV0001').order('id') },

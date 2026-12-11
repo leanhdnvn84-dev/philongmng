@@ -1,6 +1,7 @@
 import 'server-only'
 import { getCloudflareContext } from '@opennextjs/cloudflare'
 import { supabaseAdmin } from '@/lib/supabase/admin'
+import { D1_VIEWS, d1ViewStmts } from '@/lib/d1Views'
 import { D1_LOG_TABLE, D1_PK, D1_TABLES, d1BangKhop, d1TenBangCu, d1Cols, d1CreateTable, d1Inserts, d1MissingCols, d1RowKey, d1Value } from '@/lib/d1Spec'
 
 /* Bản sao Cloudflare D1 (giai đoạn 1): Supabase vẫn là dữ liệu chính; mỗi đêm chép toàn bộ sang D1 (binding "DB").
@@ -47,6 +48,8 @@ export async function dongBoD1(db: D1Like): Promise<KetQuaD1> {
   const batDau = new Date().toISOString()
   const tables = Object.keys(D1_TABLES)
   const kq: KetQuaD1 = { so_bang: 0, so_dong: 0, chi_tiet: {}, cot_moi: {}, loi: {}, khop: 0, lech: {}, bang_cu: {} }
+  // bỏ view trước khi đổi tên/dựng lại bảng; dựng lại view ở cuối
+  await db.batch(Object.keys(D1_VIEWS).map((v) => db.prepare(`DROP VIEW IF EXISTS ${v}`)))
   // database D1 có thể đã có bảng trùng tên nhưng khác cột (tạo từ trước): cất sang tên khác rồi dựng lại đúng cấu trúc
   for (const t of tables) {
     const { results } = await db.prepare(`PRAGMA table_info(${t})`).all<{ name: string }>()
@@ -57,6 +60,7 @@ export async function dongBoD1(db: D1Like): Promise<KetQuaD1> {
     }
   }
   await db.batch([db.prepare(D1_LOG_TABLE), ...tables.map((t) => db.prepare(d1CreateTable(t)))])
+  try { await db.batch(d1ViewStmts().map((s) => db.prepare(s))) } catch (e: any) { kq.loi.view = String(e?.message ?? e).slice(0, 200) }
   for (const t of tables) {
     try {
       const rows = await docBang(t)

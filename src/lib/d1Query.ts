@@ -1,4 +1,9 @@
-import { D1_CHI_SUPABASE, D1_PK, D1_TABLES, d1Cols } from '@/lib/d1Spec'
+import { D1_CHI_SUPABASE, D1_PK, D1_TABLES, d1Cols, type D1Col } from '@/lib/d1Spec'
+import { D1_VIEWS, d1ViewSpec, lowerVN } from '@/lib/d1Views'
+
+/** cột và kiểu của một bảng hoặc view trên D1 */
+const cotCua = (t: string): D1Col[] | null =>
+  D1_TABLES[t] ? d1Cols(t) : D1_VIEWS[t] ? d1ViewSpec(t).split(' ').map((c) => { const [name, k] = c.split(':'); return { name, kind: (k ?? 't') as D1Col['kind'] } }) : null
 
 /* Lớp truy vấn trên Cloudflare D1 có cùng cách gọi với supabase-js (from().select().eq()…), để code hiện tại
  * chạy được trên cả hai nơi. Chỉ hỗ trợ đúng phần ứng dụng đang dùng. Mọi giá trị đi qua tham số (?),
@@ -58,7 +63,7 @@ function soSanh(c: string, op: string, v: unknown): W {
     case 'lt': return { sql: `${k} < ?`, params: [enc(v)] }
     case 'lte': return { sql: `${k} <= ?`, params: [enc(v)] }
     case 'like': return { sql: `${k} LIKE ? ESCAPE '\\'`, params: [String(v)] }
-    case 'ilike': return { sql: `lower(${k}) LIKE lower(?) ESCAPE '\\'`, params: [String(v)] }
+    case 'ilike': return { sql: `${lowerVN(k)} LIKE ${lowerVN('?')} ESCAPE '\\'`, params: [String(v)] }
     case 'in': return { sql: `${k} IN (SELECT value FROM json_each(?))`, params: [JSON.stringify((v as unknown[]).map(enc))] }
     case 'is':
       if (v === null || v === 'null') return { sql: `${k} IS NULL`, params: [] }
@@ -92,8 +97,7 @@ export function boLoc(s: string, noi: 'OR' | 'AND'): W {
 
 /** đổi một dòng SQLite về đúng kiểu như Supabase trả: đúng/sai, JSON */
 export function giaiMa(table: string, r: Record<string, unknown>) {
-  if (!D1_TABLES[table]) return r
-  for (const c of d1Cols(table)) {
+  for (const c of cotCua(table) ?? []) {
     if (!(c.name in r)) continue
     const v = r[c.name]
     if (c.kind === 'b' && v !== null) r[c.name] = v === 1 || v === true || v === '1'
@@ -195,7 +199,8 @@ export class D1Query<T = any> implements PromiseLike<D1Res<T>> {
       ({ data, error, count, status: error ? 400 : 200, statusText: error ? 'Bad Request' : 'OK' })
     try {
       if (this.loiSom) return tra(null, { message: this.loiSom, code: 'D1_TRUY_VAN' })
-      if (!ID.test(this.table) || !D1_TABLES[this.table]) return tra(null, { message: `Bảng ${this.table} chưa có trên D1`, code: 'D1_CHUA_CO' })
+      if (!ID.test(this.table) || !cotCua(this.table)) return tra(null, { message: `Bảng ${this.table} chưa có trên D1`, code: 'D1_CHUA_CO' })
+      if (this.op !== 'select' && D1_VIEWS[this.table]) return tra(null, { message: `${this.table} là view, chỉ đọc`, code: 'D1_TRUY_VAN' })
       if (this.op !== 'select' && !this.choGhi) return tra(null, { message: 'D1 đang ở chế độ chỉ đọc', code: 'D1_CHI_DOC' })
       if (this.op === 'select') return await this.doc(tra)
       return await this.ghi(tra)
