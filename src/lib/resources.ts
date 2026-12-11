@@ -534,6 +534,7 @@ export const RESOURCES: Resource[] = [
     fields: [
       { name: 'ten_toa_nha', label: 'Tên tòa nhà', type: 'text', required: true },
       { name: 'dia_chi_toa_nha', label: 'Địa chỉ', type: 'text' },
+      { name: 'ky_hieu', label: 'Ký hiệu (mã tầng)', type: 'text', place: 'VD: NVL — tầng mới sẽ có mã NVL-T19' },
       { name: 'hinh_anh_toa_nha', label: 'Link ảnh (https)', type: 'text', inList: false },
     ],
     optionLabel: (r) => r.ten_toa_nha,

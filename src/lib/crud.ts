@@ -92,6 +92,14 @@ export async function validate(
       if (!existing && res.key === 'cong_viec' && !data.ngay_giao) data.ngay_giao = todayVN()
       break
 
+    case 'toa_nha':
+      if ('ky_hieu' in data) {
+        // ký hiệu là phần đầu mã tầng (NVL-T19): 2–5 chữ in hoa không dấu
+        data.ky_hieu = String(data.ky_hieu ?? '').trim().toUpperCase() || null
+        if (data.ky_hieu && !/^[A-Z]{2,5}$/.test(data.ky_hieu)) return 'Ký hiệu tòa nhà gồm 2–5 chữ cái không dấu, ví dụ NVL'
+      }
+      break
+
     case 'khach_ra_vao':
       if (!existing) {
         data.ngay ??= todayVN()

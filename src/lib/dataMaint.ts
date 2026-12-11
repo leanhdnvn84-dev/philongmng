@@ -227,6 +227,22 @@ const CHECKS: Check[] = [
     },
   },
   {
+    key: 'ma_bo_dem', group: 'Liên kết giữa các bảng', title: 'Bộ đếm mã thấp hơn mã đang có', level: 'loi', mode: 'auto',
+    hint: 'Mã mới được cấp bằng bộ đếm của từng tiền tố (CV, NV, IN…). Bộ đếm thiếu hoặc thấp hơn mã lớn nhất thì lần thêm tiếp theo sẽ bị trùng mã và không lưu được. Sửa: đẩy bộ đếm lên bằng mã lớn nhất.',
+    scan: async () => {
+      const { data, error } = await dataDb().rpc('kiem_tra_bo_dem')
+      if (error) throw new Error(error.message)
+      return ((data ?? []) as any[]).map((r) => ({ id: r.tien_to, label: `${r.tien_to} · ${r.bang}`, detail: `Bộ đếm ${r.bo_dem ?? 'chưa có'}, mã lớn nhất ${r.lon_nhat}` }))
+    },
+    fix: async (c, a) => {
+      const n = (await CHECKS.find((k) => k.key === 'ma_bo_dem')!.scan(c)).length
+      const { error } = await dataDb().rpc('sync_id_sequences')
+      if (error) throw new Error(error.message)
+      await audit(a, 'bao_tri_du_lieu', 'ma_bo_dem', 'fix', { rows: n })
+      return `Đã đẩy ${n} bộ đếm lên bằng mã lớn nhất.`
+    },
+  },
+  {
     key: 'dm_thieu_thong_tin', group: 'Chuẩn hóa & trùng lặp', title: 'Danh mục còn thiếu thông tin (liên hệ, nội dung, tòa nhà, tầng)', level: 'thong_tin', mode: 'xem',
     hint: 'Bổ sung dần số điện thoại, email, mã số thuế và nội dung kiểm tra để tra cứu và gửi thông báo được đủ.',
     scan: async (c) => {

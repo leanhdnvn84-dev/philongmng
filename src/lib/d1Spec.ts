@@ -26,10 +26,10 @@ export const D1_TABLES: Record<string, string> = {
   lich_su_chuyen_thiet_bi: 'id ngay_chuyen id_thiet_bi ten_thiet_bi tu_khu_vuc den_khu_vuc tu_nguoi_dung den_nguoi_dung id_nguoi_thuc_hien ly_do ghi_chu extra:j created_at',
   de_xuat: 'id loai_de_xuat ngay_de_xuat id_nguoi_de_xuat noi_dung muc_dich_ly_do trang_thai nguoi_duyet ngay_duyet ghi_chu extra:j created_at updated_at',
   de_xuat_chi_tiet: 'id id_de_xuat id_vat_tu id_thiet_bi ten dvt so_luong:r don_gia:r thanh_tien:r nha_cung_cap muc_dich_ly_do ghi_chu extra:j created_at',
-  toa_nha: 'id ten_toa_nha dia_chi_toa_nha hinh_anh_toa_nha extra:j created_at',
+  toa_nha: 'id ten_toa_nha dia_chi_toa_nha hinh_anh_toa_nha extra:j created_at ky_hieu',
   tang: 'id id_toa_nha ten_tang ma_tang_khu_vuc dien_tich:r trang_thai_su_dung bao_gia ghi_chu extra:j created_at',
   khach_thue: 'id ten_khach_thue nguoi_lien_he dien_thoai email dia_chi ma_so_thue id_tang dien_tich:r ngay_bat_dau ngay_ket_thuc trang_thai ghi_chu extra:j created_at updated_at',
-  thue_mat_bang: 'id id_tang id_khach_thue ngay_bat_dau ngay_ket_thuc dien_tich:r gia_thue trang_thai ngay_tra ghi_chu nguoi_tao created_at updated_at',
+  thue_mat_bang: 'id id_tang id_khach_thue ngay_bat_dau ngay_ket_thuc dien_tich:r gia_thue trang_thai ngay_tra ghi_chu nguoi_tao created_at updated_at ma_hop_dong',
   khach_hang_tiem_nang: 'id ten_khach_hang nguoi_lien_he dien_thoai email id_khu_vuc_quan_tam dien_tich_quan_tam:r ngay_tiep_nhan ngay_hen_lien_he nguon_khach_hang trang_thai muc_do_tiem_nang id_nguoi_phu_trach ghi_chu extra:j created_at',
   tien_dien: 'id ky ngay_chot id_khach_thue ten_khach_thue id_tang tang ma_cong_to ten_cong_to nhom_hoa_don chi_so_cu:r chi_so_moi:r so_kwh:r don_gia:r thanh_tien:r vat:r chu_ky_thang:i trang_thai ghi_chu nguon nguoi_cap_nhat extra:j created_at updated_at',
   thanh_toan_dien: 'id ky nhom_hoa_don id_khach_thue ten_khach_thue ngay_thanh_toan so_tien:r hinh_thuc ghi_chu nguoi_ghi created_at',
@@ -48,6 +48,7 @@ export const D1_TABLES: Record<string, string> = {
   telegram_lien_ket: 'telegram_id user_id ngay_lien_ket',
   audit_logs: 'id user_id user_email table_name record_id action changes:j created_at',
   sys_id_sequence: 'prefix last_value:i',
+  doi_ma: 'bang ma_cu ma_moi ly_do created_at',
 }
 
 /** khóa chính của các bảng không dùng cột id */
@@ -55,7 +56,7 @@ export const D1_TABLES: Record<string, string> = {
 export const D1_CHI_SUPABASE = ['legacy_auth', 'dat_lai_mat_khau', 'dang_nhap_sai', 'push_dang_ky', 'telegram_ma_lien_ket', 'telegram_xac_nhan', 'hien_dien', 'sao_luu']
 
 export const D1_PK: Record<string, string[]> = {
-  cau_hinh_he_thong: ['khoa'], sys_id_sequence: ['prefix'], canh_bao_ngay: ['ma_canh_bao', 'ngay'], chat_doc: ['user_key', 'conv'], telegram_lien_ket: ['telegram_id'],
+  cau_hinh_he_thong: ['khoa'], sys_id_sequence: ['prefix'], canh_bao_ngay: ['ma_canh_bao', 'ngay'], chat_doc: ['user_key', 'conv'], telegram_lien_ket: ['telegram_id'], doi_ma: ['bang', 'ma_cu'],
 }
 
 /** cột TEXT trên D1 nhưng trên Supabase là ngày, giờ hoặc uuid: xếp theo giá trị (so từng byte là đúng với định dạng ISO), không theo bảng chữ.
@@ -66,7 +67,7 @@ export const D1_KHONG_CHU = new Set((
   'khach_ra_vao.ngay khach_ra_vao.ngay_hen khach_thue.ngay_bat_dau khach_thue.ngay_ket_thuc lich_su_chuyen_thiet_bi.ngay_chuyen nhap_xuat_kho.ngay ' +
   'nhat_ky_bao_tri.ngay_thuc_hien thanh_toan_dien.ngay_thanh_toan thiet_bi.han_bao_hanh thiet_bi.ngay_ban_giao thiet_bi.ngay_du_kien_thu_hoi ' +
   'thiet_bi.ngay_mua thiet_bi.ngay_nhap_kho thu_hoi.ngay_thu_hoi thue_mat_bang.ngay_bat_dau thue_mat_bang.ngay_ket_thuc thue_mat_bang.ngay_tra ' +
-  'tien_dien.ngay_chot v_cong_viec.deadline v_cong_viec.ngay_giao v_cong_viec.ngay_hoan_thanh v_de_xuat.ngay_de_xuat v_de_xuat.ngay_duyet ' +
+  'tien_dien.ngay_chot doi_ma.created_at v_cong_viec.deadline v_cong_viec.ngay_giao v_cong_viec.ngay_hoan_thanh v_de_xuat.ngay_de_xuat v_de_xuat.ngay_duyet ' +
   'v_khach_thue.ngay_bat_dau v_khach_thue.ngay_ket_thuc v_lich_bao_tri.ngay_goc_gan_nhat v_lich_bao_tri.ngay_ke_tiep v_nhat_ky_bao_tri.ngay_ke_tiep ' +
   'v_nhat_ky_bao_tri.ngay_thuc_hien audit_logs.created_at canh_bao_ngay.giu_luc cau_hinh_he_thong.updated_at chat_doc.doc_den ' +
   'chi_tiet_van_hanh.created_at cong_viec.created_at cong_viec.updated_at cong_viec_hang_ngay.created_at cong_viec_hang_ngay.updated_at ' +

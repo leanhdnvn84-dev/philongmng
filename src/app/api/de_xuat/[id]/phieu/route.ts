@@ -39,7 +39,8 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
     .eq('table_name', 'de_xuat').eq('record_id', params.id).eq('action', 'in_phieu')
   const { data: lastPrint } = await db.from('lich_su_in').select('lan_in').eq('id_de_xuat', params.id).order('lan_in', { ascending: false }).limit(1)
   const count = Math.max(lastPrint?.[0]?.lan_in ?? 0, auditCount ?? 0)
-  await db.from('lich_su_in').insert({ id_de_xuat: params.id, loai_de_xuat: PROPOSAL_KINDS[dx.loai_de_xuat] ?? dx.loai_de_xuat, nguoi_in: g.auth.name, lan_in: count + 1 })
+  const { error: inErr } = await db.from('lich_su_in').insert({ id_de_xuat: params.id, loai_de_xuat: PROPOSAL_KINDS[dx.loai_de_xuat] ?? dx.loai_de_xuat, nguoi_in: g.auth.name, lan_in: count + 1 })
+  if (inErr) return fail(`Không ghi được lịch sử in: ${inErr.message}`, 500)
   await audit(g.auth, 'de_xuat', params.id, 'in_phieu', { by: g.auth.name })
 
   return ok({

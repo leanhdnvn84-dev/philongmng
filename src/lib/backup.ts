@@ -1,6 +1,7 @@
 import 'server-only'
 import zlib from 'node:zlib'
 import { supabaseAdmin } from '@/lib/supabase/admin'
+import { DoiMa, doiMaCu } from '@/lib/doiMa'
 
 /** Parents first, so a restore satisfies foreign keys. `users` is saved for reference only (it is tied to Supabase Auth). */
 export const BACKUP_TABLES = [
@@ -52,14 +53,21 @@ export async function loadBackup(id: string) {
 }
 
 /** Non-destructive restore: puts the saved rows back (insert or overwrite by id). Rows created after the backup are kept. */
+async function bangDoiMa(db: ReturnType<typeof supabaseAdmin>): Promise<DoiMa> {
+  const { data } = await db.from('doi_ma').select('bang, ma_cu, ma_moi')
+  const m: DoiMa = new Map()
+  for (const r of (data ?? []) as any[]) { if (!m.has(r.bang)) m.set(r.bang, new Map()); m.get(r.bang)!.set(r.ma_cu, r.ma_moi) }
+  return m
+}
 export async function restoreBackup(id: string, only?: string[]) {
   const b = await loadBackup(id)
   if (!b) throw new Error('Không tìm thấy bản sao lưu')
   const snap = JSON.parse(zlib.gunzipSync(b.gz).toString('utf8')) as { tables: Record<string, any[]> }
   const db = supabaseAdmin(), report: Record<string, number> = {}
+  const doiMa = await bangDoiMa(db)
   for (const t of BACKUP_TABLES) {
     if (NO_RESTORE.has(t) || (only?.length && !only.includes(t))) continue
-    const rows = snap.tables[t] ?? []
+    const rows = doiMaCu(t, snap.tables[t] ?? [], doiMa)
     if (!rows.length) continue
     const { data: cols } = await db.rpc('import_table_columns', { p_table: t })
     const skip = new Set((cols ?? []).filter((c: any) => c.is_generated).map((c: any) => c.column_name))

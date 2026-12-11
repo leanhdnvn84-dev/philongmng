@@ -11,7 +11,7 @@ import { ngayVN } from '@/lib/format'
 type Building = { id: string; ten_toa_nha: string; dia_chi_toa_nha: string | null }
 type Floor = { id: string; id_toa_nha: string | null; ten_tang: string; ma_tang_khu_vuc: string | null; dien_tich: number | null; trang_thai_su_dung: string | null; bao_gia: string | null; ghi_chu: string | null }
 type Tenant = { id: string; ten_khach_thue: string; nguoi_lien_he: string | null; dien_thoai: string | null; email: string | null; dia_chi: string | null; ma_so_thue: string | null; trang_thai: string | null; ghi_chu: string | null }
-type Lease = { id: string; id_tang: string; id_khach_thue: string; ngay_bat_dau: string | null; ngay_ket_thuc: string | null; dien_tich: number | null; gia_thue: string | null; trang_thai: string; ngay_tra: string | null; ghi_chu: string | null }
+type Lease = { id: string; ma_hop_dong?: string | null; id_tang: string; id_khach_thue: string; ngay_bat_dau: string | null; ngay_ket_thuc: string | null; dien_tich: number | null; gia_thue: string | null; trang_thai: string; ngay_tra: string | null; ghi_chu: string | null }
 type Perms = { floor: boolean; floorAdd: boolean; lease: boolean; tenantAdd: boolean; admin: boolean }
 type Modal = null | { kind: 'thue'; floor: Floor } | { kind: 'tra' | 'gia_han' | 'sua_thue'; lease: Lease } | { kind: 'tang'; floor: Floor | null } | { kind: 'khach'; tenant: Tenant } | { kind: 'lich_su'; floor: Floor }
 
@@ -200,7 +200,7 @@ export default function RentalPage() {
                         </button>
                         {ls.map((l) => { const t = tenantOf.get(l.id_khach_thue), al = alertOf(l); return (
                           <button key={l.id} type="button" onClick={() => setSel({ floor: f.id, lease: l.id })} className={`mt-2 block w-full rounded-xl border px-2.5 py-2 text-left ${sel?.lease === l.id ? 'border-[#2189e6] bg-white' : 'border-navy-100 bg-navy-50'}`}>
-                            <div className="text-[13.5px] font-bold text-navy-900">{t?.ten_khach_thue ?? l.id_khach_thue}</div>
+                            <div className="text-[13.5px] font-bold text-navy-900">{t?.ten_khach_thue ?? l.id_khach_thue}{l.ma_hop_dong && <span className="ml-1.5 text-[11.5px] font-semibold text-ink-mute">{l.ma_hop_dong}</span>}</div>
                             <div className="text-[12.5px] text-ink-soft">{[t?.nguoi_lien_he, t?.dien_thoai].filter(Boolean).join(' · ') || 'Chưa có liên hệ'}</div>
                             <div className="text-[12.5px] text-ink-mute">{l.ngay_bat_dau || l.ngay_ket_thuc ? `${dmy(l.ngay_bat_dau)} → ${dmy(l.ngay_ket_thuc)}` : "Chưa nhập thời hạn hợp đồng"}{al && <b className={`ml-2 ${al.c}`}>{al.t}</b>}</div>
                           </button>) })}
@@ -217,7 +217,7 @@ export default function RentalPage() {
       {/* ── dialogs ── */}
       {modal && modal.kind !== 'khach' && modal.kind !== 'lich_su' && (
         <Sheet title={modal.kind === 'thue' ? `Cho thuê · ${modal.floor.ten_tang}` : modal.kind === 'tra' ? 'Trả mặt bằng' : modal.kind === 'gia_han' ? 'Gia hạn hợp đồng' : modal.kind === 'sua_thue' ? 'Sửa lượt thuê' : modal.kind === 'tang' && modal.floor ? `Sửa ${modal.floor.ten_tang}` : 'Thêm tầng / khu'} onClose={() => setModal(null)}>
-          {(modal.kind === 'tra' || modal.kind === 'gia_han' || modal.kind === 'sua_thue') && <p className="mb-3 text-[13.5px] text-ink-soft"><b className="text-navy-900">{tenantOf.get(modal.lease.id_khach_thue)?.ten_khach_thue}</b> · {d?.floors.find((f) => f.id === modal.lease.id_tang)?.ten_tang} · {dmy(modal.lease.ngay_bat_dau)} → {dmy(modal.lease.ngay_ket_thuc)}</p>}
+          {(modal.kind === 'tra' || modal.kind === 'gia_han' || modal.kind === 'sua_thue') && <p className="mb-3 text-[13.5px] text-ink-soft"><b className="text-navy-900">{tenantOf.get(modal.lease.id_khach_thue)?.ten_khach_thue}</b>{modal.lease.ma_hop_dong ? ` · ${modal.lease.ma_hop_dong}` : ''} · {d?.floors.find((f) => f.id === modal.lease.id_tang)?.ten_tang} · {dmy(modal.lease.ngay_bat_dau)} → {dmy(modal.lease.ngay_ket_thuc)}</p>}
           <div className="grid gap-3 sm:grid-cols-2">
             {modal.kind === 'thue' && <>
               <F label="Khách thuê" full><select className={inp} value={form.id_khach_thue ?? ''} onChange={set('id_khach_thue')}><option value="">+ Khách mới (nhập bên dưới)</option>{d?.tenants.map((t) => <option key={t.id} value={t.id}>{t.ten_khach_thue}{t.trang_thai !== ACTIVE ? ' (đã rời)' : ''}</option>)}</select></F>
@@ -266,7 +266,7 @@ export default function RentalPage() {
         <Sheet title={`Lịch sử thuê · ${modal.floor.ten_tang}`} onClose={() => setModal(null)}>
           {(() => { const ls = (d?.leases ?? []).filter((l) => l.id_tang === modal.floor.id).sort((a, b) => String(b.ngay_bat_dau ?? '').localeCompare(String(a.ngay_bat_dau ?? ''))); return ls.length ? (
             <ul className="divide-y divide-navy-100 rounded-xl border border-navy-200 text-[13.5px]">{ls.map((l) => (
-              <li key={l.id} className="flex flex-wrap items-center gap-x-3 gap-y-0.5 px-3 py-2"><b className="min-w-0 flex-1 text-navy-900">{tenantOf.get(l.id_khach_thue)?.ten_khach_thue ?? l.id_khach_thue}</b><span className="tabular-nums text-ink-soft">{dmy(l.ngay_bat_dau)} → {dmy(l.trang_thai === ACTIVE ? l.ngay_ket_thuc : l.ngay_tra)}</span><span className={l.trang_thai === ACTIVE ? 'pill-green' : 'pill bg-navy-100 text-navy-700'}>{l.trang_thai === ACTIVE ? 'Đang thuê' : 'Đã trả'}</span></li>))}</ul>
+              <li key={l.id} className="flex flex-wrap items-center gap-x-3 gap-y-0.5 px-3 py-2"><b className="min-w-0 flex-1 text-navy-900">{tenantOf.get(l.id_khach_thue)?.ten_khach_thue ?? l.id_khach_thue}{l.ma_hop_dong && <span className="ml-1.5 font-normal text-ink-mute">{l.ma_hop_dong}</span>}</b><span className="tabular-nums text-ink-soft">{dmy(l.ngay_bat_dau)} → {dmy(l.trang_thai === ACTIVE ? l.ngay_ket_thuc : l.ngay_tra)}</span><span className={l.trang_thai === ACTIVE ? 'pill-green' : 'pill bg-navy-100 text-navy-700'}>{l.trang_thai === ACTIVE ? 'Đang thuê' : 'Đã trả'}</span></li>))}</ul>
           ) : <p className="py-6 text-center text-ink-mute">Tầng này chưa có lượt thuê nào được ghi.</p> })()}
         </Sheet>
       )}
@@ -286,7 +286,7 @@ export default function RentalPage() {
           <h3 className="mb-1.5 mt-4 text-[13px] font-black uppercase text-[#c4121f]">Mặt bằng đã và đang thuê</h3>
           <ul className="divide-y divide-navy-100 rounded-xl border border-navy-200 text-[13.5px]">
             {(d?.leases ?? []).filter((l) => l.id_khach_thue === modal.tenant.id).map((l) => { const f = d?.floors.find((x) => x.id === l.id_tang), al = l.trang_thai === ACTIVE ? alertOf(l) : null; return (
-              <li key={l.id} className="flex flex-wrap items-center gap-x-3 gap-y-0.5 px-3 py-2"><b className="text-navy-900">{f?.ten_tang ?? l.id_tang}</b><span className="text-ink-mute">{buildingOf.get(f?.id_toa_nha ?? '')?.ten_toa_nha}</span>{l.dien_tich != null && <span>{num(l.dien_tich)} m²</span>}<span className="ml-auto tabular-nums text-ink-soft">{dmy(l.ngay_bat_dau)} → {dmy(l.trang_thai === ACTIVE ? l.ngay_ket_thuc : l.ngay_tra)}</span>{al && <b className={al.c}>{al.t}</b>}<span className={l.trang_thai === ACTIVE ? 'pill-green' : 'pill bg-navy-100 text-navy-700'}>{l.trang_thai === ACTIVE ? 'Đang thuê' : 'Đã trả'}</span></li>) })}
+              <li key={l.id} className="flex flex-wrap items-center gap-x-3 gap-y-0.5 px-3 py-2"><b className="text-navy-900">{f?.ten_tang ?? l.id_tang}</b>{l.ma_hop_dong && <span className="text-ink-mute">{l.ma_hop_dong}</span>}<span className="text-ink-mute">{buildingOf.get(f?.id_toa_nha ?? '')?.ten_toa_nha}</span>{l.dien_tich != null && <span>{num(l.dien_tich)} m²</span>}<span className="ml-auto tabular-nums text-ink-soft">{dmy(l.ngay_bat_dau)} → {dmy(l.trang_thai === ACTIVE ? l.ngay_ket_thuc : l.ngay_tra)}</span>{al && <b className={al.c}>{al.t}</b>}<span className={l.trang_thai === ACTIVE ? 'pill-green' : 'pill bg-navy-100 text-navy-700'}>{l.trang_thai === ACTIVE ? 'Đang thuê' : 'Đã trả'}</span></li>) })}
             {!(d?.leases ?? []).some((l) => l.id_khach_thue === modal.tenant.id) && <li className="px-3 py-4 text-center text-ink-mute">Chưa ghi nhận mặt bằng nào.</li>}
           </ul>
           <div className="mt-3 flex flex-wrap gap-2 text-[13px]"><a className="btn-secondary btn-sm" href="/tien_dien">Tiền điện và công nợ →</a><a className="btn-secondary btn-sm" href={`/khach_ra_vao?q=${encodeURIComponent(modal.tenant.ten_khach_thue)}`}>Khách ra vào →</a></div>
