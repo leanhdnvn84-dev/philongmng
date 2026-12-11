@@ -23,6 +23,7 @@ function start() {
   logoutButton($('#out'));
   const tabs = [
     ['jobs', 'Việc'],
+    ['bank', 'Tiền vào'],
     ['techs', 'Thợ'],
     ['staff', 'Nhân viên'],
     ['services', 'Dịch vụ & cài đặt'],
@@ -37,7 +38,7 @@ const busy = () => document.activeElement && document.activeElement.matches('inp
 
 function show(tab) {
   $$('.tabs button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.t === tab)));
-  ({ jobs: jobsView, techs: techsView, staff: staffView, services: servicesView, audit: auditView })[tab]();
+  ({ jobs: jobsView, bank: bankView, techs: techsView, staff: staffView, services: servicesView, audit: auditView })[tab]();
 }
 
 // ---------------- jobs ----------------
@@ -163,8 +164,9 @@ function renderJob(j) {
     j.status === 'done'
       ? `<div class="card"><h2>Thu tiền & đóng việc</h2>
       <div class="grid2"><div><label for="pa">Số tiền đã nhận</label><input id="pa" type="number" inputmode="numeric" value="${j.quote_total}"></div>
-      <div><label for="pm">Hình thức</label><select id="pm"><option value="cash">Tiền mặt</option><option value="transfer">Chuyển khoản</option></select></div></div>
+      <div><label for="pm">Hình thức</label><select id="pm"><option value="cash">Tiền mặt</option><option value="transfer" ${j.transfer_received ? 'selected' : ''}>Chuyển khoản</option></select></div></div>
       <label for="pnote">Ghi chú <small class="muted">(bắt buộc nếu khác báo giá ${vnd(j.quote_total)})</small></label><input id="pnote" maxlength="500">
+      ${j.transfers.length ? `<div class="notice ok">Chuyển khoản đã về (SePay xác nhận): <b>${vnd(j.transfer_received)}</b><ul>${j.transfers.map((t) => `<li>${vnd(t.amount)} · ${esc(t.txn_at || when(t.received_at))} · ${esc(t.content || '')}${t.note ? ' · ' + esc(t.note) : ''}</li>`).join('')}</ul></div>` : ''}
       ${j.cash_collected != null ? `<p>Thợ báo đã thu tiền mặt: <b>${vnd(j.cash_collected)}</b>. Nhận lại tiền từ thợ trước khi xác nhận.</p>` : ''}
       ${j.pay ? `<p class="notice">Nếu khách chuyển khoản: tìm trong sao kê khoản <b>${vnd(j.pay.amount)}</b> với nội dung <b>${esc(j.pay.note)}</b> vào tài khoản ${esc(j.pay.bank)} ${esc(j.pay.account)}. Chưa thấy tiền về thì chưa bấm xác nhận.</p>` : ''}
       <p></p><button class="ok" id="close">Xác nhận đã nhận tiền</button></div>`
@@ -257,6 +259,37 @@ async function newJobForm() {
 }
 svcList().catch(() => {});
 
+// ---------------- incoming transfers (SePay) ----------------
+let bankFilter = 'unmatched';
+async function bankView() {
+  const rows = await api('GET', '/office/bank?state=' + bankFilter);
+  const ST = { matched: 'Đã khớp', unmatched: 'Chưa khớp', ignored: 'Bỏ qua' };
+  $('#view').innerHTML = `<div class="card"><div class="section-title"><h2>Tiền chuyển khoản về</h2>
+    <select id="bf" style="max-width:200px">${[['unmatched', 'Chưa khớp'], ['matched', 'Đã khớp'], ['ignored', 'Bỏ qua'], ['', 'Tất cả']].map(([k, v]) => `<option value="${k}" ${k === bankFilter ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
+    <p class="muted"><small>SePay báo về mỗi khi tài khoản công ty có tiền vào. Khoản có mã việc (PLxxxxx) tự khớp. Khoản chưa khớp: gọi khách hỏi rồi gắn vào đúng việc, hoặc bỏ qua nếu không phải tiền sửa chữa.</small></p>
+    <table><thead><tr><th>Lúc</th><th>Số tiền</th><th>Nội dung</th><th>Trạng thái</th><th></th></tr></thead><tbody>
+    ${rows
+      .map(
+        (t) => `<tr data-id="${t.id}"><td>${esc(t.txn_at || when(t.received_at))}</td><td><b>${vnd(t.amount)}</b></td><td>${esc(t.content || '')}<br><small class="muted">${esc(t.reference || '')}${t.note ? ' · ' + esc(t.note) : ''}</small></td>
+      <td>${ST[t.state]}${t.job_code ? ' · ' + esc(t.job_code) : ''}</td>
+      <td>${t.state === 'unmatched' ? `<div class="row"><input class="bc" placeholder="Mã việc, vd PL-00012" style="min-width:140px"><input class="bn" placeholder="Lý do / ai xác nhận"><button class="ghost ba">Gắn</button><button class="ghost bi">Bỏ qua</button></div>` : ''}</td></tr>`
+      )
+      .join('') || '<tr><td colspan="5" class="muted">Không có khoản nào.</td></tr>'}</tbody></table></div>`;
+  $('#bf').onchange = () => ((bankFilter = $('#bf').value), bankView());
+  $$('#view tr[data-id]').forEach((tr) => {
+    const go = (btn, what, body) =>
+      act(btn, async () => {
+        await api('POST', `/office/bank/${tr.dataset.id}/${what}`, body);
+        toast('Đã lưu');
+        bankView();
+      });
+    const a = tr.querySelector('.ba'),
+      i = tr.querySelector('.bi');
+    if (a) a.onclick = () => go(a, 'attach', { code: tr.querySelector('.bc').value, note: tr.querySelector('.bn').value });
+    if (i) i.onclick = () => go(i, 'ignore', { note: tr.querySelector('.bn').value });
+  });
+}
+
 // ---------------- technicians ----------------
 async function techsView() {
   const ts = await api('GET', '/office/techs');
@@ -336,7 +369,9 @@ async function servicesView() {
     <label for="bb">Ngân hàng</label><select id="bb" ${owner ? '' : 'disabled'}><option value="">— Không dùng QR —</option>${Object.entries(st.banks).map(([bin, name]) => `<option value="${bin}" ${bin === st.bank_bin ? 'selected' : ''}>${esc(name)} (${bin})</option>`).join('')}${st.bank_bin && !st.banks[st.bank_bin] ? `<option value="${esc(st.bank_bin)}" selected>${esc(st.bank_bin)}</option>` : ''}</select>
     <div class="grid2"><div><label for="ba">Số tài khoản</label><input id="ba" inputmode="numeric" value="${esc(st.bank_account || '')}" ${owner ? '' : 'disabled'}></div>
     <div><label for="bh">Chủ tài khoản (không dấu)</label><input id="bh" value="${esc(st.bank_holder || '')}" ${owner ? '' : 'disabled'}></div></div>
-    ${owner ? '<p></p><button id="bsave">Lưu tài khoản</button>' : ''}</div>`;
+    ${owner ? '<p></p><button id="bsave">Lưu tài khoản</button>' : ''}
+    <h3 style="margin-top:16px">Tự động đối soát qua SePay: ${st.bank_feed ? '<span class="pill q-approved">đang bật</span>' : '<span class="pill">chưa bật</span>'}</h3>
+    <p class="muted"><small>${st.bank_feed ? 'Trong SePay, webhook trỏ về' : 'Cách bật: tạo webhook trong SePay (sự kiện "Có tiền vào", xác thực API Key) trỏ về'} <code>${esc(location.origin)}/api/bank/sepay</code>${st.bank_feed ? '.' : ', rồi khai báo cùng khoá đó làm secret SEPAY_API_KEY trên Cloudflare. Nên đặt tiền tố mã thanh toán là PL.'}</small></p></div>`;
   if ($('#bsave'))
     $('#bsave').onclick = () =>
       act($('#bsave'), async () => {

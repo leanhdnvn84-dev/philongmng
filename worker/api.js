@@ -1,5 +1,6 @@
 // API router: /api/<area>/...  Every handler throws RuleError for broken rules; turned into JSON here.
 import { authRoute } from './auth.js';
+import { sepayWebhook } from './bank.js';
 import { publicRoute } from './jobs.js';
 import { RuleError, fail, json } from './lib.js';
 import { officeRoute } from './office.js';
@@ -9,6 +10,7 @@ export async function handleApi(request, env) {
   const url = new URL(request.url);
   const parts = url.pathname.replace(/^\/api\/?/, '').split('/').filter(Boolean);
   try {
+    if (request.method === 'POST' && url.pathname === '/api/bank/sepay') return await sepayWebhook(request, env);
     // state-changing calls from a browser must come from this site (cookies are SameSite=Strict as well)
     if (request.method !== 'GET') {
       const origin = request.headers.get('origin');

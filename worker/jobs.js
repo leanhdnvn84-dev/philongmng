@@ -1,6 +1,7 @@
 // Job rules shared by the customer link, the office and the technician app.
 import { tellOffice, jobLine } from './notify.js';
 import { BANKS, transferNote, vietqrPayload } from './vietqr.js';
+import { transferReceived } from './bank.js';
 import {
   coord,
   event,
@@ -205,14 +206,16 @@ export async function photoResponse(env, jobId, photoId, kinds = null) {
 }
 
 // ---------- bank transfer (VietQR) ----------
-// What is still owed by transfer: quote total minus cash the technician says they took. null = nothing to show.
-export async function paymentInfo(env, job) {
+// What is still owed by transfer: quote total minus cash the technician says they took and transfers already
+// received. null = nothing to show.
+export async function paymentInfo(env, job, received = null) {
   if (!['in_progress', 'done'].includes(job.status) || job.quote_state !== 'approved') return null;
   const st = Object.fromEntries(
     (await queryAll(env, `select k, v from settings where k in ('bank_bin','bank_account','bank_holder')`)).map((r) => [r.k, r.v])
   );
   if (!st.bank_bin || !st.bank_account) return null;
-  const amount = job.quote_total - (job.cash_collected || 0);
+  if (received === null) received = await transferReceived(env, job.id);
+  const amount = job.quote_total - (job.cash_collected || 0) - received;
   if (amount <= 0) return null;
   const note = transferNote(job.code);
   return {
@@ -227,7 +230,7 @@ export async function paymentInfo(env, job) {
 
 // ---------- views ----------
 export async function jobDetail(env, job) {
-  const [items, materials, photos, events, offers, tech, service] = await Promise.all([
+  const [items, materials, photos, events, offers, tech, service, transfers] = await Promise.all([
     queryAll(env, `select * from quote_items where job_id = ? order by sort`, job.id),
     queryAll(env, `select * from materials_used where job_id = ? order by id`, job.id),
     queryAll(env, `select id, kind, created_at from photos where job_id = ? order by id`, job.id),
@@ -238,10 +241,15 @@ export async function jobDetail(env, job) {
       job.id
     ),
     job.tech_id ? queryOne(env, `select id, name, phone, last_lat, last_lng, last_seen_at from staff where id = ?`, job.tech_id) : null,
-    job.service_id ? queryOne(env, `select * from services where id = ?`, job.service_id) : null
+    job.service_id ? queryOne(env, `select * from services where id = ?`, job.service_id) : null,
+    queryAll(env, `select id, amount, content, reference, txn_at, received_at, note from bank_txns where job_id = ? and state = 'matched' order by id`, job.id)
   ]);
   const { token_hash, ...j } = job;
-  return { ...j, items, materials, photos, events, offers, tech, service, pay: await paymentInfo(env, job) };
+  const transfer_received = transfers.reduce((s, t) => s + t.amount, 0);
+  return {
+    ...j, items, materials, photos, events, offers, tech, service, transfers, transfer_received,
+    pay: await paymentInfo(env, job, transfer_received)
+  };
 }
 export async function customerView(env, job) {
   const d = await jobDetail(env, job);
@@ -268,6 +276,7 @@ export async function customerView(env, job) {
     warranty_until: d.warranty_until,
     paid_amount: d.paid_amount,
     pay: d.status === 'done' ? d.pay : null,
+    transfer_received: d.transfer_received,
     cancel_reason: d.cancel_reason,
     can_cancel: ['new', 'assigned'].includes(d.status),
     can_claim_warranty: ['done', 'closed'].includes(d.status) && !!d.warranty_until && d.warranty_until >= now()

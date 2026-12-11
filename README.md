@@ -22,7 +22,9 @@ Chạy trên Cloudflare (Worker + D1 + R2), cùng kiểu với app camnow. Bản
 6. Thợ chỉ **hoàn thành** được khi có ảnh sau và chữ ký của khách. Ngày hết bảo hành lấy theo dịch vụ.
 7. Khách trả tiền mặt cho thợ (thợ ghi số tiền) hoặc quét mã **VietQR** (trên trang theo dõi hoặc máy của thợ).
    Mã điền sẵn tài khoản công ty, số tiền còn lại và nội dung là mã việc (ví dụ `PL00012`).
-   Mã QR **không** xác nhận tiền đã về: văn phòng xem sao kê, thấy đúng khoản đó rồi mới bấm "Xác nhận đã nhận tiền".
+   Mã QR **không** xác nhận tiền đã về. Khi bật SePay, mỗi khoản tiền vào tài khoản công ty được báo về hệ thống:
+   khoản có mã việc tự khớp vào việc, khoản không có mã nằm ở tab **Tiền vào** để văn phòng gắn tay (bắt buộc ghi lý do).
+   Văn phòng vẫn là người bấm "Xác nhận đã nhận tiền"; khi SePay bật, chọn "chuyển khoản" mà tiền chưa về đủ thì phải ghi lý do.
    Nếu số tiền khác báo giá thì bắt buộc ghi lý do.
 8. Trong hạn bảo hành, khách bấm "Báo lỗi bảo hành": tạo việc mới, giá 0 đ. Nếu lỗi không thuộc bảo hành thì văn phòng gửi báo giá mới.
 
@@ -30,6 +32,15 @@ Chạy trên Cloudflare (Worker + D1 + R2), cùng kiểu với app camnow. Bản
 Chủ cài trong Văn phòng → Dịch vụ & cài đặt: ngân hàng, số tài khoản, tên chủ tài khoản.
 Mỗi lần đổi đều ghi nhật ký và báo vào nhóm Telegram văn phòng (chống bị đổi tài khoản để chiếm tiền).
 Mã QR được vẽ ngay trên máy người xem (`public/vendor/qrcode.js`, giấy phép MIT), không gửi dữ liệu ra dịch vụ ngoài.
+
+## Tự động đối soát chuyển khoản (SePay)
+1. Đăng ký SePay, liên kết tài khoản ngân hàng nhận tiền của công ty (đúng tài khoản đã cài ở trên).
+2. Trong SePay → Webhooks: sự kiện "Có tiền vào", URL `https://<tên-miền>/api/bank/sepay`, xác thực **API Key**,
+   tiền tố mã thanh toán `PL`. Tạo một khoá dài ngẫu nhiên.
+3. `npx wrangler secret put SEPAY_API_KEY` với đúng khoá đó.
+4. Dùng nút "Gửi thử" trong SePay, rồi chuyển thử 2.000 đ với nội dung là mã một việc để kiểm tra.
+Hệ thống chống ghi trùng khi SePay gửi lại, bỏ qua tiền ra, đánh dấu chưa khớp nếu tiền vào tài khoản khác, việc đã huỷ
+(cần hoàn tiền) hoặc không có mã việc, và báo Telegram nếu khách trả vào việc đã đóng (có thể trả hai lần).
 
 ## Chạy thử trên máy
 ```bash
@@ -52,5 +63,5 @@ curl -X POST localhost:8787/api/auth/setup -H 'content-type: application/json' \
 5. `npm run deploy` (chạy migration rồi deploy), sau đó gọi `/api/auth/setup` như trên để tạo tài khoản chủ.
 
 ## Chưa có trong bản này
-Tự động xác nhận chuyển khoản (cần dịch vụ đọc sao kê như SePay/Casso/PayOS), app Android chạy ngầm, bản đồ trực tiếp, hợp đồng bảo trì định kỳ, kho vật tư, hoá đơn VAT, gửi SMS/Zalo tự động.
+Tự đóng việc khi đủ tiền (hiện vẫn cần người bấm), hoàn tiền, app Android chạy ngầm, bản đồ trực tiếp, hợp đồng bảo trì định kỳ, kho vật tư, hoá đơn VAT, gửi SMS/Zalo tự động.
 Thiết kế dữ liệu quản lý toà nhà (bản Next.js cũ) giữ ở `docs/legacy/` để tham khảo.

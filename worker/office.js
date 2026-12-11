@@ -15,6 +15,7 @@ import {
   sendQuote
 } from './jobs.js';
 import { tellOffice } from './notify.js';
+import { bankOfficeRoute, transferReceived } from './bank.js';
 import { BANKS, validAccount, validBin } from './vietqr.js';
 import {
   audit,
@@ -38,6 +39,7 @@ import {
 const STATUSES = ['new', 'assigned', 'in_progress', 'done', 'closed', 'cancelled'];
 
 export async function officeRoute(request, env, parts) {
+  if (parts[1] === 'bank') return bankOfficeRoute(request, env, parts);
   const me = await staffAuth(request, env, ['owner', 'office']);
   const actor = actorOf(me),
     m = request.method,
@@ -137,6 +139,11 @@ export async function officeRoute(request, env, parts) {
       const method = ['cash', 'transfer'].includes(b.method) ? b.method : rule('bad_method', 400);
       const note = text(b.note, 500);
       if (amount !== job.quote_total && !note) rule('note_required_for_difference', 400);
+      // with the bank feed on, a transfer is proven by the feed: closing without it needs a written reason
+      if (method === 'transfer' && env.SEPAY_API_KEY && !note) {
+        const got = await transferReceived(env, job.id);
+        if (got < amount - (job.cash_collected || 0)) rule('transfer_not_received', 409, { received: got });
+      }
       const t = now();
       const r = await exec(
         env,
@@ -274,7 +281,11 @@ export async function officeRoute(request, env, parts) {
 
   if (area === 'settings') {
     if (m === 'GET')
-      return json({ ...Object.fromEntries((await queryAll(env, `select k, v from settings`)).map((r) => [r.k, r.v])), banks: BANKS });
+      return json({
+        ...Object.fromEntries((await queryAll(env, `select k, v from settings`)).map((r) => [r.k, r.v])),
+        banks: BANKS,
+        bank_feed: !!env.SEPAY_API_KEY
+      });
     ownerOnly();
     const b = await readJson(request);
     if (b.offer_minutes !== undefined) {

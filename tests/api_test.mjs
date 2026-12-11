@@ -3,6 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { readFileSync, readdirSync } from 'node:fs';
 import { handleApi } from '../worker/api.js';
 import { crc16, transferNote, vietqrPayload } from '../worker/vietqr.js';
+import { jobCodeIn } from '../worker/bank.js';
 
 const sqldb = new DatabaseSync(':memory:');
 sqldb.exec('PRAGMA foreign_keys = ON;');
@@ -62,10 +63,11 @@ globalThis.fetch = async (url, opts) => {
   }
   throw new Error('unexpected outbound ' + url);
 };
-const env = { DB, PHOTOS, SETUP_KEY: 'setup-secret', TELEGRAM_BOT_TOKEN: 't', TELEGRAM_CHAT_ID: '1' };
+const env = { DB, PHOTOS, SEPAY_API_KEY: 'sepay-test-key', SETUP_KEY: 'setup-secret', TELEGRAM_BOT_TOKEN: 't', TELEGRAM_CHAT_ID: '1' };
 
-const call = async (method, path, { body, cookie, raw, type, origin } = {}) => {
+const call = async (method, path, { body, cookie, raw, type, origin, auth } = {}) => {
   const headers = {};
+  if (auth) headers.authorization = auth;
   if (cookie) headers.cookie = 'pl_staff=' + cookie;
   if (origin) headers.origin = origin;
   if (raw) headers['content-type'] = type || 'image/jpeg';
@@ -264,6 +266,42 @@ sqldb.prepare(`update jobs set cash_collected = 140000 where id = ?`).run(jobId)
 r = await call('GET', `/api/c/${tok}`);
 check('customer gets QR for the rest', r.data.pay && r.data.pay.amount === 500000 && r.data.pay.note === 'PL00001' && r.data.pay.bank === 'Vietcombank', r.data.pay);
 check('QR payload carries amount and note', r.data.pay.payload.includes('5406500000') && r.data.pay.payload.includes('0807PL00001') && r.data.pay.payload.endsWith(crc16(r.data.pay.payload.slice(0, -4))));
+
+// ---------- SePay bank feed ----------
+const sepay = (b, auth = 'Apikey sepay-test-key') =>
+  call('POST', '/api/bank/sepay', { auth, body: { gateway: 'Vietcombank', transactionDate: '2026-12-11 10:00:00', accountNumber: '0123456789', subAccount: '', code: null, transferType: 'in', description: '', accumulated: 0, referenceCode: 'FT1', ...b } });
+const txns = () => sqldb.prepare(`select count(*) n from bank_txns`).get().n;
+r = await sepay({ id: 1001, content: 'PL00001 chuyen tien', transferAmount: 300000 }, '');
+check('webhook without key refused', r.status === 401);
+r = await sepay({ id: 1001, content: 'PL00001 chuyen tien', transferAmount: 300000 }, 'Apikey wrong');
+check('webhook with wrong key refused', r.status === 401 && txns() === 0);
+tg.length = 0;
+r = await sepay({ id: 1001, content: 'PL00001 chuyen tien', transferAmount: 300000 });
+check('matched transfer answers success', r.status === 200 && r.data.success === true);
+check('alert says money arrived', tg.length === 1 && tg[0].includes('PL-00001') && tg[0].includes('300.000'));
+r = await sepay({ id: 1001, content: 'PL00001 chuyen tien', transferAmount: 300000 });
+check('same transaction twice stored once', r.data.success && txns() === 1 && tg.length === 1);
+r = await call('GET', `/api/c/${tok}`);
+check('customer sees transfer and the rest to pay', r.data.transfer_received === 300000 && r.data.pay.amount === 200000);
+r = await call('POST', `/api/office/jobs/${jobId}/close`, { cookie: office, body: { amount: 640000, method: 'transfer' } });
+check('closing as transfer before the money is in refused', r.status === 409 && r.data.error === 'transfer_not_received');
+r = await sepay({ id: 1002, content: 'chuyen tien sua may lanh', transferAmount: 200000 });
+const unmatched = sqldb.prepare(`select * from bank_txns where provider_id = '1002'`).get();
+check('transfer without job code kept as unmatched', unmatched.state === 'unmatched' && unmatched.job_id === null);
+r = await call('POST', `/api/office/bank/${unmatched.id}/ignore`, { cookie: office, body: {} });
+check('ignoring needs a reason', r.status === 400);
+r = await call('POST', `/api/office/bank/${unmatched.id}/attach`, { cookie: office, body: { code: 'pl00001', note: 'Khách ghi thiếu mã, đã gọi xác nhận' } });
+check('office attaches unmatched transfer', r.status === 200);
+r = await call('GET', `/api/office/jobs/${jobId}`, { cookie: office });
+check('job shows both transfers, nothing left to pay', r.data.transfer_received === 500000 && r.data.transfers.length === 2 && r.data.pay === null);
+r = await sepay({ id: 1003, content: 'PL00001', transferAmount: 1000, accountNumber: '999999' });
+check('transfer into another account not matched', sqldb.prepare(`select state from bank_txns where provider_id = '1003'`).get().state === 'unmatched');
+r = await sepay({ id: 1004, content: 'PL00001', transferAmount: 1000, transferType: 'out' });
+check('money going out not stored', r.data.success && !sqldb.prepare(`select id from bank_txns where provider_id = '1004'`).get());
+r = await call('GET', '/api/office/bank?state=unmatched', { cookie: office });
+check('office lists unmatched transfers', r.status === 200 && r.data.length === 1);
+r = await call('GET', '/api/office/bank', { cookie: techA });
+check('tech cannot see bank feed', r.status === 403);
 sqldb.prepare(`update jobs set cash_collected = 640000 where id = ?`).run(jobId);
 
 // ---------- payment ----------
@@ -278,6 +316,9 @@ r = await call('POST', `/api/office/jobs/${jobId}/close`, { cookie: office, body
 check('close', r.status === 200 && r.data.status === 'closed' && r.data.paid_amount === 640000);
 r = await call('POST', `/api/tech/jobs/${jobId}/materials`, { cookie: techA, body: { name: 'x', qty: 1 } });
 check('closed job is read-only for tech', r.status === 409);
+tg.length = 0;
+r = await sepay({ id: 1005, content: 'PL00001', transferAmount: 640000 });
+check('transfer after close flagged as possible double payment', tg[0] && tg[0].includes('trả hai lần'));
 
 // ---------- warranty ----------
 r = await call('POST', `/api/c/${tok}/warranty`, { body: { description: 'Lại chảy nước' } });
@@ -312,6 +353,8 @@ check('audit has close', r.status === 200 && r.data.some((a) => a.action === 'cl
 r = await call('PATCH', `/api/office/staff/${techAId}`, { cookie: owner, body: { is_active: false } });
 r = await call('GET', '/api/tech/home', { cookie: techA });
 check('deactivated tech signed out', r.status === 401);
+
+check('job code found in messy notes', jobCodeIn('NGUYEN VAN A CK pl 12 sua dien') === 'PL-00012' && jobCodeIn('PL-00007') === 'PL-00007' && jobCodeIn('tien dien') === null);
 
 // ---------- VietQR encoding ----------
 check('CRC-16/CCITT-FALSE check value', crc16('123456789') === '29B1');

@@ -9,5 +9,5 @@ Field-service app for Phi Long (repairs for outside customers). Read `README.md`
   A job is paid only when office/owner closes it.
 - Migrations are additive (`db/migrations/NNN_*.sql`); tests load every file in that folder in order.
 - Every API change needs a test in `tests/api_test.mjs`; run `npm test` before committing.
-- Never put secrets in code or git (`SETUP_KEY`, `TELEGRAM_*` are Worker secrets; `.dev.vars` is git-ignored).
+- Never put secrets in code or git (`SETUP_KEY`, `TELEGRAM_*`, `SEPAY_API_KEY` are Worker secrets; `.dev.vars` is git-ignored).
 - No shared database with camnow.

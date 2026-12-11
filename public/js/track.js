@@ -49,6 +49,7 @@ function render(j) {
       j.status === 'done' || j.status === 'closed'
         ? `<div class="card"><h2>Hoàn thành</h2>
            <p>Xong lúc ${when(j.done_at)}, người ký nhận: <b>${esc(j.signed_name || '')}</b>.</p>
+           ${j.transfer_received && j.status !== 'closed' ? `<p class="notice ok">Phi Long đã nhận chuyển khoản <b>${vnd(j.transfer_received)}</b>.</p>` : ''}
            ${j.status === 'closed' ? `<p>Đã thanh toán: <b>${vnd(j.paid_amount)}</b></p>` : `<p>Số tiền theo báo giá: <b>${vnd(j.quote_total)}</b></p>${payBox(j.pay, j.pay && j.pay.amount < j.quote_total ? 'Phần còn lại: chuyển khoản' : 'Thanh toán bằng chuyển khoản')}`}
            ${j.warranty_until ? `<p class="notice ok">Bảo hành đến hết ngày <b>${day(j.warranty_until)}</b>.</p>` : ''}
            ${j.can_claim_warranty ? warrantyForm() : ''}</div>`
