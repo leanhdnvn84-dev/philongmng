@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Phi Long · Khởi tạo</title>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <header class="bar"><div class="logo">PHI <span>LONG</span> · Khởi tạo</div></header>
+  <main>
+    <form class="card" id="f" style="max-width:460px;margin:30px auto">
+      <h1>Tạo tài khoản chủ</h1>
+      <p class="muted">Chỉ dùng được một lần, khi hệ thống chưa có nhân viên nào. Sau đó trang này tự khoá.</p>
+      <label for="k">Mã khởi tạo (SETUP_KEY)</label><input id="k" required autocomplete="off">
+      <label for="n">Tên chủ</label><input id="n" required>
+      <label for="p">Số điện thoại (dùng để đăng nhập)</label><input id="p" inputmode="tel" required autocomplete="username">
+      <label for="w">Mật khẩu (ít nhất 8 ký tự)</label><input id="w" type="password" required autocomplete="new-password">
+      <label for="w2">Nhập lại mật khẩu</label><input id="w2" type="password" required autocomplete="new-password">
+      <p></p><button class="big" id="b">Tạo tài khoản</button>
+    </form>
+  </main>
+  <script type="module">
+    import { $, act, api, toast } from '/js/common.js';
+    $('#f').onsubmit = (e) => {
+      e.preventDefault();
+      act($('#b'), async () => {
+        if ($('#w').value !== $('#w2').value) return toast('Hai mật khẩu không khớp', true);
+        try {
+          await api('POST', '/auth/setup', { key: $('#k').value.trim(), name: $('#n').value, phone: $('#p').value, password: $('#w').value });
+        } catch (err) {
+          if (err.message === 'already_set_up') return toast('Hệ thống đã có tài khoản chủ. Vào /van-phong để đăng nhập.', true);
+          if (err.message === 'forbidden') return toast('Sai mã khởi tạo.', true);
+          throw err;
+        }
+        location.href = '/van-phong';
+      });
+    };
+  </script>
+</body>
+</html>

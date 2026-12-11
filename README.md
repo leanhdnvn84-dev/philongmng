@@ -66,12 +66,15 @@ curl -X POST localhost:8787/api/auth/setup -H 'content-type: application/json' \
 ## Kiểm thử
 `npm test` chạy bộ kiểm thử API trên SQLite trong bộ nhớ (cần Node 22 trở lên) và kiểm tra cú pháp JS của trình duyệt.
 
-## Đưa lên Cloudflare (chủ làm một lần)
-1. `npx wrangler login`
-2. `npx wrangler d1 create philong`, rồi chép `database_id` vào `wrangler.toml`.
-3. `npx wrangler r2 bucket create philong-photos`
-4. Khai báo secret: `npx wrangler secret put SETUP_KEY`. Muốn nhận báo qua Telegram thì thêm `TELEGRAM_BOT_TOKEN` và `TELEGRAM_CHAT_ID` (id nhóm văn phòng).
-5. `npm run deploy` (chạy migration rồi deploy), sau đó gọi `/api/auth/setup` như trên để tạo tài khoản chủ.
+## Đưa lên Cloudflare
+`bash scripts/deploy.sh` làm hết, chạy lại nhiều lần không sao: chạy kiểm thử, tạo cơ sở dữ liệu D1 `philong` và kho ảnh
+R2 `philong-photos` nếu chưa có, chạy migration, deploy, và tạo `SETUP_KEY` (in ra một lần).
+Cần khoá Cloudflare API (quyền Workers Scripts, D1, Workers R2 Storage: Edit; Account Settings: Read) trong
+`CLOUDFLARE_API_TOKEN`. Nếu khoá có nhiều tài khoản thì đặt thêm `CLOUDFLARE_ACCOUNT_ID`.
+R2 phải được bật trong tài khoản Cloudflare (Dashboard → R2, lần đầu Cloudflare đòi thẻ thanh toán dù dùng gói miễn phí).
+
+Sau khi deploy: mở `/khoi-tao`, nhập `SETUP_KEY` để tạo tài khoản chủ (chỉ được một lần), rồi vào `/van-phong`.
+Tuỳ chọn: `npx wrangler secret put TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `SEPAY_API_KEY`.
 
 ## Chưa có trong bản này
 Tự đóng việc khi đủ tiền (hiện vẫn cần người bấm), hoàn tiền, nhắc khách gia hạn hợp đồng, báo cáo doanh thu, app Android chạy ngầm, bản đồ trực tiếp, hợp đồng bảo trì định kỳ, kho vật tư, hoá đơn VAT, gửi SMS/Zalo tự động.
