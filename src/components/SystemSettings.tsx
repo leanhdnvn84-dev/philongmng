@@ -99,7 +99,7 @@ function BanSaoD1() {
       } else setMsg({ ok: false, text: j?.error || 'Không chép được' })
     } catch { setMsg({ ok: false, text: 'Mất kết nối' }) } finally { setBusy(false) }
   }
-  const [dc, setDc] = useState<{ tong: number; khop: number; lech: { ten: string; chi_tiet: string }[] } | null>(null)
+  const [dc, setDc] = useState<{ tong: number; khop: number; lech: { ten: string; chi_tiet: string }[]; moc?: string | null } | null>(null)
   async function doiChieu() {
     setBusy(true); setMsg(null); setDc(null)
     try {
@@ -127,6 +127,7 @@ function BanSaoD1() {
       {cotMoi.length > 0 && <p className="mt-1 text-[12px] text-ink-soft">Cột mới chưa chép: {cotMoi.map(([t, c]) => `${t}: ${c.join(', ')}`).join('; ')}</p>}
       {dc && <div className={`mt-2 rounded-lg border px-2.5 py-1.5 text-[12.5px] ${dc.lech.length ? 'border-amber-200 bg-amber-50 text-amber-900' : 'border-green-200 bg-green-50 text-green-800'}`}>
         <p className="font-semibold">Truy vấn trên D1 cho kết quả giống Supabase: {dc.khop}/{dc.tong}</p>
+        {dc.moc && <p className="text-[12px] opacity-80">Bảng có giờ tạo: chỉ so dữ liệu tạo trước lần chép lúc {new Date(dc.moc).toLocaleString('vi-VN')}. Dữ liệu sửa sau lần chép vẫn có thể lệch, bấm Chép ngay rồi thử lại.</p>}
         {dc.lech.map((x) => <p key={x.ten} className="mt-0.5 break-words"><b>{x.ten}</b>: {x.chi_tiet}</p>)}
       </div>}
       {msg && <p role="status" className={`mt-2 rounded-lg border px-2.5 py-1.5 text-[12.5px] font-semibold ${msg.ok ? 'border-green-200 bg-green-50 text-green-800' : 'border-red-200 bg-red-50 text-red-800'}`}>{msg.text}</p>}

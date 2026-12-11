@@ -1,4 +1,4 @@
-import { D1_PK, D1_TABLES } from '@/lib/d1Spec'
+import { D1_PK, D1_TABLES, d1Cols } from '@/lib/d1Spec'
 import { D1_VIEWS } from '@/lib/d1Views'
 
 /* Chạy cùng một bộ truy vấn trên Supabase và trên lớp D1, so kết quả. Dùng để kiểm chứng lớp D1 trước khi bật công tắc.
@@ -8,13 +8,15 @@ type Client = { from(t: string): any }
 export interface MauTruyVan { ten: string; chay: (c: Client) => PromiseLike<{ data: unknown; error: { message: string } | null; count?: number | null }> }
 
 const pk = (t: string) => D1_PK[t] ?? ['id']
-const theoKhoa = (c: Client, t: string) => pk(t).reduce((q, k) => q.order(k), c.from(t).select('*'))
+const theoKhoa = (q: any, t: string) => pk(t).reduce((a, k) => a.order(k), q)
+/** bảng có created_at: chỉ so các dòng tạo trước lần chép, vì dòng mới sau đó (nhật ký, tin nhắn…) chắc chắn chưa có trên D1 */
+const truocMoc = (q: any, t: string, moc?: string) => (moc && d1Cols(t).some((c) => c.name === 'created_at') ? q.lte('created_at', moc) : q)
 
-export function boTruyVanMau(): MauTruyVan[] {
+export function boTruyVanMau(moc?: string): MauTruyVan[] {
   const ds: MauTruyVan[] = []
   for (const t of Object.keys(D1_TABLES)) {
-    ds.push({ ten: `${t}: 300 dòng đầu theo khóa`, chay: (c) => theoKhoa(c, t).limit(300) })
-    ds.push({ ten: `${t}: đếm dòng`, chay: (c) => c.from(t).select('*', { count: 'exact', head: true }) })
+    ds.push({ ten: `${t}: 300 dòng đầu theo khóa`, chay: (c) => theoKhoa(truocMoc(c.from(t).select('*'), t, moc), t).limit(300) })
+    ds.push({ ten: `${t}: đếm dòng`, chay: (c) => truocMoc(c.from(t).select('*', { count: 'exact', head: true }), t, moc) })
   }
   for (const v of Object.keys(D1_VIEWS)) {
     ds.push({ ten: `${v}: 300 dòng đầu`, chay: (c) => c.from(v).select('*').order('id').limit(300) })
@@ -43,10 +45,10 @@ export function chuan(v: unknown): string {
   return JSON.stringify(v ?? null)
 }
 
-export interface KetQuaDoiChieu { tong: number; khop: number; lech: { ten: string; chi_tiet: string }[] }
+export interface KetQuaDoiChieu { tong: number; khop: number; lech: { ten: string; chi_tiet: string }[]; moc?: string | null }
 
-export async function doiChieuTruyVan(goc: Client, d1: Client, ds = boTruyVanMau()): Promise<KetQuaDoiChieu> {
-  const kq: KetQuaDoiChieu = { tong: ds.length, khop: 0, lech: [] }
+export async function doiChieuTruyVan(goc: Client, d1: Client, moc?: string | null, ds = boTruyVanMau(moc ?? undefined)): Promise<KetQuaDoiChieu> {
+  const kq: KetQuaDoiChieu = { tong: ds.length, khop: 0, lech: [], moc: moc ?? null }
   // chạy từng nhóm 6 truy vấn song song cho nhanh mà không dồn quá nhiều kết nối
   const nhom: MauTruyVan[][] = []
   for (let i = 0; i < ds.length; i += 6) nhom.push(ds.slice(i, i + 6))

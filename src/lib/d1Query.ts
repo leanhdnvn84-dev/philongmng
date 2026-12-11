@@ -1,5 +1,5 @@
 import { D1_CHI_SUPABASE, D1_PK, D1_TABLES, d1Cols, type D1Col } from '@/lib/d1Spec'
-import { D1_VIEWS, d1ViewSpec, lowerVN } from '@/lib/d1Views'
+import { D1_VIEWS, d1ViewSpec, khoaXep, lowerVN } from '@/lib/d1Views'
 
 /** cột và kiểu của một bảng hoặc view trên D1 */
 const cotCua = (t: string): D1Col[] | null =>
@@ -173,11 +173,13 @@ export class D1Query<T = any> implements PromiseLike<D1Res<T>> {
   or(s: string) { return this.them(() => boLoc(s, 'OR')) }
   match(o: Record<string, unknown>) { for (const [k, v] of Object.entries(o)) this.eq(k, v); return this }
 
-  /** Postgres: tăng dần thì NULL ở cuối, giảm dần thì NULL ở đầu; SQLite ngược lại nên ghi rõ */
+  /** Postgres: tăng dần thì NULL ở cuối, giảm dần thì NULL ở đầu; SQLite ngược lại nên ghi rõ.
+   *  Cột chữ xếp theo khóa giống collation của Supabase (khoaXep), trùng khóa thì so nguyên văn. */
   order(c: string, o?: { ascending?: boolean; nullsFirst?: boolean }) {
     try {
-      const k = col(c), tang = o?.ascending ?? true, nullDau = o?.nullsFirst ?? !tang
-      this.sapXep.push(`(${k} IS NULL) ${nullDau ? 'DESC' : 'ASC'}`, `${k} ${tang ? 'ASC' : 'DESC'}`)
+      const k = col(c), tang = o?.ascending ?? true, nullDau = o?.nullsFirst ?? !tang, chieu = tang ? 'ASC' : 'DESC'
+      const chu = cotCua(this.table)?.find((x) => x.name === c)?.kind === 't'
+      this.sapXep.push(`(${k} IS NULL) ${nullDau ? 'DESC' : 'ASC'}`, ...(chu ? [`${khoaXep(k)} ${chieu}`] : []), `${k} ${chieu}`)
     } catch (e: any) { this.loiSom ??= e.message }
     return this
   }

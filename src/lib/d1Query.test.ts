@@ -63,6 +63,20 @@ describe('lớp truy vấn D1 giả lập supabase-js', () => {
     expect(giamNullCuoi.data.map((r: any) => r.id)).toEqual(['CV1', 'CV3', 'CV2'])
   })
 
+  it('cột chữ xếp như collation ICU của Supabase (thứ tự lấy từ Supabase thật)', async () => {
+    const { DatabaseSync: D } = createRequire(import.meta.url)('node:sqlite')
+    const sq2 = new D(':memory:'); sq2.exec(d1CreateTable('khu_vuc'))
+    // thứ tự đúng như Supabase trả về; 'Cải tạo' gõ bằng dấu tổ hợp (chữ + dấu rời)
+    const dung = ['__GROUP__', '1 đoạn nối', 'Bắn keo kính', 'Bản lề cửa', 'Băng keo 2 mặt', 'Bánh xe cửa lùa', 'Ca\u0309i ta\u0323o', 'Cảm biến',
+      'Đá mài', 'Daikin', 'Dán decal', 'Lê Đình Anh', 'Lê Đình Anh 1', 'Lê Nguyên Đức', 'NV0006', 'NX_DXVT0005', 'NX0001', 'Ổ cắm đôi', 'ONETECH', 'Ống Đồng 10']
+    for (const x of d1Inserts('khu_vuc', [...dung].reverse().map((t, i) => ({ id: `K${i}`, ten_khu_vuc: t })))) sq2.exec(x)
+    const c2 = taoD1Client(d1Gia(sq2), { choGhi: false, auth: () => null }) as any
+    const tang = await c2.from('khu_vuc').select('ten_khu_vuc').order('ten_khu_vuc')
+    expect(tang.data.map((r: any) => r.ten_khu_vuc)).toEqual(dung)
+    const giam = await c2.from('khu_vuc').select('ten_khu_vuc').order('ten_khu_vuc', { ascending: false })
+    expect(giam.data.map((r: any) => r.ten_khu_vuc)).toEqual([...dung].reverse())
+  })
+
   it('đếm, giới hạn, phân trang, single và maybeSingle', async () => {
     const c = await db.from('nhan_vien').select('id', { count: 'exact', head: true }).neq('trang_thai', 'Đã nghỉ việc')
     expect(c).toMatchObject({ data: null, count: 2, error: null })
@@ -140,5 +154,12 @@ describe('đối chiếu truy vấn Supabase và D1', () => {
     b.exec("UPDATE nhan_vien SET ho_ten = 'B' WHERE id = 'NV0001'")
     const lech = await doiChieuTruyVan(ca as any, cb as any)
     expect(lech.lech.map((x) => x.ten)).toEqual(['nhan_vien: 300 dòng đầu theo khóa', 'nhân viên đang làm việc', 'một nhân viên (maybeSingle)'])
+    // dòng tạo sau lần chép không bị tính là lệch
+    for (const x of d1Inserts('audit_logs', [{ id: 'A1', created_at: '2026-12-01T00:00:00+00:00' }])) { a.exec(x); b.exec(x) }
+    for (const x of d1Inserts('audit_logs', [{ id: 'A2', created_at: '2026-12-11T05:00:00+00:00' }])) a.exec(x)
+    const truoc = await doiChieuTruyVan(ca as any, cb as any, '2026-12-11T02:00:00.000Z')
+    expect(truoc.lech.map((x) => x.ten).filter((t) => t.startsWith('audit_logs'))).toEqual([])
+    const khongMoc = await doiChieuTruyVan(ca as any, cb as any)
+    expect(khongMoc.lech.map((x) => x.ten).filter((t) => t.startsWith('audit_logs'))).toEqual(['audit_logs: 300 dòng đầu theo khóa', 'audit_logs: đếm dòng'])
   })
 })

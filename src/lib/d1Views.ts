@@ -16,6 +16,30 @@ const HOM_NAY = `date('now', '+7 hours')`
 const HOA_VN = 'ĐÀÁẢÃẠĂẰẮẲẴẶÂẦẤẨẪẬÈÉẺẼẸÊỀẾỂỄỆÌÍỈĨỊÒÓỎÕỌÔỒỐỔỖỘƠỜỚỞỠỢÙÚỦŨỤƯỪỨỬỮỰỲÝỶỸỴ'
 /** lower() đủ cho tiếng Việt như Postgres: đổi chữ hoa có dấu trước, rồi lower() phần còn lại */
 export const lowerVN = (x: string) => `lower(${[...HOA_VN].reduce((e, ch) => `replace(${e}, '${ch}', '${ch.toLowerCase()}')`, x)})`
+
+/* Khóa sắp xếp giống collation ICU "en-US" của Supabase (ORDER BY trên cột chữ):
+ *  - bỏ dấu và không phân biệt hoa thường: "Đá mài" < "Daikin" < "Dán decal"
+ *  - bỏ cả dấu gõ kiểu tổ hợp (chữ + dấu rời, một số bộ gõ tạo ra) để xếp như chữ dựng sẵn
+ *  - khoảng trắng và dấu câu xếp trước chữ số, chữ số trước chữ cái: "__GROUP__" < "NV0006", "NX_DXVT0005" < "NX0001"
+ * SQLite chỉ so từng byte nên phải đổi chuỗi thành khóa rồi mới so. Hai chuỗi cùng khóa thì so tiếp nguyên văn. */
+const BO_DAU: [string, string][] = [
+  ['àáảãạăằắẳẵặâầấẩẫậ', 'a'], ['èéẻẽẹêềếểễệ', 'e'], ['ìíỉĩị', 'i'], ['òóỏõọôồốổỗộơờớởỡợ', 'o'],
+  ['ùúủũụưừứửữự', 'u'], ['ỳýỷỹỵ', 'y'], ['đ', 'd'],
+]
+/** thứ tự dấu câu của ICU (bảng gốc CLDR), khoảng trắng đứng đầu */
+const DAU_CAU = " _-,;:!?.'\"()[]{}@*/\\&#%`^+<=>|~$"
+/** dấu tổ hợp tiếng Việt: huyền, sắc, mũ, ngã, trăng, hỏi, móc, nặng */
+const DAU_TO_HOP = [0x300, 0x301, 0x302, 0x303, 0x306, 0x309, 0x31b, 0x323]
+const sqlChu = (c: string) => `'${c.replace(/'/g, "''")}'`
+export const khoaXep = (x: string) => {
+  let e = [9, 10, 13].reduce((a, n) => `replace(${a}, char(${n}), ' ')`, x)
+  e = DAU_TO_HOP.reduce((a, n) => `replace(${a}, char(${n}), '')`, e)
+  for (const [ds, goc] of BO_DAU) for (const ch of ds) for (const c of new Set([ch, ch.toUpperCase()])) e = `replace(${e}, '${c}', '${goc}')`
+  e = `lower(${e})`
+  // đổi dấu câu thành ký tự điều khiển 1, 2, 3… theo đúng thứ tự trên; hai ký tự cuối ra ' ' và '!' nhưng lúc đó ' ' và '!' đã đổi xong nên không bị đổi lại
+  ;[...DAU_CAU].forEach((c, i) => { e = `replace(${e}, ${sqlChu(c)}, char(${i + 1}))` })
+  return e
+}
 const cach = (a: string, b: string) => `CAST(julianday(${a}) - julianday(${b}) AS INTEGER)`
 const congNgay = (a: string, n: string) => `date(${a}, printf('%+d days', ${n}))`
 const cot = (t: string, alias = '') => d1Cols(t).map((c) => (alias ? `${alias}.${c.name}` : c.name)).join(', ')
