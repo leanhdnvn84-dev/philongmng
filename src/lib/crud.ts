@@ -2,6 +2,8 @@ import 'server-only'
 import { dataDb } from '@/lib/dataDb'
 import type { AuthContext } from '@/lib/auth'
 import { NV_NGHI, RESOURCES, type Resource } from '@/lib/resources'
+import { ngayVN } from '@/lib/format'
+import { KE_HOACH_TU_NGUNG, boTuNgung } from '@/lib/lamMoiKeHoach'
 
 // ---------- Vietnam time helpers ----------
 const vnParts = () => {
@@ -119,10 +121,24 @@ export async function validate(
 
     case 'nhat_ky_bao_tri': {
       // every area + item pair has exactly one schedule; logs link to it (as in V191)
-      const { data: lich } = await admin.from('lich_bao_tri').select('id')
+      if (merged.ngay_thuc_hien) {
+        // một vị trí + hạng mục chỉ ghi một lần mỗi ngày (chặn bấm lưu hai lần, nhập trùng)
+        let q = admin.from('nhat_ky_bao_tri').select('id').eq('id_khu_vuc', merged.id_khu_vuc)
+          .eq('id_hang_muc', merged.id_hang_muc).eq('ngay_thuc_hien', merged.ngay_thuc_hien)
+        if (existing?.id) q = q.neq('id', existing.id)
+        const { data: trung } = await q.limit(1)
+        if (trung?.length) return `Đã có nhật ký ${trung[0].id} cho vị trí và hạng mục này ngày ${ngayVN(merged.ngay_thuc_hien)}. Hãy sửa nhật ký đó thay vì thêm mới.`
+      }
+      const { data: lich } = await admin.from('lich_bao_tri').select('id, trang_thai, ghi_chu')
         .eq('id_khu_vuc', merged.id_khu_vuc).eq('id_hang_muc', merged.id_hang_muc).maybeSingle()
-      if (lich) data.id_lich = lich.id
-      else {
+      if (lich) {
+        data.id_lich = lich.id
+        // kế hoạch do hệ thống tạm ngưng vì chưa có lần nào: nay đã có nhật ký thì bật lại
+        if (lich.trang_thai === 'Tạm ngưng' && KE_HOACH_TU_NGUNG.test(lich.ghi_chu ?? '')) {
+          await admin.from('lich_bao_tri').update({ trang_thai: 'Hoạt động', ghi_chu: boTuNgung(lich.ghi_chu) }).eq('id', lich.id)
+          await audit(auth, 'lich_bao_tri', lich.id, 'update', { trang_thai: 'Hoạt động', ly_do: 'có nhật ký bảo trì mới' })
+        }
+      } else {
         const { data: created, error } = await admin.from('lich_bao_tri')
           .insert({ id_khu_vuc: merged.id_khu_vuc, id_hang_muc: merged.id_hang_muc }).select('id').single()
         if (error) return 'Không tạo được lịch bảo trì cho khu vực + hạng mục này'

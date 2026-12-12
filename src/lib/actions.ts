@@ -1,5 +1,6 @@
 import { createBackup } from '@/lib/backup'
 import 'server-only'
+import { ngayVN } from '@/lib/format'
 import { dataDb } from '@/lib/dataDb'
 import type { AuthContext } from '@/lib/auth'
 import { LAM_MOI_CHAY, NV_NGHI, type Resource } from '@/lib/resources'
@@ -328,6 +329,9 @@ const ghiNhanBaoTri: Handler = async ({ auth, id, row, input }) => {
   if (day > todayVN()) bad('Ngày thực hiện không được ở tương lai')
   const cost = one(input.chi_phi) === '' ? null : Number(one(input.chi_phi))
   if (cost !== null && (!Number.isFinite(cost) || cost < 0)) bad('Chi phí phải là số không âm')
+  const { data: trung } = await dataDb().from('nhat_ky_bao_tri').select('id')
+    .eq('id_khu_vuc', row.id_khu_vuc).eq('id_hang_muc', row.id_hang_muc).eq('ngay_thuc_hien', day).limit(1)
+  if (trung?.length) bad(`Đã có nhật ký ${trung[0].id} cho vị trí và hạng mục này ngày ${ngayVN(day)}. Hãy sửa nhật ký đó thay vì ghi thêm.`)
   if (one(input.id_thiet_bi)) { const { data: tb } = await dataDb().from('thiet_bi').select('id').eq('id', one(input.id_thiet_bi)).maybeSingle(); if (!tb) bad('Thiết bị không tồn tại') }
   const rec = {
     id_lich: id, id_khu_vuc: row.id_khu_vuc, id_hang_muc: row.id_hang_muc, ngay_thuc_hien: day,

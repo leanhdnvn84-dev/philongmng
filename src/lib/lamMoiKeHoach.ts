@@ -19,3 +19,8 @@ export function tomTatLamMoi(k: KetQuaLamMoi, chay: boolean): string {
   if (k.tu_ngung_co_nhat_ky.length) dong.push(`Giữ nguyên ${k.tu_ngung_co_nhat_ky.length} kế hoạch do người dùng tự tạm ngưng: ${ds(k.tu_ngung_co_nhat_ky)}`)
   return `${chay ? 'Đã làm mới kế hoạch' : 'Xem trước, chưa thay đổi gì'}:\n${dong.map((d) => `• ${d}`).join('\n')}`
 }
+
+// kế hoạch do hệ thống tự tạm ngưng (chuẩn hóa 12/2026) vì chưa có lần bảo trì nào
+export const KE_HOACH_TU_NGUNG = /chưa có lần bảo trì nào/
+export const boTuNgung = (ghiChu: string | null | undefined) =>
+  (ghiChu ?? '').replace(/\n?Tạm ngưng vì chưa có lần bảo trì nào[^\n]*/g, '').trim() || null

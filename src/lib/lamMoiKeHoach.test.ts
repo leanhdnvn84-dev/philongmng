@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { tomTatLamMoi } from './lamMoiKeHoach'
+import { tomTatLamMoi, KE_HOACH_TU_NGUNG, boTuNgung } from './lamMoiKeHoach'
 
 const rong = { xoa_trung: [], tao: [], bat_lai: [], tam_ngung: [], xoa: [], gan_lai: 0, tu_ngung_co_nhat_ky: [] }
 
@@ -17,5 +17,14 @@ describe('tomTatLamMoi', () => {
     expect(lam.startsWith('Đã làm mới kế hoạch:')).toBe(true)
     expect(lam).toContain('Đã gắn lại 3 nhật ký')
     expect(lam).toContain('nhật ký hệ thống')
+  })
+})
+
+describe('boTuNgung', () => {
+  it('bỏ ghi chú tự tạm ngưng, giữ phần còn lại', () => {
+    expect(KE_HOACH_TU_NGUNG.test('Tạm ngưng vì chưa có lần bảo trì nào (chuẩn hóa 12/2026)')).toBe(true)
+    expect(boTuNgung('Tạm ngưng vì chưa có lần bảo trì nào (chuẩn hóa 12/2026)')).toBeNull()
+    expect(boTuNgung('Máy tầng 5\nTạm ngưng vì chưa có lần bảo trì nào (chuẩn hóa 12/2026)')).toBe('Máy tầng 5')
+    expect(KE_HOACH_TU_NGUNG.test('Khách yêu cầu dừng')).toBe(false)
   })
 })
