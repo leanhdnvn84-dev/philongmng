@@ -924,7 +924,7 @@ export default function ResourceManager({
           }} />
       )}
       {acting && (
-        <FormModal title={acting.action.label} subtitle={acting.row?.id} fields={acting.action.fields ?? []} initial={{}} isNew refs={refs}
+        <FormModal title={acting.action.label} subtitle={acting.row?.id} fields={acting.action.fields ?? []} initial={acting.action.prefill?.(acting.row) ?? {}} isNew refs={refs}
           submitLabel={acting.action.label} onClose={() => setActing(null)}
           onSubmit={async (payload) => {
             const picked: File[] = Array.isArray(payload.anh) ? payload.anh : []

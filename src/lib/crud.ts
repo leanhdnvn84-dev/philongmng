@@ -1,7 +1,7 @@
 import 'server-only'
 import { dataDb } from '@/lib/dataDb'
 import type { AuthContext } from '@/lib/auth'
-import { NV_NGHI, RESOURCES, type Resource } from '@/lib/resources'
+import { NV_NGHI, RESOURCES, noiDungMacDinh, type Resource } from '@/lib/resources'
 import { ngayVN } from '@/lib/format'
 import { KE_HOACH_TU_NGUNG, boTuNgung } from '@/lib/lamMoiKeHoach'
 
@@ -121,6 +121,11 @@ export async function validate(
 
     case 'nhat_ky_bao_tri': {
       // every area + item pair has exactly one schedule; logs link to it (as in V191)
+      // nội dung bắt buộc: trống thì điền "<tên hạng mục> định kỳ"
+      if (!String(merged.noi_dung_thuc_hien ?? '').trim() && merged.id_hang_muc) {
+        const { data: hm } = await admin.from('hang_muc_bao_tri').select('ten_hang_muc').eq('id', merged.id_hang_muc).maybeSingle()
+        data.noi_dung_thuc_hien = noiDungMacDinh(hm?.ten_hang_muc) || null
+      }
       if (merged.ngay_thuc_hien) {
         // một vị trí + hạng mục chỉ ghi một lần mỗi ngày (chặn bấm lưu hai lần, nhập trùng)
         let q = admin.from('nhat_ky_bao_tri').select('id').eq('id_khu_vuc', merged.id_khu_vuc)

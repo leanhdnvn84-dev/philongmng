@@ -3,7 +3,7 @@ import 'server-only'
 import { ngayVN } from '@/lib/format'
 import { dataDb } from '@/lib/dataDb'
 import type { AuthContext } from '@/lib/auth'
-import { LAM_MOI_CHAY, NV_NGHI, type Resource } from '@/lib/resources'
+import { LAM_MOI_CHAY, NV_NGHI, noiDungMacDinh, type Resource } from '@/lib/resources'
 import { tomTatLamMoi } from '@/lib/lamMoiKeHoach'
 import { runAlerts, summarize } from '@/lib/alerts'
 import { audit, dayMonthVN, kiemTraNhanVienNghi, timeVN, todayVN } from '@/lib/crud'
@@ -329,6 +329,11 @@ const ghiNhanBaoTri: Handler = async ({ auth, id, row, input }) => {
   if (day > todayVN()) bad('Ngày thực hiện không được ở tương lai')
   const cost = one(input.chi_phi) === '' ? null : Number(one(input.chi_phi))
   if (cost !== null && (!Number.isFinite(cost) || cost < 0)) bad('Chi phí phải là số không âm')
+  let noiDung = one(input.noi_dung_thuc_hien).trim()
+  if (!noiDung) {
+    const { data: hm } = await dataDb().from('hang_muc_bao_tri').select('ten_hang_muc').eq('id', row.id_hang_muc).maybeSingle()
+    noiDung = noiDungMacDinh(hm?.ten_hang_muc)
+  }
   const { data: trung } = await dataDb().from('nhat_ky_bao_tri').select('id')
     .eq('id_khu_vuc', row.id_khu_vuc).eq('id_hang_muc', row.id_hang_muc).eq('ngay_thuc_hien', day).limit(1)
   if (trung?.length) bad(`Đã có nhật ký ${trung[0].id} cho vị trí và hạng mục này ngày ${ngayVN(day)}. Hãy sửa nhật ký đó thay vì ghi thêm.`)
@@ -336,7 +341,7 @@ const ghiNhanBaoTri: Handler = async ({ auth, id, row, input }) => {
   const rec = {
     id_lich: id, id_khu_vuc: row.id_khu_vuc, id_hang_muc: row.id_hang_muc, ngay_thuc_hien: day,
     id_nguoi_thuc_hien: one(input.id_nguoi_thuc_hien) || row.id_nguoi_phu_trach || null, id_nha_thau: one(input.id_nha_thau) || null,
-    noi_dung_thuc_hien: one(input.noi_dung_thuc_hien) || null, ket_qua: one(input.ket_qua) || null, ghi_chu: one(input.ghi_chu) || null, trang_thai: 'Hoàn thành',
+    noi_dung_thuc_hien: noiDung || null, ket_qua: one(input.ket_qua) || null, ghi_chu: one(input.ghi_chu) || null, trang_thai: 'Hoàn thành',
     id_thiet_bi: one(input.id_thiet_bi) || null, chi_phi: cost,
   }
   const { data, error } = await dataDb().from('nhat_ky_bao_tri').insert(rec).select('id').single()

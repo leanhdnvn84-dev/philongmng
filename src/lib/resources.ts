@@ -29,6 +29,9 @@ export interface Field {
   chips?: boolean // 'select' drawn as a row of pill buttons (V191 "Giai đoạn")
 }
 
+/** nội dung điền sẵn cho nhật ký bảo trì: "<tên hạng mục> định kỳ" */
+export const noiDungMacDinh = (tenHangMuc: string | null | undefined) => (tenHangMuc?.trim() ? `${tenHangMuc.trim()} định kỳ` : '')
+
 export type Perm = 'view' | 'create' | 'edit' | 'delete' | 'approve'
 
 export const LAM_MOI_XEM = 'Xem trước (chưa thay đổi gì)'
@@ -43,6 +46,7 @@ export interface Action {
   scope?: 'row' | 'page' // page actions sit in the toolbar
   show?: (row: any) => boolean
   adminOnly?: boolean // Super Admin only (hidden for everyone else, refused by the server)
+  prefill?: (row: any) => Record<string, unknown> // giá trị điền sẵn trong hộp thoại, theo dòng đang chọn
 }
 
 export interface Resource {
@@ -267,7 +271,7 @@ export const RESOURCES: Resource[] = [
       // một ô duy nhất cho đơn vị làm (nội bộ là nhà thầu "Nhân viên Phi Long"); chữ gõ tay cũ chỉ còn để xem
       { name: 'id_nha_thau', label: 'Đơn vị thực hiện', type: 'ref', ref: 'nha_thau' },
       { name: 'don_vi_thuc_hien', label: 'Đơn vị (ghi cũ)', type: 'text', ro: true, inList: false },
-      { name: 'noi_dung_thuc_hien', label: 'Nội dung thực hiện', type: 'textarea' },
+      { name: 'noi_dung_thuc_hien', label: 'Nội dung thực hiện', type: 'textarea', required: true, place: 'Ví dụ: Vệ sinh điều hòa định kỳ' },
       { name: 'ket_qua', label: 'Kết quả', type: 'text' },
       { name: 'id_thiet_bi', label: 'Thiết bị (nếu bảo trì một máy)', type: 'ref', ref: 'thiet_bi', inList: false },
       { name: 'chi_phi', label: 'Chi phí (đ)', type: 'money', inList: false },
@@ -307,11 +311,12 @@ export const RESOURCES: Resource[] = [
       key: 'ghi_nhan', label: 'Ghi nhận bảo trì', perm: 'create',
       // kế hoạch chưa có lần nào ("chờ ngày gốc") cũng ghi nhận được: lần ghi đầu tiên chính là ngày gốc
       show: (r) => r?.trang_thai !== 'Tạm ngưng',
+      prefill: (r) => ({ noi_dung_thuc_hien: noiDungMacDinh(r?.ten_hang_muc) }),
       fields: [
         { name: 'ngay_thuc_hien', label: 'Ngày thực hiện (để trống = hôm nay)', type: 'date' },
         { name: 'id_nguoi_thuc_hien', label: 'Người thực hiện/theo dõi', type: 'ref', ref: 'nhan_vien' },
         { name: 'id_nha_thau', label: 'Đơn vị thực hiện', type: 'ref', ref: 'nha_thau' },
-        { name: 'noi_dung_thuc_hien', label: 'Nội dung thực hiện', type: 'textarea' },
+        { name: 'noi_dung_thuc_hien', label: 'Nội dung thực hiện', type: 'textarea', required: true },
         { name: 'ket_qua', label: 'Kết quả', type: 'text' },
         { name: 'id_thiet_bi', label: 'Thiết bị (nếu bảo trì một máy)', type: 'ref', ref: 'thiet_bi' },
         { name: 'chi_phi', label: 'Chi phí (đ)', type: 'money' },

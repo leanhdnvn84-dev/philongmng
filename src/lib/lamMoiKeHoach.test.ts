@@ -28,3 +28,12 @@ describe('boTuNgung', () => {
     expect(KE_HOACH_TU_NGUNG.test('Khách yêu cầu dừng')).toBe(false)
   })
 })
+
+describe('noiDungMacDinh', () => {
+  it('ghép tên hạng mục với "định kỳ"', async () => {
+    const { noiDungMacDinh } = await import('./resources')
+    expect(noiDungMacDinh('Vệ Sinh Điều Hoà')).toBe('Vệ Sinh Điều Hoà định kỳ')
+    expect(noiDungMacDinh('  ')).toBe('')
+    expect(noiDungMacDinh(null)).toBe('')
+  })
+})
