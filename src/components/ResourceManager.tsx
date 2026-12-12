@@ -24,7 +24,7 @@ import { ALERT_CODES, ALERT_MODULES, Action, Field, getResource, visibleInList, 
 import { useAutoRefresh } from '@/lib/useAutoRefresh'
 
 type Row = Record<string, any>
-type Option = { value: string; label: string; off?: boolean } // off: nhân viên đã nghỉ việc, không chọn được nữa
+type Option = { value: string; label: string; off?: string | boolean } // off: bản ghi đã ngưng (nhân viên nghỉ việc, vị trí/hạng mục ngưng), không chọn được nữa
 export type UiPerms = { create: boolean; edit: boolean; delete: boolean; approve: boolean; admin?: boolean }
 
 const RED = /QUÁ HẠN|TRỄ|HẾT HẠN|DƯỚI TỒN|Từ chối|Hủy|Đã thanh lý|THIẾU/i
@@ -968,7 +968,7 @@ export default function ResourceManager({
           <label key={f.name} className="text-[12px] font-bold text-ink-mute">{f.label}
             <select className="input mt-0.5 !h-8 !py-0 !text-[13px]" value={pf[f.name] ?? ''} onChange={(e) => setPf((o) => ({ ...o, [f.name]: e.target.value }))}>
               <option value="">{f.name === 'id_khu_vuc' ? 'Tất cả khu vực' : `Tất cả ${f.label.toLowerCase()}`}</option>
-              {(refs[f.ref!] ?? []).filter((o) => !o.off || o.value === pf[f.name]).map((o) => <option key={o.value} value={o.value}>{o.label}{o.off ? ' (đã nghỉ việc)' : ''}</option>)}
+              {(refs[f.ref!] ?? []).filter((o) => !o.off || o.value === pf[f.name]).map((o) => <option key={o.value} value={o.value}>{o.label}{o.off ? ` (${o.off === true ? 'đã nghỉ việc' : o.off})` : ''}</option>)}
             </select>
           </label>
         ))}
@@ -1103,7 +1103,7 @@ export default function ResourceManager({
                   <select className="input mt-1" value={status} onChange={(e) => setStatus(e.target.value)}>
                     <option value="">Tất cả</option>{['Đang sử dụng', 'Trong kho', 'Bảo trì', 'Chờ thanh lý', 'Đã thanh lý'].map((o) => <option key={o}>{o}</option>)}<option value="__NULL__">Chưa cập nhật (cần xử lý)</option>
                   </select></label>
-                <label className="text-[12px] font-bold text-ink-mute">Tầng · Khu vực
+                <label className="text-[12px] font-bold text-ink-mute">Vị trí
                   <select className="input mt-1" value={side} onChange={(e) => setSide(e.target.value)}>
                     <option value="">Tất cả</option>{Object.values(areas).sort((a, b) => String(a.tang).localeCompare(String(b.tang), 'vi', { numeric: true })).map((a) => <option key={a.id} value={a.id}>{a.tang} · {a.ten_khu_vuc}</option>)}
                   </select></label>
@@ -1391,7 +1391,7 @@ function FormModal({ title, subtitle, fields, sections, initial, isNew, refs, on
                   ) : f.type === 'ref' ? (
                     <select {...common}>
                       <option value="">— Chọn —</option>
-                      {(refs[rk(f)] ?? []).filter((o) => !o.off || o.value === form[f.name]).map((o) => <option key={o.value} value={o.value}>{o.label}{o.off ? ' (đã nghỉ việc)' : ''}</option>)}
+                      {(refs[rk(f)] ?? []).filter((o) => !o.off || o.value === form[f.name]).map((o) => <option key={o.value} value={o.value}>{o.label}{o.off ? ` (${o.off === true ? 'đã nghỉ việc' : o.off})` : ''}</option>)}
                     </select>
                   ) : f.type === 'password' ? (
                     <input type="password" autoComplete="new-password" minLength={8} placeholder={isNew ? '' : 'Để trống nếu không đổi'} {...common} />

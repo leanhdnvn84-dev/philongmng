@@ -112,17 +112,20 @@ FROM calc c`,
   },
   v_nhat_ky_bao_tri: {
     goc: 'nhat_ky_bao_tri', them: 'ngay_ke_tiep da_co_lan_sau:b canh_bao',
-    sql: `WITH base AS (SELECT ${cot('nhat_ky_bao_tri', 'n')},
-    coalesce(CASE WHEN CAST(json_extract(n.extra, '$.NGAY_KE_TIEP') AS TEXT) GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]*'
-        THEN date(substr(CAST(json_extract(n.extra, '$.NGAY_KE_TIEP') AS TEXT), 1, 10)) END,
-      ${congNgay('n.ngay_thuc_hien', `(SELECT coalesce(l.chu_ky_ngay, hm.chu_ky_mac_dinh) FROM hang_muc_bao_tri hm
-        LEFT JOIN lich_bao_tri l ON l.id_khu_vuc = n.id_khu_vuc AND l.id_hang_muc = n.id_hang_muc WHERE hm.id = n.id_hang_muc LIMIT 1)`)}) AS ngay_ke_tiep,
+    // chu kỳ và số ngày cảnh báo lấy từ kế hoạch cùng vị trí + hạng mục (ưu tiên kế hoạch gắn với nhật ký, rồi kế hoạch đang hoạt động)
+    sql: `WITH ck AS (SELECT ${cot('nhat_ky_bao_tri', 'n')},
+    (SELECT p.id FROM lich_bao_tri p WHERE p.id_khu_vuc = n.id_khu_vuc AND p.id_hang_muc = n.id_hang_muc
+      ORDER BY (p.id = n.id_lich) DESC, (p.trang_thai = 'Hoạt động') DESC, p.id LIMIT 1) AS lich_tinh
+  FROM nhat_ky_bao_tri n),
+base AS (SELECT ${cot('nhat_ky_bao_tri', 'n')},
+    ${congNgay('n.ngay_thuc_hien', '(SELECT coalesce(l.chu_ky_ngay, hm.chu_ky_mac_dinh) FROM hang_muc_bao_tri hm LEFT JOIN lich_bao_tri l ON l.id = n.lich_tinh WHERE hm.id = n.id_hang_muc)')} AS ngay_ke_tiep,
+    (SELECT coalesce(l.canh_bao_truoc_ngay, hm.canh_bao_truoc_ngay, 7) FROM hang_muc_bao_tri hm LEFT JOIN lich_bao_tri l ON l.id = n.lich_tinh WHERE hm.id = n.id_hang_muc) AS canh_bao_truoc,
     EXISTS (SELECT 1 FROM nhat_ky_bao_tri m WHERE m.id_khu_vuc = n.id_khu_vuc AND m.id_hang_muc = n.id_hang_muc AND m.ngay_thuc_hien > n.ngay_thuc_hien) AS da_co_lan_sau
-  FROM nhat_ky_bao_tri n)
+  FROM ck n)
 SELECT ${cot('nhat_ky_bao_tri')}, ngay_ke_tiep, da_co_lan_sau,
   CASE WHEN da_co_lan_sau THEN 'ĐÃ BẢO TRÌ' WHEN ngay_ke_tiep IS NULL THEN NULL
     WHEN ngay_ke_tiep < ${HOM_NAY} THEN 'TRỄ HẠN' WHEN ngay_ke_tiep = ${HOM_NAY} THEN 'ĐẾN HẠN'
-    WHEN ${cach('ngay_ke_tiep', HOM_NAY)} <= 7 THEN 'SẮP ĐẾN HẠN' ELSE 'MỚI BẢO TRÌ' END AS canh_bao
+    WHEN ${cach('ngay_ke_tiep', HOM_NAY)} <= coalesce(canh_bao_truoc, 7) THEN 'SẮP ĐẾN HẠN' ELSE 'MỚI BẢO TRÌ' END AS canh_bao
 FROM base b`,
   },
 }

@@ -92,25 +92,31 @@ describe('view tính toán trên D1', () => {
 
   it('v_lich_bao_tri và v_nhat_ky_bao_tri: ngày kế tiếp, cảnh báo, đã có lần sau', async () => {
     const { db } = tao({
-      hang_muc_bao_tri: [{ id: 'HM1', ten_hang_muc: 'Thang máy', chu_ky_mac_dinh: 30 }],
+      hang_muc_bao_tri: [{ id: 'HM1', ten_hang_muc: 'Thang máy', chu_ky_mac_dinh: 30, canh_bao_truoc_ngay: 7 }],
       khu_vuc: [{ id: 'KV1', ten_khu_vuc: 'Sảnh' }],
-      lich_bao_tri: [{ id: 'L1', id_khu_vuc: 'KV1', id_hang_muc: 'HM1', trang_thai: 'Hoạt động' }, { id: 'L2', id_khu_vuc: 'KV2', id_hang_muc: 'HM1', trang_thai: 'Ngưng hoạt động' }],
+      lich_bao_tri: [{ id: 'L1', id_khu_vuc: 'KV1', id_hang_muc: 'HM1', trang_thai: 'Hoạt động' }, { id: 'L2', id_khu_vuc: 'KV2', id_hang_muc: 'HM1', trang_thai: 'Ngưng hoạt động' },
+        { id: 'L3', id_khu_vuc: 'KV4', id_hang_muc: 'HM1', trang_thai: 'Hoạt động', chu_ky_ngay: 10, canh_bao_truoc_ngay: 2 }],
       nhat_ky_bao_tri: [
         { id: 'N1', id_khu_vuc: 'KV1', id_hang_muc: 'HM1', ngay_thuc_hien: ngay(-60) },
         { id: 'N2', id_khu_vuc: 'KV1', id_hang_muc: 'HM1', ngay_thuc_hien: ngay(-25) },
+        // ngày kế tiếp ghi sẵn từ file cũ không còn được dùng: luôn tính theo chu kỳ
         { id: 'N3', id_khu_vuc: 'KV3', id_hang_muc: 'HM1', ngay_thuc_hien: ngay(-1), extra: { NGAY_KE_TIEP: `${ngay(3)}T00:00:00` } },
+        // chu kỳ và số ngày cảnh báo riêng của kế hoạch: còn 3 ngày nhưng chỉ cảnh báo trước 2 ngày
+        { id: 'N4', id_khu_vuc: 'KV4', id_hang_muc: 'HM1', ngay_thuc_hien: ngay(-7) },
       ],
     })
     const lich = (await db.from('v_lich_bao_tri').select('id, chu_ky, ngay_goc_gan_nhat, ngay_ke_tiep, so_ngay_con_lai, canh_bao, ten_khu_vuc').order('id')).data
     expect(lich).toEqual([
       { id: 'L1', chu_ky: 30, ngay_goc_gan_nhat: ngay(-25), ngay_ke_tiep: ngay(5), so_ngay_con_lai: 5, canh_bao: 'SẮP ĐẾN HẠN', ten_khu_vuc: 'Sảnh' },
       { id: 'L2', chu_ky: 30, ngay_goc_gan_nhat: null, ngay_ke_tiep: null, so_ngay_con_lai: null, canh_bao: 'TẠM NGƯNG', ten_khu_vuc: null },
+      { id: 'L3', chu_ky: 10, ngay_goc_gan_nhat: ngay(-7), ngay_ke_tiep: ngay(3), so_ngay_con_lai: 3, canh_bao: 'CÒN LỊCH', ten_khu_vuc: null },
     ])
     const nk = (await db.from('v_nhat_ky_bao_tri').select('id, ngay_ke_tiep, da_co_lan_sau, canh_bao').order('id')).data
     expect(nk).toEqual([
       { id: 'N1', ngay_ke_tiep: ngay(-30), da_co_lan_sau: true, canh_bao: 'ĐÃ BẢO TRÌ' },
       { id: 'N2', ngay_ke_tiep: ngay(5), da_co_lan_sau: false, canh_bao: 'SẮP ĐẾN HẠN' },
-      { id: 'N3', ngay_ke_tiep: ngay(3), da_co_lan_sau: false, canh_bao: 'SẮP ĐẾN HẠN' },
+      { id: 'N3', ngay_ke_tiep: ngay(29), da_co_lan_sau: false, canh_bao: 'MỚI BẢO TRÌ' },
+      { id: 'N4', ngay_ke_tiep: ngay(3), da_co_lan_sau: false, canh_bao: 'MỚI BẢO TRÌ' },
     ])
   })
 

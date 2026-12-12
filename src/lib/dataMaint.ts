@@ -4,7 +4,7 @@ import { AuthContext } from '@/lib/auth'
 import { audit, todayVN } from '@/lib/crud'
 import { BACKUP_TABLES, KEY_OF, fetchAll } from '@/lib/backup'
 import { catChu } from '@/lib/format'
-import { soVN } from '@/lib/format'
+import { ngayVN, soVN } from '@/lib/format'
 
 /* "Bảo trì dữ liệu": every cross-table rule of the system in one place.
  * A check scans live data and lists the rows that break the rule. Depending on its mode it can then
@@ -498,6 +498,24 @@ const CHECKS: Check[] = [
       const l = await c.get('lich_bao_tri'), kv = new Map((await c.get('khu_vuc')).map((r) => [r.id, r])), hm = new Map((await c.get('hang_muc_bao_tri')).map((r) => [r.id, r]))
       return (await c.get('nhat_ky_bao_tri')).filter((n) => !l.some((p) => p.id_khu_vuc === n.id_khu_vuc && p.id_hang_muc === n.id_hang_muc))
         .map((n) => ({ id: n.id, label: `${n.id} · ${hm.get(n.id_hang_muc)?.ten_hang_muc ?? n.id_hang_muc} · ${kv.get(n.id_khu_vuc)?.ten_khu_vuc ?? n.id_khu_vuc}`, href: `/nhat_ky_bao_tri?xem=${n.id}` }))
+    },
+  },
+  {
+    key: 'bt_lich_khong_nguoi', group: 'Thiết bị & bảo trì', title: 'Kế hoạch bảo trì đang chạy chưa có người phụ trách', level: 'thong_tin', mode: 'xem', href: '/lich_bao_tri',
+    hint: 'Gán người phụ trách để biết ai theo dõi khi kế hoạch sắp đến hạn hoặc trễ lịch.',
+    scan: async (c) => {
+      const kv = new Map((await c.get('khu_vuc')).map((r) => [r.id, r])), hm = new Map((await c.get('hang_muc_bao_tri')).map((r) => [r.id, r]))
+      return (await c.get('lich_bao_tri')).filter((l) => l.trang_thai !== 'Tạm ngưng' && !l.id_nguoi_phu_trach)
+        .map((l) => ({ id: l.id, label: `${l.id} · ${kv.get(l.id_khu_vuc)?.ma_khu_vuc ?? l.id_khu_vuc} · ${hm.get(l.id_hang_muc)?.ten_hang_muc ?? l.id_hang_muc}`, href: `/lich_bao_tri?xem=${l.id}` }))
+    },
+  },
+  {
+    key: 'bt_thieu_noi_dung', group: 'Thiết bị & bảo trì', title: 'Nhật ký bảo trì chưa ghi nội dung thực hiện', level: 'thong_tin', mode: 'xem', href: '/nhat_ky_bao_tri',
+    hint: 'Ghi rõ đã làm gì (vệ sinh, thay thế, kiểm tra thông số…) để tra lại khi thiết bị hỏng.',
+    scan: async (c) => {
+      const kv = new Map((await c.get('khu_vuc')).map((r) => [r.id, r])), hm = new Map((await c.get('hang_muc_bao_tri')).map((r) => [r.id, r]))
+      return (await c.get('nhat_ky_bao_tri')).filter((n) => !nfc(n.noi_dung_thuc_hien))
+        .map((n) => ({ id: n.id, label: `${n.id} · ${ngayVN(n.ngay_thuc_hien)} · ${kv.get(n.id_khu_vuc)?.ma_khu_vuc ?? n.id_khu_vuc} · ${hm.get(n.id_hang_muc)?.ten_hang_muc ?? n.id_hang_muc}`, href: `/nhat_ky_bao_tri?xem=${n.id}` }))
     },
   },
 

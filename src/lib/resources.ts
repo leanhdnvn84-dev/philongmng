@@ -60,6 +60,7 @@ export interface Resource {
   fields: Field[]
   optionSelect?: string
   retired?: (row: any) => boolean // bản ghi không còn được chọn trong form (vẫn hiện tên trên dữ liệu cũ)
+  retiredText?: string // chữ hiện cạnh bản ghi đã ngưng trong ô chọn (mặc định: đã nghỉ việc)
   optionLabel: (row: any) => string
   actions?: Action[]
   noCreate?: boolean
@@ -252,16 +253,17 @@ export const RESOURCES: Resource[] = [
   {
     key: 'nhat_ky_bao_tri', table: 'nhat_ky_bao_tri', view: 'v_nhat_ky_bao_tri', module: 'BAO_TRI', title: 'Nhật ký bảo trì', singular: 'nhật ký',
     // same columns as V191, in the same order
-    listOrder: ['ngay_thuc_hien', 'id_khu_vuc', 'id_hang_muc', 'id_nguoi_thuc_hien', 'don_vi_thuc_hien', 'noi_dung_thuc_hien', 'ket_qua', 'ngay_ke_tiep', 'canh_bao'],
+    listOrder: ['ngay_thuc_hien', 'id_khu_vuc', 'id_hang_muc', 'id_nguoi_thuc_hien', 'id_nha_thau', 'noi_dung_thuc_hien', 'ket_qua', 'ngay_ke_tiep', 'canh_bao'],
     dateField: 'ngay_thuc_hien', sideFilter: 'id_nguoi_thuc_hien', panelFilters: ['id_khu_vuc', 'id_hang_muc'], panelTitle: 'Bộ lọc nhật ký',
     searchFields: ['id', 'noi_dung_thuc_hien', 'ket_qua', 'don_vi_thuc_hien'], orderBy: { column: 'ngay_thuc_hien', ascending: false, thenBy: [{ column: 'id', ascending: false }] },
     fields: [
       { name: 'ngay_thuc_hien', label: 'Ngày thực hiện', type: 'date', required: true },
-      { name: 'id_khu_vuc', label: 'Tầng · Khu vực', type: 'ref', ref: 'khu_vuc', required: true },
+      { name: 'id_khu_vuc', label: 'Vị trí', type: 'ref', ref: 'khu_vuc', required: true },
       { name: 'id_hang_muc', label: 'Hạng mục', type: 'ref', ref: 'hang_muc_bao_tri', required: true },
       { name: 'id_nguoi_thuc_hien', label: 'Người thực hiện', type: 'ref', ref: 'nhan_vien' },
-      { name: 'id_nha_thau', label: 'Nhà thầu bảo trì', type: 'ref', ref: 'nha_thau', inList: false },
-      { name: 'don_vi_thuc_hien', label: 'Đơn vị thực hiện', type: 'text' },
+      // một ô duy nhất cho đơn vị làm (nội bộ là nhà thầu "Nhân viên Phi Long"); chữ gõ tay cũ chỉ còn để xem
+      { name: 'id_nha_thau', label: 'Đơn vị thực hiện', type: 'ref', ref: 'nha_thau' },
+      { name: 'don_vi_thuc_hien', label: 'Đơn vị (ghi cũ)', type: 'text', ro: true, inList: false },
       { name: 'noi_dung_thuc_hien', label: 'Nội dung thực hiện', type: 'textarea' },
       { name: 'ket_qua', label: 'Kết quả', type: 'text' },
       { name: 'id_thiet_bi', label: 'Thiết bị (nếu bảo trì một máy)', type: 'ref', ref: 'thiet_bi', inList: false },
@@ -278,7 +280,7 @@ export const RESOURCES: Resource[] = [
     searchFields: ['ten_khu_vuc', 'ten_hang_muc', 'tang', 'nhom'], orderBy: { column: 'ngay_ke_tiep', ascending: true },
     noDelete: true, // generated per area + item; pause it instead (as in V191)
     fields: [
-      { name: 'id_khu_vuc', label: 'Tầng · Khu vực', type: 'ref', ref: 'khu_vuc', required: true },
+      { name: 'id_khu_vuc', label: 'Vị trí', type: 'ref', ref: 'khu_vuc', required: true },
       { name: 'id_hang_muc', label: 'Hạng mục', type: 'ref', ref: 'hang_muc_bao_tri', required: true },
       { name: 'chu_ky_ngay', label: 'Chu kỳ riêng (ngày)', type: 'number', inList: false },
       { name: 'canh_bao_truoc_ngay', label: 'Cảnh báo trước (ngày)', type: 'number', inList: false },
@@ -291,17 +293,17 @@ export const RESOURCES: Resource[] = [
       { name: 'trang_thai', label: 'Trạng thái', type: 'select', options: ['Hoạt động', 'Tạm ngưng'], default: 'Hoạt động' },
       { name: 'ghi_chu', label: 'Ghi chú', type: 'textarea', inList: false },
     ],
-    optionSelect: 'id, khu_vuc(tang, ten_khu_vuc), hang_muc_bao_tri(ten_hang_muc)',
-    optionLabel: (r) => `${r.khu_vuc?.tang ?? ''} · ${r.khu_vuc?.ten_khu_vuc ?? '?'} — ${r.hang_muc_bao_tri?.ten_hang_muc ?? '?'}`,
+    optionSelect: 'id, khu_vuc(ma_khu_vuc, ten_khu_vuc), hang_muc_bao_tri(ten_hang_muc)',
+    optionLabel: (r) => `${r.khu_vuc?.ma_khu_vuc ?? '?'} · ${r.khu_vuc?.ten_khu_vuc ?? '?'} — ${r.hang_muc_bao_tri?.ten_hang_muc ?? '?'}`,
     // V191 "Ghi nhận bảo trì": writes a log for this area + item; the next due date is recomputed from it
     actions: [{
       key: 'ghi_nhan', label: 'Ghi nhận bảo trì', perm: 'create',
-      // no base date yet (never logged): the first record is entered by hand in Nhật ký bảo trì, not from the plan
-      show: (r) => r?.trang_thai !== 'Tạm ngưng' && r?.canh_bao !== 'CHỜ NGÀY GỐC',
+      // kế hoạch chưa có lần nào ("chờ ngày gốc") cũng ghi nhận được: lần ghi đầu tiên chính là ngày gốc
+      show: (r) => r?.trang_thai !== 'Tạm ngưng',
       fields: [
         { name: 'ngay_thuc_hien', label: 'Ngày thực hiện (để trống = hôm nay)', type: 'date' },
         { name: 'id_nguoi_thuc_hien', label: 'Người thực hiện/theo dõi', type: 'ref', ref: 'nhan_vien' },
-        { name: 'id_nha_thau', label: 'Đơn vị bảo trì', type: 'ref', ref: 'nha_thau' },
+        { name: 'id_nha_thau', label: 'Đơn vị thực hiện', type: 'ref', ref: 'nha_thau' },
         { name: 'noi_dung_thuc_hien', label: 'Nội dung thực hiện', type: 'textarea' },
         { name: 'ket_qua', label: 'Kết quả', type: 'text' },
         { name: 'id_thiet_bi', label: 'Thiết bị (nếu bảo trì một máy)', type: 'ref', ref: 'thiet_bi' },
@@ -454,7 +456,7 @@ export const RESOURCES: Resource[] = [
       { name: 'thong_so', label: 'Thông số', type: 'textarea', inList: false },
       { name: 'ngay_mua', label: 'Ngày mua', type: 'date', inList: false },
       { name: 'han_bao_hanh', label: 'Hạn bảo hành', type: 'date', inList: false },
-      { name: 'id_khu_vuc', label: 'Tầng · Khu vực', type: 'ref', ref: 'khu_vuc' },
+      { name: 'id_khu_vuc', label: 'Vị trí', type: 'ref', ref: 'khu_vuc' },
       { name: 'id_nguoi_su_dung', label: 'Người sử dụng', type: 'ref', ref: 'nhan_vien' },
       { name: 'id_nguoi_quan_ly', label: 'Người quản lý', type: 'ref', ref: 'nhan_vien', inList: false },
       { name: 'tinh_trang', label: 'Tình trạng', type: 'text', inList: false },
@@ -698,6 +700,8 @@ export const RESOURCES: Resource[] = [
       { name: 'ghi_chu', label: 'Ghi chú', type: 'textarea', inList: false },
     ],
     optionLabel: (r) => r.ten_hang_muc,
+    retired: (r) => r?.trang_thai === 'Ngưng hoạt động',
+    retiredText: 'ngưng hoạt động',
   },
   {
     key: 'khu_vuc', table: 'khu_vuc', view: 'v_khu_vuc', module: 'DANH_MUC', title: 'Danh mục vị trí', singular: 'vị trí',
@@ -715,8 +719,10 @@ export const RESOURCES: Resource[] = [
       { name: 'ghi_chu', label: 'Ghi chú', type: 'textarea', inList: false },
     ],
     // ô chọn: Tòa nhà · Tầng · Vị trí, để phân biệt cùng tên tầng ở hai tòa
-    optionSelect: 'id, tang, ten_khu_vuc, toa_nha(ten_toa_nha)',
+    optionSelect: 'id, tang, ten_khu_vuc, trang_thai, toa_nha(ten_toa_nha)',
     optionLabel: (r) => [r.toa_nha?.ten_toa_nha, r.tang, r.ten_khu_vuc].filter(Boolean).join(' · '),
+    retired: (r) => r?.trang_thai === 'Ngưng hoạt động',
+    retiredText: 'ngưng hoạt động',
   },
   {
     key: 'chi_tiet_van_hanh', table: 'chi_tiet_van_hanh', module: 'DANH_MUC', title: 'Chi tiết vận hành, kiểm tra thiết bị', singular: 'hạng mục vận hành',
