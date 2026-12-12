@@ -11,7 +11,7 @@ run_worker_first = ["/api/*"]
 [[d1_databases]]
 binding = "DB"
 database_name = "philong"
-database_id = "REPLACE_WITH_D1_ID"
+database_id = "45573a7d-9f0e-4d58-ae43-98f5c0666918"
 migrations_dir = "db/migrations"
 
 [[r2_buckets]]
