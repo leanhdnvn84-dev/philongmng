@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ChevronLeft, ChevronRight, Loader2, Printer, Users, X } from 'lucide-react'
 import { TEN_LOAI, TIEU_CHI_TAY, DU_LIEU_TOI_THIEU, type DongDanhGia, type KeyTay } from '@/lib/danhGia'
+import { htmlInDanhGia } from '@/lib/danhGiaIn'
 
 /** Đánh giá kỹ thuật: xếp hạng các nhân viên được chọn trong một kỳ (60 điểm tự động + 40 điểm quản lý chấm). */
 type Loai = 'thang' | 'quy' | 'nam'
@@ -45,6 +46,13 @@ export default function DanhGiaKyThuat() {
   const ten = (id: string) => d?.nhanVien.find((n) => n.id === id)?.ho_ten ?? id
   const doiLoai = (l: Loai) => { setLoai(l); setKy(kyHienTai(l)) }
   const dong = d?.rows.find((r) => r.id === xem) ?? null
+  const inBang = () => {
+    if (!d) return
+    const w = window.open('', '_blank')
+    if (!w) { setErr('Trình duyệt chặn cửa sổ in. Hãy cho phép cửa sổ bật lên rồi bấm lại.'); return }
+    const luc = new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'short', timeStyle: 'short' }).format(new Date())
+    w.document.open(); w.document.write(htmlInDanhGia(d, luc)); w.document.close()
+  }
 
   return (
     <div className="space-y-3 p-3 lg:p-5">
@@ -62,7 +70,7 @@ export default function DanhGiaKyThuat() {
         {busy && <Loader2 className="h-4 w-4 animate-spin text-ink-mute" />}
         <div className="ml-auto flex gap-2">
           <button type="button" onClick={() => setChon(true)} disabled={!d} className="btn-secondary h-8 gap-1.5 px-3 text-[13px]"><Users className="h-4 w-4" />Chọn nhân viên ({d?.ids.length ?? 0})</button>
-          <button type="button" onClick={() => window.print()} className="btn-secondary h-8 gap-1.5 px-3 text-[13px]"><Printer className="h-4 w-4" />In</button>
+          <button type="button" disabled={!d} onClick={inBang} className="btn-secondary h-8 gap-1.5 px-3 text-[13px]"><Printer className="h-4 w-4" />In bảng phân tích</button>
         </div>
       </div>
 
