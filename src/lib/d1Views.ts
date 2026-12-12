@@ -98,11 +98,12 @@ FROM de_xuat d LEFT JOIN (SELECT c.id_de_xuat, count(*) AS so_dong, round(sum(c.
     coalesce(l.canh_bao_truoc_ngay, hm.canh_bao_truoc_ngay, 7) AS canh_bao_truoc,
     (SELECT max(n.ngay_thuc_hien) FROM nhat_ky_bao_tri n WHERE n.id_khu_vuc = l.id_khu_vuc AND n.id_hang_muc = l.id_hang_muc) AS ngay_goc_gan_nhat
   FROM lich_bao_tri l LEFT JOIN khu_vuc kv ON kv.id = l.id_khu_vuc LEFT JOIN hang_muc_bao_tri hm ON hm.id = l.id_hang_muc),
-calc AS (SELECT b.*, ${congNgay('b.ngay_goc_gan_nhat', 'b.chu_ky')} AS ngay_ke_tiep,
-    ${cach(congNgay('b.ngay_goc_gan_nhat', 'b.chu_ky'), HOM_NAY)} AS so_ngay_con_lai FROM base b)
+goc AS (SELECT b.*, coalesce(b.ngay_goc_gan_nhat, CASE WHEN ${lowerVN("coalesce(b.trang_thai, '')")} NOT LIKE '%ngưng%'
+    THEN date(b.created_at, '+7 hours') END) AS ngay_tinh FROM base b),
+calc AS (SELECT g.*, ${congNgay('g.ngay_tinh', 'g.chu_ky')} AS ngay_ke_tiep,
+    ${cach(congNgay('g.ngay_tinh', 'g.chu_ky'), HOM_NAY)} AS so_ngay_con_lai FROM goc g)
 SELECT ${cot('lich_bao_tri')}, tang, ten_khu_vuc, ten_hang_muc, nhom, chu_ky, canh_bao_truoc, ngay_goc_gan_nhat, ngay_ke_tiep, so_ngay_con_lai,
   CASE WHEN ${lowerVN("coalesce(trang_thai, '')")} LIKE '%ngưng%' THEN 'TẠM NGƯNG'
-    WHEN ngay_goc_gan_nhat IS NULL THEN 'CHỜ NGÀY GỐC'
     WHEN chu_ky IS NULL THEN 'THIẾU CHU KỲ'
     WHEN so_ngay_con_lai < 0 THEN 'TRỄ LỊCH'
     WHEN so_ngay_con_lai = 0 THEN 'ĐẾN HẠN HÔM NAY'

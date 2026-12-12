@@ -95,7 +95,9 @@ describe('view tính toán trên D1', () => {
       hang_muc_bao_tri: [{ id: 'HM1', ten_hang_muc: 'Thang máy', chu_ky_mac_dinh: 30, canh_bao_truoc_ngay: 7 }],
       khu_vuc: [{ id: 'KV1', ten_khu_vuc: 'Sảnh' }],
       lich_bao_tri: [{ id: 'L1', id_khu_vuc: 'KV1', id_hang_muc: 'HM1', trang_thai: 'Hoạt động' }, { id: 'L2', id_khu_vuc: 'KV2', id_hang_muc: 'HM1', trang_thai: 'Ngưng hoạt động' },
-        { id: 'L3', id_khu_vuc: 'KV4', id_hang_muc: 'HM1', trang_thai: 'Hoạt động', chu_ky_ngay: 10, canh_bao_truoc_ngay: 2 }],
+        { id: 'L3', id_khu_vuc: 'KV4', id_hang_muc: 'HM1', trang_thai: 'Hoạt động', chu_ky_ngay: 10, canh_bao_truoc_ngay: 2 },
+        // chưa có lần nào: hạn đầu tiên = ngày tạo (giờ VN) + chu kỳ; 20:00 UTC là sáng hôm sau ở VN
+        { id: 'L4', id_khu_vuc: 'KV5', id_hang_muc: 'HM1', trang_thai: 'Hoạt động', created_at: `${ngay(-36)}T20:00:00.123456+00:00` }],
       nhat_ky_bao_tri: [
         { id: 'N1', id_khu_vuc: 'KV1', id_hang_muc: 'HM1', ngay_thuc_hien: ngay(-60) },
         { id: 'N2', id_khu_vuc: 'KV1', id_hang_muc: 'HM1', ngay_thuc_hien: ngay(-25) },
@@ -110,6 +112,7 @@ describe('view tính toán trên D1', () => {
       { id: 'L1', chu_ky: 30, ngay_goc_gan_nhat: ngay(-25), ngay_ke_tiep: ngay(5), so_ngay_con_lai: 5, canh_bao: 'SẮP ĐẾN HẠN', ten_khu_vuc: 'Sảnh' },
       { id: 'L2', chu_ky: 30, ngay_goc_gan_nhat: null, ngay_ke_tiep: null, so_ngay_con_lai: null, canh_bao: 'TẠM NGƯNG', ten_khu_vuc: null },
       { id: 'L3', chu_ky: 10, ngay_goc_gan_nhat: ngay(-7), ngay_ke_tiep: ngay(3), so_ngay_con_lai: 3, canh_bao: 'CÒN LỊCH', ten_khu_vuc: null },
+      { id: 'L4', chu_ky: 30, ngay_goc_gan_nhat: null, ngay_ke_tiep: ngay(-5), so_ngay_con_lai: -5, canh_bao: 'TRỄ LỊCH', ten_khu_vuc: null },
     ])
     const nk = (await db.from('v_nhat_ky_bao_tri').select('id, ngay_ke_tiep, da_co_lan_sau, canh_bao').order('id')).data
     expect(nk).toEqual([

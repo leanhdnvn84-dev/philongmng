@@ -30,7 +30,7 @@ export type UiPerms = { create: boolean; edit: boolean; delete: boolean; approve
 const RED = /QUÁ HẠN|TRỄ|HẾT HẠN|DƯỚI TỒN|Từ chối|Hủy|Đã thanh lý|THIẾU/i
 const AMBER = /SẮP|ĐẾN HẠN|CẦN LÀM|Chờ duyệt|Nháp|Bảo trì|Hẹn|Chờ thanh lý|Đang thực hiện|ĐANG LÀM/i
 const GREEN = /HOÀN THÀNH|CÒN LỊCH|Hoàn thành|Đã duyệt|Đã chốt|Hoạt động|Trong kho|Đã ra|Trống|Đang sử dụng|Đang thuê/i
-const BLUE = /CHỜ NGÀY GỐC|CHƯA BẮT ĐẦU|Chưa thực hiện|Đang trong tòa nhà|Mới/i
+const BLUE = /CHƯA BẮT ĐẦU|Chưa thực hiện|Đang trong tòa nhà|Mới/i
 const tone = (v: string) => (/ĐÃ BẢO TRÌ|MỚI BẢO TRÌ|^Đạt$/i.test(v) ? 'green' : RED.test(v) ? 'red' : AMBER.test(v) ? 'amber' : BLUE.test(v) ? 'blue' : GREEN.test(v) ? 'green' : 'gray')
 const pill = (v: string) => `pill-${tone(v)}`
 const vnDay = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date())

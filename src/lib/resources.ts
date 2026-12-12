@@ -309,7 +309,7 @@ export const RESOURCES: Resource[] = [
       fields: [{ name: 'che_do', label: 'Chế độ', type: 'select', options: [LAM_MOI_XEM, LAM_MOI_CHAY], default: LAM_MOI_XEM, required: true }],
     }, {
       key: 'ghi_nhan', label: 'Ghi nhận bảo trì', perm: 'create',
-      // kế hoạch chưa có lần nào ("chờ ngày gốc") cũng ghi nhận được: lần ghi đầu tiên chính là ngày gốc
+      // kế hoạch chưa có lần nào: hạn đầu tiên tính từ ngày tạo kế hoạch; lần ghi đầu tiên thành ngày gốc
       show: (r) => r?.trang_thai !== 'Tạm ngưng',
       prefill: (r) => ({ noi_dung_thuc_hien: noiDungMacDinh(r?.ten_hang_muc) }),
       fields: [

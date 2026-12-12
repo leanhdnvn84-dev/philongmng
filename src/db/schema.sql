@@ -321,19 +321,21 @@ WITH base AS (
   LEFT JOIN public.khu_vuc kv ON kv.id = l.id_khu_vuc
   LEFT JOIN public.hang_muc_bao_tri hm ON hm.id = l.id_hang_muc
 ), calc AS (
-  SELECT b.*, (b.ngay_goc_gan_nhat + b.chu_ky) AS ngay_ke_tiep,
-    (b.ngay_goc_gan_nhat + b.chu_ky) - public.today_vn() AS so_ngay_con_lai
+  -- chưa có lần bảo trì nào: hạn đầu tiên = ngày tạo kế hoạch + chu kỳ (kế hoạch đang chạy)
+  SELECT b.*, (coalesce(b.ngay_goc_gan_nhat, CASE WHEN lower(coalesce(b.trang_thai,'')) NOT LIKE '%ngưng%'
+      THEN (b.created_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date END) + b.chu_ky) AS ngay_ke_tiep
   FROM base b
+), con AS (
+  SELECT c.*, c.ngay_ke_tiep - public.today_vn() AS so_ngay_con_lai FROM calc c
 )
 SELECT c.*, CASE
   WHEN lower(coalesce(c.trang_thai,'')) LIKE '%ngưng%' THEN 'TẠM NGƯNG'
-  WHEN c.ngay_goc_gan_nhat IS NULL THEN 'CHỜ NGÀY GỐC'
   WHEN c.chu_ky IS NULL THEN 'THIẾU CHU KỲ'
   WHEN c.so_ngay_con_lai < 0 THEN 'TRỄ LỊCH'
   WHEN c.so_ngay_con_lai = 0 THEN 'ĐẾN HẠN HÔM NAY'
   WHEN c.so_ngay_con_lai <= c.canh_bao_truoc THEN 'SẮP ĐẾN HẠN'
   ELSE 'CÒN LỊCH' END AS canh_bao
-FROM calc c;
+FROM con c;
 
 CREATE OR REPLACE FUNCTION public.cv_is_done(st TEXT, kq TEXT) RETURNS BOOLEAN LANGUAGE sql IMMUTABLE AS $$
   SELECT (lower(coalesce(st,'')) LIKE '%hoàn thành%' AND lower(coalesce(st,'')) NOT LIKE '%chưa%')
