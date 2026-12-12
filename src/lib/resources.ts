@@ -31,6 +31,9 @@ export interface Field {
 
 export type Perm = 'view' | 'create' | 'edit' | 'delete' | 'approve'
 
+export const LAM_MOI_XEM = 'Xem trước (chưa thay đổi gì)'
+export const LAM_MOI_CHAY = 'Làm mới ngay theo nhật ký bảo trì'
+
 export interface Action {
   key: string
   label: string
@@ -297,6 +300,10 @@ export const RESOURCES: Resource[] = [
     optionLabel: (r) => `${r.khu_vuc?.ma_khu_vuc ?? '?'} · ${r.khu_vuc?.ten_khu_vuc ?? '?'} — ${r.hang_muc_bao_tri?.ten_hang_muc ?? '?'}`,
     // V191 "Ghi nhận bảo trì": writes a log for this area + item; the next due date is recomputed from it
     actions: [{
+      // dựng lại kế hoạch theo đúng nhật ký bảo trì; xem trước rồi mới làm (có xóa kế hoạch thừa nên cần quyền xóa)
+      key: 'lam_moi', label: 'Làm mới', perm: 'delete', scope: 'page',
+      fields: [{ name: 'che_do', label: 'Chế độ', type: 'select', options: [LAM_MOI_XEM, LAM_MOI_CHAY], default: LAM_MOI_XEM, required: true }],
+    }, {
       key: 'ghi_nhan', label: 'Ghi nhận bảo trì', perm: 'create',
       // kế hoạch chưa có lần nào ("chờ ngày gốc") cũng ghi nhận được: lần ghi đầu tiên chính là ngày gốc
       show: (r) => r?.trang_thai !== 'Tạm ngưng',

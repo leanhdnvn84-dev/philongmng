@@ -507,7 +507,8 @@ export default function ResourceManager({
     return () => window.removeEventListener('pl-search', on)
   }, [compact])
   useEffect(() => { const t = setTimeout(() => { setPage(1); setQuery(search.trim()) }, 350); return () => clearTimeout(t) }, [search])
-  useEffect(() => { if (msg?.type === 'ok') { const t = setTimeout(() => setMsg(null), 3500); return () => clearTimeout(t) } }, [msg])
+  // thông báo nhiều dòng (kết quả xem trước, làm mới…) giữ lại cho người dùng đọc, tự đóng chỉ với thông báo ngắn
+  useEffect(() => { if (msg?.type === 'ok' && !msg.text.includes('\n')) { const t = setTimeout(() => setMsg(null), 3500); return () => clearTimeout(t) } }, [msg])
   useEffect(() => { setPage(1) }, [status, side, day, pf])
   const flash = (text: string, type: 'ok' | 'err' = 'ok') => setMsg({ type, text })
 
@@ -937,7 +938,7 @@ export default function ResourceManager({
 
   const message = msg && (
     <div role="status" className={`flex items-start justify-between gap-3 rounded-[9px] border px-4 py-2.5 text-sm font-semibold ${msg.type === 'ok' ? 'bg-green-50 text-green-800 border-green-200' : 'bg-red-50 text-red-800 border-red-200'}`}>
-      <span>{msg.text}</span>
+      <span className="whitespace-pre-line">{msg.text}</span>
       <button onClick={() => setMsg(null)} aria-label="Đóng" className="opacity-60 hover:opacity-100"><X className="h-4 w-4" /></button>
     </div>
   )

@@ -2,7 +2,8 @@ import { createBackup } from '@/lib/backup'
 import 'server-only'
 import { dataDb } from '@/lib/dataDb'
 import type { AuthContext } from '@/lib/auth'
-import { NV_NGHI, type Resource } from '@/lib/resources'
+import { LAM_MOI_CHAY, NV_NGHI, type Resource } from '@/lib/resources'
+import { tomTatLamMoi } from '@/lib/lamMoiKeHoach'
 import { runAlerts, summarize } from '@/lib/alerts'
 import { audit, dayMonthVN, kiemTraNhanVienNghi, timeVN, todayVN } from '@/lib/crud'
 import { notifyKho, notifyStatusChange, notifySuaDeXuat } from '@/lib/telegramNotify'
@@ -340,6 +341,14 @@ const ghiNhanBaoTri: Handler = async ({ auth, id, row, input }) => {
   return { id: data.id, message: `Đã ghi nhận bảo trì ${data.id} ngày ${day.slice(8, 10)}/${day.slice(5, 7)}/${day.slice(0, 4)}` }
 }
 
+// ── Kế hoạch bảo trì: làm mới theo nhật ký ──
+const lamMoiKeHoach: Handler = async ({ auth, input }) => {
+  const chay = one(input.che_do) === LAM_MOI_CHAY
+  const { data, error } = await dataDb().rpc('lam_moi_ke_hoach_bao_tri', { p_chay: chay, p_email: auth.email ?? null })
+  if (error) throw error
+  return { message: tomTatLamMoi(data, chay) }
+}
+
 // ── Tiền điện ──
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/
 const taoKy: Handler = async ({ auth, input }) => {
@@ -442,7 +451,7 @@ const HANDLERS: Record<string, Record<string, Handler>> = {
   vat_tu: { dieu_chinh: dieuChinh, nhap_xuat: nhapXuat(), nhap_kho: nhapXuat('NHAP'), xuat_kho: nhapXuat('XUAT') },
   thiet_bi: { chuyen, thu_hoi: thuHoi, tach: tachMay, tach_tat_ca: tachTatCa },
   tien_dien: { tao_ky: taoKy, chot_ky: chotKy },
-  lich_bao_tri: { ghi_nhan: ghiNhanBaoTri },
+  lich_bao_tri: { ghi_nhan: ghiNhanBaoTri, lam_moi: lamMoiKeHoach },
   cau_hinh_email_canh_bao: { chay_ngay: chayCanhBao },
 }
 
