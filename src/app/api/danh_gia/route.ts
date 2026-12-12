@@ -35,12 +35,14 @@ export async function GET(req: NextRequest) {
   const ids = (daChon ?? nhanVien.filter((n) => NHOM_MAC_DINH.test(`${n.phong_ban} ${n.chuc_vu}`) && !KHONG_MAC_DINH.test(`${n.chuc_vu}`)).map((n) => n.id))
     .filter((id) => nhanVien.some((n) => n.id === id))
 
-  const [viec, hangNgay, logs, lich, cham] = await Promise.all([
-    all(() => db.from('v_cong_viec').select('id, id_nguoi_thuc_hien, nguoi_lam_cung, muc_do, deadline, ngay_hoan_thanh, canh_bao').gte('ngay_giao', r.from).lte('ngay_giao', r.to).order('id')),
-    all(() => db.from('cong_viec_hang_ngay').select('id, id_nguoi_thuc_hien, trang_thai, ngay, ngay_hoan_thanh').gte('ngay', r.from).lte('ngay', r.to).order('id')),
+  const [viec, hangNgay, logs, lich, cham, hangMuc, khuVuc] = await Promise.all([
+    all(() => db.from('v_cong_viec').select('id, noi_dung, ngay_giao, id_nguoi_thuc_hien, nguoi_lam_cung, muc_do, deadline, ngay_hoan_thanh, canh_bao').gte('ngay_giao', r.from).lte('ngay_giao', r.to).order('id')),
+    all(() => db.from('cong_viec_hang_ngay').select('id, noi_dung, id_nguoi_thuc_hien, trang_thai, ngay, ngay_hoan_thanh').gte('ngay', r.from).lte('ngay', r.to).order('id')),
     all(() => db.from('nhat_ky_bao_tri').select('id, id_khu_vuc, id_hang_muc, ngay_thuc_hien, id_nguoi_thuc_hien').lte('ngay_thuc_hien', r.to).order('id')),
     all(() => db.from('v_lich_bao_tri').select('id_khu_vuc, id_hang_muc, chu_ky, canh_bao, id_nguoi_phu_trach, trang_thai').order('id')),
     docCauHinh(dgKhoaKy(ky)),
+    all(() => db.from('hang_muc_bao_tri').select('id, ten_hang_muc').order('id')),
+    all(() => db.from('khu_vuc').select('id, ma_khu_vuc').order('id')),
   ])
   const chuKy = new Map(lich.map((l) => [`${l.id_khu_vuc}|${l.id_hang_muc}`, l.chu_ky as number | null]))
   const han = hanBaoTri(logs, (kv, hm) => chuKy.get(`${kv}|${hm}`) ?? null)
@@ -54,7 +56,19 @@ export async function GET(req: NextRequest) {
     hangNgay: hangNgay.map((h) => ({ id_nguoi_thuc_hien: h.id_nguoi_thuc_hien, ngay: h.ngay, ngay_hoan_thanh: h.ngay_hoan_thanh, xong: /hoàn thành/i.test(h.trang_thai ?? '') && !/chưa/i.test(h.trang_thai ?? '') })),
     baoTri: logs.filter((l) => l.ngay_thuc_hien >= r.from).map((l) => ({ id_nguoi_thuc_hien: l.id_nguoi_thuc_hien, ngay_thuc_hien: l.ngay_thuc_hien, han: han.get(l.id) ?? null })),
   })
-  return NextResponse.json({ success: true, ky, ...r, chot, macDinh: daChon === null, ids, nhanVien, rows })
+  // danh sách từng đầu việc của mỗi người được đánh giá, để xem trong chi tiết
+  const tenHm = new Map(hangMuc.map((h) => [h.id, h.ten_hang_muc])), maKv = new Map(khuVuc.map((k) => [k.id, k.ma_khu_vuc]))
+  const coTrong = (ds: string | null, id: string) => String(ds ?? '').split(/[,;\s]+/).includes(id)
+  const chiTiet = Object.fromEntries(ids.map((id) => [id, {
+    viec: viec.filter((v) => v.id_nguoi_thuc_hien === id).map((v) => ({ id: v.id, noi_dung: v.noi_dung, muc_do: v.muc_do, ngay: v.ngay_giao, deadline: v.deadline, ngay_hoan_thanh: v.ngay_hoan_thanh, canh_bao: v.canh_bao })),
+    lamCung: viec.filter((v) => v.id_nguoi_thuc_hien !== id && coTrong(v.nguoi_lam_cung, id)).map((v) => ({ id: v.id, noi_dung: v.noi_dung, muc_do: v.muc_do, ngay: v.ngay_giao, deadline: v.deadline, ngay_hoan_thanh: v.ngay_hoan_thanh, canh_bao: v.canh_bao })),
+    baoTri: logs.filter((l) => l.id_nguoi_thuc_hien === id && l.ngay_thuc_hien >= r.from)
+      .map((l) => ({ id: l.id, ngay: l.ngay_thuc_hien, hang_muc: tenHm.get(l.id_hang_muc) ?? l.id_hang_muc, vi_tri: maKv.get(l.id_khu_vuc) ?? l.id_khu_vuc, han: han.get(l.id) ?? null }))
+      .sort((a, b) => b.ngay.localeCompare(a.ngay)),
+    hangNgay: hangNgay.filter((h) => h.id_nguoi_thuc_hien === id).map((h) => ({ id: h.id, noi_dung: h.noi_dung, ngay: h.ngay, trang_thai: h.trang_thai }))
+      .sort((a, b) => b.ngay.localeCompare(a.ngay)),
+  }]))
+  return NextResponse.json({ success: true, ky, ...r, chot, macDinh: daChon === null, ids, nhanVien, rows, chiTiet })
 }
 
 export async function POST(req: NextRequest) {

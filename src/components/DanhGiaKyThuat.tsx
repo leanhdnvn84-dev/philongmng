@@ -6,7 +6,10 @@ import { TEN_LOAI, TIEU_CHI_TAY, DU_LIEU_TOI_THIEU, type DongDanhGia, type KeyTa
 /** Đánh giá kỹ thuật: xếp hạng các nhân viên được chọn trong một kỳ (60 điểm tự động + 40 điểm quản lý chấm). */
 type Loai = 'thang' | 'quy' | 'nam'
 type NV = { id: string; ho_ten: string; chuc_vu: string | null; phong_ban: string | null }
-type Data = { ky: string; ten: string; from: string; to: string; chot: string; macDinh: boolean; ids: string[]; nhanVien: NV[]; rows: DongDanhGia[] }
+type Viec = { id: string; noi_dung: string | null; muc_do: string | null; ngay: string; deadline: string | null; ngay_hoan_thanh: string | null; canh_bao: string | null }
+type ChiTietNV = { viec: Viec[]; lamCung: Viec[]; baoTri: { id: string; ngay: string; hang_muc: string; vi_tri: string; han: string | null }[]; hangNgay: { id: string; noi_dung: string | null; ngay: string; trang_thai: string | null }[] }
+type Data = { ky: string; ten: string; from: string; to: string; chot: string; macDinh: boolean; ids: string[]; nhanVien: NV[]; rows: DongDanhGia[]; chiTiet: Record<string, ChiTietNV> }
+const dmy = (iso: string | null) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '—')
 
 const homNay = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date())
 const kyHienTai = (l: Loai) => { const [y, m] = homNay().split('-').map(Number); return l === 'nam' ? `${y}` : l === 'quy' ? `${y}-Q${Math.ceil(m / 3)}` : `${y}-${String(m).padStart(2, '0')}` }
@@ -75,9 +78,14 @@ export default function DanhGiaKyThuat() {
             </p>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[860px] text-[13px] tabular-nums">
+            <table className="w-full min-w-[1180px] text-[13px] tabular-nums">
               <thead><tr className="border-b border-navy-200 text-left text-[12px] text-ink-mute">
                 <th className="px-3 py-2">Hạng</th><th className="px-2 py-2">Nhân viên</th>
+                <th className="px-2 py-2 text-right" title="Công việc là người chính">Công việc</th>
+                <th className="px-2 py-2 text-right" title="Công việc làm cùng">Làm cùng</th>
+                <th className="px-2 py-2 text-right" title="Việc hằng ngày đã xong / tổng">Hằng ngày</th>
+                <th className="px-2 py-2 text-right" title="Lần bảo trì không trễ / tổng">Bảo trì</th>
+                <th className="px-2 py-2 text-right" title="Công việc đang quá hạn">Quá hạn</th>
                 <th className="px-2 py-2 text-right">Khối lượng<br /><span className="font-normal">/20</span></th>
                 <th className="px-2 py-2 text-right">Đúng hạn<br /><span className="font-normal">/20</span></th>
                 <th className="px-2 py-2 text-right">Hoàn thành<br /><span className="font-normal">/10</span></th>
@@ -92,6 +100,11 @@ export default function DanhGiaKyThuat() {
                   <tr key={r.id} onClick={() => setXem(r.id)} className={`cursor-pointer border-b border-navy-100 hover:bg-navy-50 ${r.duDuLieu ? '' : 'text-ink-mute'}`}>
                     <td className="px-3 py-2 font-black text-navy-900">{r.hang ?? '—'}</td>
                     <td className="px-2 py-2"><div className="font-bold text-navy-900">{ten(r.id)}</div><div className="text-[11.5px] text-ink-mute">{r.id} · {r.so.dauViec} đầu việc</div></td>
+                    <td className="px-2 py-2 text-right">{r.so.viecChinh ? <>{r.so.daXong}/{r.so.viecChinh}</> : '—'}</td>
+                    <td className="px-2 py-2 text-right">{r.so.lamCung || '—'}</td>
+                    <td className="px-2 py-2 text-right">{r.so.hangNgay ? <>{r.so.hangNgayXong}/{r.so.hangNgay}</> : '—'}</td>
+                    <td className="px-2 py-2 text-right">{r.so.baoTri ? <>{r.so.baoTriDungHan}/{r.so.baoTri}</> : '—'}</td>
+                    <td className={`px-2 py-2 text-right ${r.so.quaHan ? 'font-bold text-red-600' : ''}`}>{r.so.quaHan || '—'}</td>
                     <td className="px-2 py-2 text-right">{so(r.khoiLuong)}</td>
                     <td className="px-2 py-2 text-right">{so(r.dungHan)}</td>
                     <td className="px-2 py-2 text-right">{so(r.hoanThanh)}</td>
@@ -104,7 +117,7 @@ export default function DanhGiaKyThuat() {
                       : <span className="text-[12px]">Chưa đủ dữ liệu</span>}</td>
                   </tr>
                 ))}
-                {!d.rows.length && <tr><td colSpan={10} className="px-3 py-6 text-center text-ink-mute">Chưa chọn nhân viên nào để đánh giá.</td></tr>}
+                {!d.rows.length && <tr><td colSpan={15} className="px-3 py-6 text-center text-ink-mute">Chưa chọn nhân viên nào để đánh giá.</td></tr>}
               </tbody>
             </table>
           </div>
@@ -112,7 +125,7 @@ export default function DanhGiaKyThuat() {
         </section>
       )}
 
-      {dong && d && <ChiTiet r={dong} ten={ten(dong.id)} ky={d.ky} tenKy={d.ten} onClose={() => setXem(null)} onSaved={tai} />}
+      {dong && d && <ChiTiet r={dong} ct={d.chiTiet?.[dong.id]} ten={ten(dong.id)} ky={d.ky} tenKy={d.ten} onClose={() => setXem(null)} onSaved={tai} />}
       {chon && d && <ChonNhanVien d={d} onClose={() => setChon(false)} onSaved={() => { setChon(false); tai() }} />}
     </div>
   )
@@ -134,7 +147,7 @@ function Hop({ title, onClose, children }: { title: string; onClose: () => void;
   )
 }
 
-function ChiTiet({ r, ten, ky, tenKy, onClose, onSaved }: { r: DongDanhGia; ten: string; ky: string; tenKy: string; onClose: () => void; onSaved: () => void }) {
+function ChiTiet({ r, ct, ten, ky, tenKy, onClose, onSaved }: { r: DongDanhGia; ct?: ChiTietNV; ten: string; ky: string; tenKy: string; onClose: () => void; onSaved: () => void }) {
   const [f, setF] = useState<Record<string, string>>(() => ({ ...Object.fromEntries(TIEU_CHI_TAY.map((t) => [t.key, String(r.cham?.[t.key] ?? '')])), nhan_xet: r.cham?.nhan_xet ?? '' }))
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null)
   const [busy, setBusy] = useState(false)
@@ -165,6 +178,7 @@ function ChiTiet({ r, ten, ky, tenKy, onClose, onSaved }: { r: DongDanhGia; ten:
           <tr key={k} className="border-b border-navy-100 align-top"><td className="py-1.5 pr-2 font-bold text-navy-900">{k}</td><td className="py-1.5 pr-3 text-right font-black tabular-nums">{v}</td><td className="py-1.5 text-[12.5px] text-ink-soft">{g}</td></tr>
         ))}</tbody>
       </table>
+      {ct && <DanhSach ct={ct} />}
       <div className="rounded-xl border border-navy-200 p-3">
         <div className="mb-2 text-[13px] font-black text-navy-900">Quản lý chấm (1–5 mỗi tiêu chí, quy đổi ×2)</div>
         <div className="grid gap-2 sm:grid-cols-2">
@@ -185,6 +199,63 @@ function ChiTiet({ r, ten, ky, tenKy, onClose, onSaved }: { r: DongDanhGia; ten:
         </div>
       </div>
     </Hop>
+  )
+}
+
+const TRANG_VIEC: Record<string, string> = { 'HOÀN THÀNH': 'text-emerald-700', 'QUÁ HẠN': 'text-red-600' }
+function Nhom({ title, n, children }: { title: string; n: string; children: React.ReactNode }) {
+  return (
+    <details className="rounded-xl border border-navy-200">
+      <summary className="flex cursor-pointer items-center gap-2 px-3 py-2 text-[13px] font-black text-navy-900"><span className="flex-1">{title}</span><span className="rounded-full bg-navy-100 px-2 py-0.5 text-[12px] tabular-nums">{n}</span></summary>
+      <div className="max-h-72 overflow-y-auto border-t border-navy-100">{children}</div>
+    </details>
+  )
+}
+const Trong = () => <p className="px-3 py-2 text-[12.5px] text-ink-mute">Không có trong kỳ.</p>
+function BangViec({ ds }: { ds: Viec[] }) {
+  if (!ds.length) return <Trong />
+  return (
+    <table className="w-full text-[12.5px]"><tbody>{ds.map((v) => (
+      <tr key={v.id} className="border-b border-navy-100 align-top">
+        <td className="whitespace-nowrap px-3 py-1.5 font-semibold text-navy-800">{v.id}</td>
+        <td className="px-2 py-1.5">{v.noi_dung || '—'}{v.muc_do && v.muc_do !== 'Bình thường' && <span className="ml-1 text-[11.5px] font-bold text-amber-700">{v.muc_do}</span>}</td>
+        <td className="whitespace-nowrap px-2 py-1.5 text-right text-ink-mute">hạn {dmy(v.deadline)}<br />xong {dmy(v.ngay_hoan_thanh)}</td>
+        <td className={`whitespace-nowrap px-3 py-1.5 text-right text-[11.5px] font-bold ${TRANG_VIEC[v.canh_bao ?? ''] ?? 'text-ink-soft'}`}>{v.canh_bao ?? ''}</td>
+      </tr>
+    ))}</tbody></table>
+  )
+}
+function DanhSach({ ct }: { ct: ChiTietNV }) {
+  const xongViec = ct.viec.filter((v) => v.canh_bao === 'HOÀN THÀNH').length
+  const btDung = ct.baoTri.filter((b) => !b.han || b.ngay <= b.han).length
+  const hnXong = ct.hangNgay.filter((h) => /hoàn thành/i.test(h.trang_thai ?? '') && !/chưa/i.test(h.trang_thai ?? '')).length
+  return (
+    <div className="space-y-2">
+      <div className="text-[13px] font-black text-navy-900">Danh sách đầu việc trong kỳ</div>
+      <Nhom title="Công việc (người chính)" n={`${xongViec}/${ct.viec.length} xong`}><BangViec ds={ct.viec} /></Nhom>
+      <Nhom title="Công việc làm cùng" n={`${ct.lamCung.length}`}><BangViec ds={ct.lamCung} /></Nhom>
+      <Nhom title="Bảo trì" n={`${btDung}/${ct.baoTri.length} không trễ`}>
+        {ct.baoTri.length ? <table className="w-full text-[12.5px]"><tbody>{ct.baoTri.map((b) => {
+          const tre = b.han && b.ngay > b.han
+          return (
+            <tr key={b.id} className="border-b border-navy-100">
+              <td className="whitespace-nowrap px-3 py-1.5 font-semibold text-navy-800">{dmy(b.ngay)}</td>
+              <td className="px-2 py-1.5">{b.hang_muc}<span className="ml-1 text-ink-mute">· {b.vi_tri}</span></td>
+              <td className={`whitespace-nowrap px-3 py-1.5 text-right text-[11.5px] font-bold ${tre ? 'text-red-600' : 'text-emerald-700'}`}>{b.han ? (tre ? `trễ, hạn ${dmy(b.han)}` : `đúng hạn ${dmy(b.han)}`) : 'lần đầu'}</td>
+            </tr>
+          )
+        })}</tbody></table> : <Trong />}
+      </Nhom>
+      <Nhom title="Công việc hằng ngày" n={`${hnXong}/${ct.hangNgay.length} xong`}>
+        {ct.hangNgay.length ? <table className="w-full text-[12.5px]"><tbody>{ct.hangNgay.map((h) => (
+          <tr key={h.id} className="border-b border-navy-100">
+            <td className="whitespace-nowrap px-3 py-1.5 font-semibold text-navy-800">{dmy(h.ngay)}</td>
+            <td className="px-2 py-1.5">{h.noi_dung || '—'}</td>
+            <td className="whitespace-nowrap px-3 py-1.5 text-right text-[11.5px] text-ink-soft">{h.trang_thai ?? ''}</td>
+          </tr>
+        ))}</tbody></table> : <Trong />}
+      </Nhom>
+    </div>
   )
 }
 
