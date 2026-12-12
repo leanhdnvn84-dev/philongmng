@@ -1,5 +1,5 @@
 # Phi Long Service. Deploy: see README.md. Secrets (never in this file): SETUP_KEY, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID.
-name = "philong"
+name = "philong-service"
 main = "worker/index.js"
 compatibility_date = "2026-11-27"
 
