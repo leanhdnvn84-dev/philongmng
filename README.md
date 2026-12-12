@@ -76,6 +76,13 @@ R2 phải được bật trong tài khoản Cloudflare (Dashboard → R2, lần 
 Sau khi deploy: mở `/khoi-tao`, nhập `SETUP_KEY` để tạo tài khoản chủ (chỉ được một lần), rồi vào `/van-phong`.
 Tuỳ chọn: `npx wrangler secret put TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `SEPAY_API_KEY`.
 
+Deploy tự động bằng GitHub Actions (`.github/workflows/deploy.yml`): mỗi lần push lên `main` hoặc nhánh
+`claude/festive-meitner-86v98e`, Actions chạy kiểm thử, migration rồi deploy Worker `philong-service`.
+Cần secret `CLOUDFLARE_API_TOKEN` trong GitHub (Settings → Secrets and variables → Actions). Actions không tạo
+`SETUP_KEY` (log có thể công khai): đặt một lần bằng tay, trên Dashboard (Worker `philong-service` → Settings →
+Variables and Secrets, kiểu Secret) hoặc `npx wrangler secret put SETUP_KEY --name philong-service`.
+D1 `philong` và R2 `philong-photos` phải có sẵn (tạo bằng `scripts/deploy.sh` hoặc trên Dashboard).
+
 ## Chưa có trong bản này
 Tự đóng việc khi đủ tiền (hiện vẫn cần người bấm), hoàn tiền, nhắc khách gia hạn hợp đồng, báo cáo doanh thu, app Android chạy ngầm, bản đồ trực tiếp, hợp đồng bảo trì định kỳ, kho vật tư, hoá đơn VAT, gửi SMS/Zalo tự động.
 Thiết kế dữ liệu quản lý toà nhà (bản Next.js cũ) giữ ở `docs/legacy/` để tham khảo.
