@@ -37,7 +37,7 @@ export async function GET(req: NextRequest) {
 
   const [viec, hangNgay, logs, lich, cham] = await Promise.all([
     all(() => db.from('v_cong_viec').select('id, id_nguoi_thuc_hien, nguoi_lam_cung, muc_do, deadline, ngay_hoan_thanh, canh_bao').gte('ngay_giao', r.from).lte('ngay_giao', r.to).order('id')),
-    all(() => db.from('cong_viec_hang_ngay').select('id, id_nguoi_thuc_hien, trang_thai').gte('ngay', r.from).lte('ngay', r.to).order('id')),
+    all(() => db.from('cong_viec_hang_ngay').select('id, id_nguoi_thuc_hien, trang_thai, ngay, ngay_hoan_thanh').gte('ngay', r.from).lte('ngay', r.to).order('id')),
     all(() => db.from('nhat_ky_bao_tri').select('id, id_khu_vuc, id_hang_muc, ngay_thuc_hien, id_nguoi_thuc_hien').lte('ngay_thuc_hien', r.to).order('id')),
     all(() => db.from('v_lich_bao_tri').select('id_khu_vuc, id_hang_muc, chu_ky, canh_bao, id_nguoi_phu_trach, trang_thai').order('id')),
     docCauHinh(dgKhoaKy(ky)),
@@ -51,7 +51,7 @@ export async function GET(req: NextRequest) {
   const rows = tinhDanhGia({
     ids, chot, keHoachTre, cham: cham ?? {},
     viec: viec.map((v) => ({ ...v, xong: v.canh_bao === 'HOÀN THÀNH' })),
-    hangNgay: hangNgay.map((h) => ({ id_nguoi_thuc_hien: h.id_nguoi_thuc_hien, xong: /hoàn thành/i.test(h.trang_thai ?? '') && !/chưa/i.test(h.trang_thai ?? '') })),
+    hangNgay: hangNgay.map((h) => ({ id_nguoi_thuc_hien: h.id_nguoi_thuc_hien, ngay: h.ngay, ngay_hoan_thanh: h.ngay_hoan_thanh, xong: /hoàn thành/i.test(h.trang_thai ?? '') && !/chưa/i.test(h.trang_thai ?? '') })),
     baoTri: logs.filter((l) => l.ngay_thuc_hien >= r.from).map((l) => ({ id_nguoi_thuc_hien: l.id_nguoi_thuc_hien, ngay_thuc_hien: l.ngay_thuc_hien, han: han.get(l.id) ?? null })),
   })
   return NextResponse.json({ success: true, ky, ...r, chot, macDinh: daChon === null, ids, nhanVien, rows })

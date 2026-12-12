@@ -1,5 +1,6 @@
 /* Đánh giá kỹ thuật: so sánh các nhân viên được chọn trong một kỳ, xếp hạng từ cao xuống thấp.
- * 60 điểm tự động từ dữ liệu hệ thống + 40 điểm quản lý chấm tay. Không có 'server-only' để test chạy được. */
+ * 60 điểm tự động từ ba nguồn: công việc, công việc hằng ngày, bảo trì + 40 điểm quản lý chấm tay.
+ * Mỗi đầu việc có trọng số (công việc theo mức độ, bảo trì 1, hằng ngày 0,1) dùng chung cho khối lượng, đúng hạn, hoàn thành. Không có 'server-only' để test chạy được. */
 
 /** đánh giá nhân viên là dữ liệu nhạy cảm: chỉ Super Admin và vai trò Quản lý được xem, chấm */
 export const laQuanLy = (a: { superAdmin: boolean; roleName: string }) => a.superAdmin || a.roleName.normalize('NFC').trim().toLowerCase() === 'quản lý'
@@ -37,7 +38,7 @@ export function kyRange(ky: string): { from: string; to: string; ten: string } |
 }
 
 export interface ViecIn { id: string; id_nguoi_thuc_hien: string | null; nguoi_lam_cung: string | null; muc_do: string | null; deadline: string | null; ngay_hoan_thanh: string | null; xong: boolean }
-export interface HangNgayIn { id_nguoi_thuc_hien: string | null; xong: boolean }
+export interface HangNgayIn { id_nguoi_thuc_hien: string | null; ngay: string; ngay_hoan_thanh: string | null; xong: boolean }
 /** nhật ký bảo trì trong kỳ, kèm hạn của lần đó (= lần trước cùng kế hoạch + chu kỳ; null nếu là lần đầu) */
 export interface BaoTriIn { id_nguoi_thuc_hien: string | null; ngay_thuc_hien: string; han: string | null }
 export interface DanhGiaIn {
@@ -51,7 +52,7 @@ export interface DanhGiaIn {
 export interface DongDanhGia {
   id: string
   so: { viecChinh: number; diemCong: number; lamCung: number; baoTri: number; baoTriDungHan: number; hangNgay: number; hangNgayXong: number
-    coHan: number; dungHan: number; denHan: number; daXong: number; quaHan: number; keHoachTre: number; dauViec: number }
+    coHan: number; dungHan: number; canLam: number; daLam: number; denHan: number; daXong: number; quaHan: number; keHoachTre: number; dauViec: number }
   khoiLuong: number; dungHan: number | null; hoanThanh: number | null; tonDong: number
   tuDong: number; tay: number | null; tong: number; tamTinh: boolean; duDuLieu: boolean
   xepLoai: string; hang: number | null; cham: ChamTay | null
@@ -77,25 +78,31 @@ export function tinhDanhGia(inp: DanhGiaIn): DongDanhGia[] {
     const hn = inp.hangNgay.filter((h) => h.id_nguoi_thuc_hien === id)
     const bt = inp.baoTri.filter((b) => b.id_nguoi_thuc_hien === id)
     const btDung = bt.filter((b) => !b.han || b.ngay_thuc_hien <= b.han).length
-    const diemCong = chinh.reduce((a, v) => a + (HE_SO_MUC_DO[v.muc_do ?? ''] ?? 1), 0)
-      + lamCung * HE_SO.lamCung + bt.length * HE_SO.baoTri + hn.length * HE_SO.hangNgay
-    // đúng hạn: việc có hạn đã xong hoặc đã quá hạn tính tới ngày chốt, cộng các lần bảo trì
-    const coHanViec = chinh.filter((v) => v.deadline && (v.xong || v.deadline < inp.chot))
-    const dungViec = coHanViec.filter((v) => v.xong && v.ngay_hoan_thanh && v.ngay_hoan_thanh <= v.deadline!).length
-    const denHan = chinh.filter((v) => !v.deadline || v.deadline <= inp.chot || v.xong)
-    const daXong = denHan.filter((v) => v.xong).length
-    const quaHan = chinh.filter((v) => !v.xong && v.deadline && v.deadline < inp.chot).length
+    const w = (v: ViecIn) => HE_SO_MUC_DO[v.muc_do ?? ''] ?? 1
+    const diemCong = chinh.reduce((a, v) => a + w(v), 0) + lamCung * HE_SO.lamCung + bt.length * HE_SO.baoTri + hn.length * HE_SO.hangNgay
     const keHoachTre = inp.keHoachTre[id] ?? 0
+    // đúng hạn (có trọng số): công việc có hạn đã xong hoặc đã quá hạn tới ngày chốt; mỗi lần bảo trì; việc hằng ngày đã tới ngày
+    const coHanViec = chinh.filter((v) => v.deadline && (v.xong || v.deadline < inp.chot))
+    const dungViec = coHanViec.filter((v) => v.xong && v.ngay_hoan_thanh && v.ngay_hoan_thanh <= v.deadline!)
+    const hnToi = hn.filter((h) => h.xong || h.ngay < inp.chot)
+    const hnDung = hnToi.filter((h) => h.xong && (h.ngay_hoan_thanh ?? h.ngay) <= h.ngay)
+    const coHan = coHanViec.reduce((a, v) => a + w(v), 0) + bt.length * HE_SO.baoTri + hnToi.length * HE_SO.hangNgay
+    const dungHan = dungViec.reduce((a, v) => a + w(v), 0) + btDung * HE_SO.baoTri + hnDung.length * HE_SO.hangNgay
+    // hoàn thành (có trọng số): việc đến hạn đã xong; mỗi lần bảo trì là đã xong, mỗi kế hoạch đang trễ là một lần chưa làm
+    const denHan = chinh.filter((v) => !v.deadline || v.deadline <= inp.chot || v.xong)
+    const daXongViec = denHan.filter((v) => v.xong)
     const hnXong = hn.filter((h) => h.xong).length
-    return { id, chinh: chinh.length, lamCung, hn: hn.length, hnXong, bt: bt.length, btDung, diemCong,
-      coHan: coHanViec.length + bt.length, dungHan: dungViec + btDung, denHan: denHan.length, daXong, quaHan, keHoachTre }
+    const canLam = denHan.reduce((a, v) => a + w(v), 0) + (bt.length + keHoachTre) * HE_SO.baoTri + hnToi.length * HE_SO.hangNgay
+    const daLam = daXongViec.reduce((a, v) => a + w(v), 0) + bt.length * HE_SO.baoTri + hnToi.filter((h) => h.xong).length * HE_SO.hangNgay
+    const quaHan = chinh.filter((v) => !v.xong && v.deadline && v.deadline < inp.chot).length
+    return { id, chinh: chinh.length, lamCung, hn: hn.length, hnXong, bt: bt.length, btDung, diemCong, coHan, dungHan, canLam, daLam,
+      denHan: denHan.length, daXong: daXongViec.length, quaHan, keHoachTre }
   })
   const maxCong = Math.max(0, ...tho.map((t) => t.diemCong))
   const rows: DongDanhGia[] = tho.map((t) => {
     const khoiLuong = maxCong ? (20 * t.diemCong) / maxCong : 0
     const dungHan = t.coHan ? (20 * t.dungHan) / t.coHan : null
-    // hoàn thành: theo công việc; ai không có công việc thì theo việc hằng ngày
-    const hoanThanh = t.denHan ? (10 * t.daXong) / t.denHan : t.hn ? (10 * t.hnXong) / t.hn : null
+    const hoanThanh = t.canLam ? (10 * t.daLam) / t.canLam : null
     const tonDong = Math.max(0, 10 - 2 * t.quaHan - t.keHoachTre)
     // tiêu chí không có dữ liệu thì không tính, phần còn lại quy về thang 60
     const parts: [number | null, number][] = [[khoiLuong, 20], [dungHan, 20], [hoanThanh, 10], [tonDong, 10]]
@@ -104,11 +111,11 @@ export function tinhDanhGia(inp: DanhGiaIn): DongDanhGia[] {
     const cham = inp.cham[t.id] ?? null
     const tay = diemTay(cham)
     const tong = tay === null ? (tuDong * 100) / 60 : tuDong + tay
-    const dauViec = t.chinh + t.lamCung + t.bt
+    const dauViec = t.chinh + t.lamCung + t.bt + t.hn
     return {
       id: t.id,
       so: { viecChinh: t.chinh, diemCong: lam(t.diemCong), lamCung: t.lamCung, baoTri: t.bt, baoTriDungHan: t.btDung, hangNgay: t.hn, hangNgayXong: t.hnXong,
-        coHan: t.coHan, dungHan: t.dungHan, denHan: t.denHan, daXong: t.daXong, quaHan: t.quaHan, keHoachTre: t.keHoachTre, dauViec },
+        coHan: lam(t.coHan), dungHan: lam(t.dungHan), canLam: lam(t.canLam), daLam: lam(t.daLam), denHan: t.denHan, daXong: t.daXong, quaHan: t.quaHan, keHoachTre: t.keHoachTre, dauViec },
       khoiLuong: lam(khoiLuong), dungHan: dungHan === null ? null : lam(dungHan), hoanThanh: hoanThanh === null ? null : lam(hoanThanh), tonDong: lam(tonDong),
       tuDong: lam(tuDong), tay, tong: lam(tong), tamTinh: tay === null, duDuLieu: dauViec >= DU_LIEU_TOI_THIEU,
       xepLoai: xepLoai(lam(tong)), hang: null, cham,

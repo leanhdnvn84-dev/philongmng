@@ -70,8 +70,8 @@ export default function DanhGiaKyThuat() {
           <div className="border-b border-navy-100 px-4 py-2.5">
             <h2 className="text-[13.5px] font-black uppercase text-[#c4121f]">Xếp hạng kỹ thuật · {d.ten}</h2>
             <p className="text-[12px] text-ink-mute">
-              60 điểm tự động (Khối lượng 20 · Đúng hạn 20 · Hoàn thành 10 · Tồn đọng 10) + 40 điểm quản lý chấm. Chưa chấm thì tổng là <b>tạm tính</b> từ phần tự động.
-              Dưới {DU_LIEU_TOI_THIEU} đầu việc trong kỳ: chưa đủ dữ liệu, không xếp hạng. Số liệu tính đến {d.chot.split('-').reverse().join('/')}. Bấm vào một người để xem chi tiết và chấm điểm.
+              60 điểm tự động từ công việc, việc hằng ngày và bảo trì (Khối lượng 20 · Đúng hạn 20 · Hoàn thành 10 · Tồn đọng 10) + 40 điểm quản lý chấm. Chưa chấm thì tổng là <b>tạm tính</b> từ phần tự động.
+              Dưới {DU_LIEU_TOI_THIEU} đầu việc (công việc, làm cùng, bảo trì, hằng ngày) trong kỳ: chưa đủ dữ liệu, không xếp hạng. Số liệu tính đến {d.chot.split('-').reverse().join('/')}. Bấm vào một người để xem chi tiết và chấm điểm.
             </p>
           </div>
           <div className="overflow-x-auto">
@@ -141,8 +141,8 @@ function ChiTiet({ r, ten, ky, tenKy, onClose, onSaved }: { r: DongDanhGia; ten:
   const s = r.so
   const dongTinh: [string, string, string][] = [
     ['Khối lượng', so(r.khoiLuong), `${so(s.diemCong)} điểm công: ${s.viecChinh} việc chính (Gấp ×2, Quan trọng ×1,5), ${s.lamCung} làm cùng ×0,5, ${s.baoTri} lần bảo trì ×1, ${s.hangNgay} việc hằng ngày ×0,1. Người cao nhất được 20.`],
-    ['Đúng hạn', so(r.dungHan), s.coHan ? `${s.dungHan}/${s.coHan} đúng hạn (việc có hạn đã xong hoặc đã quá hạn, và ${s.baoTri} lần bảo trì: ${s.baoTriDungHan} không trễ chu kỳ).` : 'Không có việc có hạn trong kỳ: không tính.'],
-    ['Hoàn thành', so(r.hoanThanh), s.denHan ? `${s.daXong}/${s.denHan} việc đến hạn đã xong.` : s.hangNgay ? `Không có công việc: tính theo việc hằng ngày ${s.hangNgayXong}/${s.hangNgay}.` : 'Không có dữ liệu: không tính.'],
+    ['Đúng hạn', so(r.dungHan), s.coHan ? `${so(s.dungHan)}/${so(s.coHan)} điểm công đúng hạn: công việc có hạn (đã xong hoặc đã quá hạn), ${s.baoTriDungHan}/${s.baoTri} lần bảo trì không trễ chu kỳ, việc hằng ngày xong trong ngày.` : 'Không có việc có hạn trong kỳ: không tính.'],
+    ['Hoàn thành', so(r.hoanThanh), s.canLam ? `${so(s.daLam)}/${so(s.canLam)} điểm công đã làm: ${s.daXong}/${s.denHan} công việc đến hạn đã xong, ${s.baoTri} lần bảo trì (mỗi kế hoạch đang trễ tính là một lần chưa làm), ${s.hangNgayXong}/${s.hangNgay} việc hằng ngày.` : 'Không có dữ liệu: không tính.'],
     ['Tồn đọng', so(r.tonDong), `10 − 2 × ${s.quaHan} việc đang quá hạn − ${s.keHoachTre} kế hoạch bảo trì đang trễ.`],
   ]
   const luu = async () => {
