@@ -83,7 +83,7 @@ export default function Electricity({ perms }: { perms: Perms }) {
   }, [])
   useEffect(() => { load(false) }, [load])
   // readings typed on another computer appear by themselves; a box being typed in keeps its own value (edits)
-  useAutoRefresh(() => load(true, true))
+  useAutoRefresh(() => load(true, true), 30_000, ['tien_dien', 'thanh_toan_dien', 'khach_thue'])
 
   // ── derived data ──
   const periods = useMemo(() => {

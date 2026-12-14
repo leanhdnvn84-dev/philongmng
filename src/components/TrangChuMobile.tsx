@@ -1,6 +1,8 @@
 'use client'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
+import { useAutoRefresh } from '@/lib/useAutoRefresh'
+import { docAnh, ghiAnh } from '@/lib/anhNhanh'
 import { CalendarDays, CalendarClock, ChevronRight, ClipboardCheck, Loader2, MessageCircle, ShoppingCart, Wrench, type LucideIcon } from 'lucide-react'
 
 /** Trang chủ trên điện thoại: lời chào, thẻ "Việc của tôi hôm nay" và các thẻ thao tác nhanh (chỉ hiện module được xem). */
@@ -38,11 +40,15 @@ export default function TrangChuMobile() {
   const [err, setErr] = useState('')
   const [chua, setChua] = useState(0)
   const [chao, setChao] = useState('Xin chào')
+  // số lần trước hiện ngay, số mới thay vào khi tải xong
+  const tai = () => fetch('/api/trang_chu', { cache: 'no-store' }).then((r) => r.json()).then((j) => { if (j.success) { setD(j); setErr(''); ghiAnh('trang_chu', j) } else setErr(j.error || 'Không tải được') }).catch(() => setErr('Mất kết nối mạng'))
   useEffect(() => {
     setChao(loiChao())
-    fetch('/api/trang_chu', { cache: 'no-store' }).then((r) => r.json()).then((j) => { if (j.success) setD(j); else setErr(j.error || 'Không tải được') }).catch(() => setErr('Mất kết nối mạng'))
+    const a = docAnh<Data>('trang_chu'); if (a) setD(a)
+    tai()
     fetch('/api/chat/unread', { cache: 'no-store' }).then((r) => r.json()).then((j) => { if (j.success) setChua(j.unread) }).catch(() => {})
-  }, [])
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  useAutoRefresh(tai, 30_000, ['cong_viec', 'cong_viec_hang_ngay', 'lich_bao_tri', 'nhat_ky_bao_tri', 'de_xuat'])
   const moChat = () => window.dispatchEvent(new CustomEvent('pl-open-chat'))
 
   return (

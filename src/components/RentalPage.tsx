@@ -45,7 +45,7 @@ export default function RentalPage() {
     } catch (e: any) { if (!quiet) setMsg({ ok: false, text: e.message }) } finally { if (!quiet) setLoading(false) }
   }, [])
   useEffect(() => { load() }, [load])
-  useAutoRefresh(() => load(true))
+  useAutoRefresh(() => load(true), 30_000, ['khach_thue', 'tang', 'thue_mat_bang', 'toa_nha'])
   useEffect(() => { if (msg?.ok) { const t = setTimeout(() => setMsg(null), 4000); return () => clearTimeout(t) } }, [msg])
 
   const today = d?.today ?? ''

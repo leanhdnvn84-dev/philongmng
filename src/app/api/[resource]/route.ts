@@ -20,7 +20,15 @@ async function rangeAll(q: any, from: number, to: number) {
   return { data: out, error: null, count }
 }
 
+// thời gian xử lý ở server gửi kèm (Server-Timing) để phần đo tốc độ tách được mạng và server
 export async function GET(req: NextRequest, ctx: Ctx) {
+  const t0 = Date.now()
+  const r = await docDs(req, ctx)
+  r.headers.set('Server-Timing', `app;dur=${Date.now() - t0}`)
+  return r
+}
+
+async function docDs(req: NextRequest, ctx: Ctx) {
   const params = await ctx.params
   const url = new URL(req.url)
   const optionsMode = url.searchParams.get('options') === '1'

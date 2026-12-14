@@ -4,6 +4,7 @@ import { CheckCircle2, CircleAlert, Loader2 } from 'lucide-react'
 import type { TelegramChat } from '@/lib/telegramChats'
 import { LENH_TELEGRAM, TIN_TU_DONG, GHI_CHU_TELEGRAM } from '@/lib/telegramGuide'
 import { soVN } from '@/lib/format'
+import TocDoPanel from '@/components/TocDoPanel'
 
 /** Cài đặt hệ thống (chỉ xem), gọn trong một màn hình. Khóa bí mật nhập trong Cloudflare, không hiện ở đây. */
 type Check = { key: string; label: string; ok: boolean; cach_bat: string }
@@ -72,6 +73,8 @@ export default function SystemSettings() {
           <TelegramLink />
         </div>
       </div>
+
+      <TocDoPanel />
 
       <TelegramHuongDan />
     </div>

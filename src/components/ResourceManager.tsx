@@ -22,6 +22,9 @@ import FilterTab from '@/components/FilterTab'
 import { phieuHtml, printHtml, downloadWord, downloadPdf, fileName, type Phieu } from '@/lib/proposalDoc'
 import { ALERT_CODES, ALERT_MODULES, Action, Field, getResource, visibleInList, formatDate, PROPOSAL_KINDS, NV_NGHI } from '@/lib/resources'
 import { useAutoRefresh } from '@/lib/useAutoRefresh'
+import { BANG_LIEN_QUAN } from '@/lib/thayDoi'
+import { docGop } from '@/lib/gopGet'
+import { docAnh, ghiAnh } from '@/lib/anhNhanh'
 
 type Row = Record<string, any>
 type Option = { value: string; label: string; off?: string | boolean } // off: bản ghi đã ngưng (nhân viên nghỉ việc, vị trí/hạng mục ngưng), không chọn được nữa
@@ -79,7 +82,7 @@ async function rawApi(url: string, init?: RequestInit) {
   const safe = !init?.method || init.method === 'GET'
   let r: Response | null = null
   for (let i = 0; i < (safe ? 3 : 1); i++) {
-    try { r = await fetch(url, { ...init, headers: { 'Content-Type': 'application/json' } }) } catch { r = null }
+    try { r = await (safe ? docGop(url) : fetch(url, { ...init, headers: { 'Content-Type': 'application/json' } })) } catch { r = null }
     if (r && r.status < 500 && r.status !== 429) break
     if (i < 2 && safe) await sleep(500 * (i + 1))
   }
@@ -88,7 +91,7 @@ async function rawApi(url: string, init?: RequestInit) {
   if (r.status === 401) { window.location.href = '/login'; throw new Error('Phiên đăng nhập đã hết') }
   if (!j.success) throw new Error(j.error || 'Có lỗi xảy ra')
   if (!safe) clearDedupe()
-  if (!safe) optCache.clear() // any save may change a pick list (new staff, stock level…): reload them on next use
+  if (!safe) { optCache.clear(); for (const k of Array.from(optKeys)) ghiAnh(`opt:${k}`, { at: 0, v: [] }) } // any save may change a pick list (new staff, stock level…): reload them on next use
   return j
 }
 
@@ -96,13 +99,19 @@ async function rawApi(url: string, init?: RequestInit) {
 const rk = (f: Field) => (f.refQuery ? `${f.ref}?${f.refQuery}` : f.ref!)
 // option lists (staff, areas, contractors…) are shared by every page and change rarely: keep them 2 minutes in memory,
 // so moving between pages does not reload the same lists; a save on that list drops its entry at once
-const OPT_TTL = 120_000
+const OPT_TTL = 300_000
 const optCache = new Map<string, { at: number; p: Promise<Option[]> }>()
+const optKeys = new Set<string>()
 function cachedOptions(k: string, load: () => Promise<Option[]>) {
   const hit = optCache.get(k)
   if (hit && Date.now() - hit.at < OPT_TTL) return hit.p
-  const p = load(); optCache.set(k, { at: Date.now(), p })
-  p.catch(() => optCache.delete(k))
+  // còn bản lưu trong tab (sau khi tải lại trang) và chưa quá 5 phút: dùng luôn, không hỏi máy chủ
+  const luu = docAnh<{ at: number; v: Option[] }>(`opt:${k}`)
+  if (luu && Date.now() - luu.at < OPT_TTL && Date.now() - luu.at >= 0) { const p = Promise.resolve(luu.v); optCache.set(k, { at: luu.at, p }); return p }
+  const at = Date.now()
+  optKeys.add(k)
+  const p = load(); optCache.set(k, { at, p })
+  p.then((v) => ghiAnh(`opt:${k}`, { at, v }), () => optCache.delete(k))
   return p
 }
 function useRefOptions(fieldLists: Field[][]) {
@@ -291,6 +300,8 @@ export default function ResourceManager({
   const autoJumped = useRef(false)
   const [loading, setLoading] = useState(true)
   const [version, setVersion] = useState(0)
+  // tăng ngay khi bắt đầu tải danh sách: các ô đếm được hỏi cùng lúc với danh sách (gộp chung một yêu cầu) thay vì chờ danh sách xong
+  const [vong, setVong] = useState(0)
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
   const [editing, setEditing] = useState<Row | null>(null)
   const [viewing, setViewing] = useState<Row | null>(null)
@@ -408,11 +419,17 @@ export default function ResourceManager({
   }, [filterKey, query, status, alertSel, res.urgency, res.quick, quickSel, compact, side, sideName, pf, day, calField, isDev, devF, unfinished, daNghi, res.key])
 
   const load = useCallback(async (q?: unknown) => {
-    const quiet = q === true
+    const sp = baseParams(); sp.set('page', String(page)); sp.set('pageSize', String(pageSize))
+    const url = `/api/${res.key}?${sp}`
+    // đã xem danh sách này trong tab: hiện ngay bản lần trước, tải bản mới ở nền
+    const anh = q === true ? undefined : docAnh<{ data: Row[]; total: number }>(url)
+    if (anh) { setRows(anh.data); setTotal(anh.total); setLoading(false) }
+    const quiet = q === true || !!anh
     if (!quiet) setLoading(true)
+    setVong((v) => v + 1)
     try {
-      const sp = baseParams(); sp.set('page', String(page)); sp.set('pageSize', String(pageSize))
-      const j = await api(`/api/${res.key}?${sp}`)
+      const j = await api(url)
+      ghiAnh(url, { data: j.data, total: j.total })
       setRows(j.data); setTotal(j.total); setVersion((v) => v + 1)
       // opened on today but nothing recorded yet: show the whole list instead of an empty table
       if (res.openToday && !todayTried.current) { todayTried.current = true; if (!j.total && day === todayVn()) setDay(null) }
@@ -420,51 +437,55 @@ export default function ResourceManager({
   }, [res.key, baseParams, page, pageSize]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { load() }, [load])
   // other people's changes show up by themselves (quietly, every 30 s and when coming back to the tab)
-  useAutoRefresh(() => load(true))
+  useAutoRefresh(() => load(true), 30_000, [res.table, ...(BANG_LIEN_QUAN[res.key] ?? [])])
 
   // status tab counts
   useEffect(() => {
-    if (!version) return // wait for the first list load (it bumps version): counting before and after it doubled every request
+    if (!vong) return // chỉ đếm khi danh sách được tải (mỗi lần tải một lượt), không đếm hai lần lúc mở trang
     if (compact || !statusField) return
     const sp = baseParams({ status: true }); sp.set('countBy', 'trang_thai')
-    api(`/api/${res.key}?${sp}`).then((j) => setStatusCounts(j.data)).catch(() => {})
-  }, [version]) // eslint-disable-line react-hooks/exhaustive-deps
+    const u = `/api/${res.key}?${sp}`; const a = docAnh(u); if (a) setStatusCounts(a)
+    api(u).then((j) => { ghiAnh(u, j.data); setStatusCounts(j.data) }).catch(() => {})
+  }, [vong]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // alert chip counts (overdue / due today / soon …) respecting the other filters
   useEffect(() => {
-    if (!version) return // wait for the first list load (it bumps version): counting before and after it doubled every request
+    if (!vong) return // chỉ đếm khi danh sách được tải (mỗi lần tải một lượt), không đếm hai lần lúc mở trang
     if (compact || !res.urgency) return
     const sp = baseParams({ alert: true }); sp.set('countBy', res.urgency.field)
-    api(`/api/${res.key}?${sp}`).then((j) => setAlertCounts(j.data)).catch(() => {})
-  }, [version]) // eslint-disable-line react-hooks/exhaustive-deps
+    const u = `/api/${res.key}?${sp}`; const a = docAnh(u); if (a) setAlertCounts(a)
+    api(u).then((j) => { ghiAnh(u, j.data); setAlertCounts(j.data) }).catch(() => {})
+  }, [vong]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // quick chip counts (e.g. in stock / out of stock / all)
   useEffect(() => {
-    if (!version) return // wait for the first list load (it bumps version): counting before and after it doubled every request
+    if (!vong) return // chỉ đếm khi danh sách được tải (mỗi lần tải một lượt), không đếm hai lần lúc mở trang
     if (compact || !res.quick) return
     let dead = false
     Promise.all(res.quick.chips.map((c) => { const sp = baseParams({ quick: true }); for (const [k, v] of Object.entries(c.params)) sp.set(k, v); sp.set('page', '1'); sp.set('pageSize', '1')
       return api(`/api/${res.key}?${sp}`).then((j) => [c.key, j.total as number] as const).catch(() => [c.key, 0] as const) }))
       .then((e) => { if (!dead) setQuickCounts(Object.fromEntries(e)) })
     return () => { dead = true }
-  }, [version]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [vong]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // calendar badges for the visible month
   useEffect(() => {
-    if (!version) return // wait for the first list load (it bumps version): counting before and after it doubled every request
+    if (!vong) return // chỉ đếm khi danh sách được tải (mỗi lần tải một lượt), không đếm hai lần lúc mở trang
     if (!hasCalendar) return
     const y = month.getFullYear(), m = month.getMonth(), mm = String(m + 1).padStart(2, '0')
     const sp = baseParams({ day: true })
     sp.set('dateField', calField)
     sp.set('from', `${y}-${mm}-01`); sp.set('to', `${y}-${mm}-${new Date(y, m + 1, 0).getDate()}`); sp.set('countBy', calField)
-    setCalLoading(true)
-    api(`/api/${res.key}?${sp}`).then((j) => {
+    const u = `/api/${res.key}?${sp}`; const a = docAnh<Record<string, number>>(u)
+    if (a) setDayCounts(a); else setCalLoading(true)
+    api(u).then((j) => {
       const c = j.data as Record<string, number>
+      ghiAnh(u, c)
       setDayCounts(c)
       // first open on an empty month: show the latest month that has records instead of a blank calendar
       if (!autoJumped.current) { autoJumped.current = true; if (!Object.keys(c).length) jumpLatest() }
     }).catch(() => {}).finally(() => setCalLoading(false))
-  }, [version, month, calField]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [vong, month, calField]) // eslint-disable-line react-hooks/exhaustive-deps
 
   function jumpLatest() {
     const sp = baseParams({ day: true })
@@ -491,13 +512,13 @@ export default function ResourceManager({
   // a day is picked on the calendar: the side list only names the people who have records that day
   const [sideDay, setSideDay] = useState<Record<string, number> | null>(null)
   useEffect(() => {
-    if (!version) return // wait for the first list load (it bumps version): counting before and after it doubled every request
+    if (!vong) return // chỉ đếm khi danh sách được tải (mỗi lần tải một lượt), không đếm hai lần lúc mở trang
     if (!sideName || !day) { setSideDay(null); return }
     let dead = false
     const sp = baseParams(); sp.delete(sideName); sp.set('countBy', sideName)
     api(`/api/${res.key}?${sp}`).then((j) => { if (!dead) setSideDay(j.data ?? {}) }).catch(() => { if (!dead) setSideDay(null) })
     return () => { dead = true }
-  }, [version, day, sideName]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [vong, day, sideName]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // phone header's "Tìm trang này…" box
   useEffect(() => {
@@ -1125,7 +1146,7 @@ export default function ResourceManager({
           {(hasCalendar || sideField || vtSide) && !isDev && (
             <aside className="hidden lg:flex flex-col gap-3 lg:min-h-0 lg:overflow-y-auto print:hidden">
               {hasCalendar && <MonthCalendar month={month} setMonth={setMonth} counts={dayCounts} day={day} setDay={setDay}
-                unit={res.singular} fields={res.calendarFields} field={calField} loading={!version || calLoading}
+                unit={res.singular} fields={res.calendarFields} field={calField} loading={!vong || calLoading}
                 setField={(f) => { setCalField(f); setDay(null) }} onLatest={jumpLatest} />}
               {filterBox}
               {vtSide && <StockSide params={baseParams().toString()} version={version} pf={pf} setPf={setPf} search={search} setSearch={setSearch} />}

@@ -95,7 +95,7 @@ export default function ProgressReport({ canEdit }: { canEdit: boolean }) {
     setPeople(Object.fromEntries((pj.data ?? []).map((n: any) => [n.id, n.ho_ten])))
   }, [])
   useEffect(() => { load() }, [load])
-  useAutoRefresh(load)
+  useAutoRefresh(load, 30_000, ['cong_viec', 'hinh_anh_tien_do', 'nhan_vien'])
 
   const name = (w: Work) => (w.id_nguoi_thuc_hien && people[w.id_nguoi_thuc_hien]) || '—'
   const levels = useMemo(() => Array.from(new Set(works.map((w) => w.muc_do).filter(Boolean))) as string[], [works])

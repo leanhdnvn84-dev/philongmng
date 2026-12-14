@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { xoaAnh } from '@/lib/anhNhanh'
 import { useRouter } from 'next/navigation'
 import { Eye, EyeOff, Loader2 } from 'lucide-react'
 import Logo from '@/components/Logo'
@@ -20,6 +21,8 @@ export default function LoginPage() {
 
   // điện thoại: không tự mở bàn phím, để thấy cả màn hình trước
   useEffect(() => { if (window.matchMedia('(min-width: 1024px)').matches) accRef.current?.focus() }, [])
+  // dữ liệu xem nhanh của người dùng trước trên cùng máy: xóa trước khi đăng nhập người khác
+  useEffect(() => { xoaAnh() }, [])
 
   useEffect(() => {
     const hour = Number(new Intl.DateTimeFormat('en-GB', { hour: 'numeric', timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date()))

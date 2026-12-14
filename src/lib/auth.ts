@@ -20,7 +20,7 @@ const ACTIVE = new Set(['hoạt động', 'hoat dong', 'hoat_dong', 'active', '�
 
 /** Logged-in, active user + role permissions (memoised per request). */
 // profile + permissions rarely change: keep them for a few seconds so a burst of API calls (a page fires several) costs one lookup
-const memo = new Map<string, { at: number; auth: AuthContext | null }>()
+const memo = new Map<string, { at: number; p: Promise<AuthContext | null> }>()
 const TTL = 15_000
 export class TransientAuthError extends Error {}
 
@@ -35,19 +35,22 @@ export const getAuth = cache(async (): Promise<AuthContext | null> => {
     return null
   }
   const hit = memo.get(userId)
-  if (hit && Date.now() - hit.at < TTL) return hit.auth
+  if (hit && Date.now() - hit.at < TTL) return hit.p
   // the users row is still read (cached a few seconds): a locked or deleted account loses access at once
-  const auth = await loadAuth(userId)
-  memo.set(userId, { at: Date.now(), auth })
+  // several API calls arriving together (a page, or one batched /api/gop) share the same lookup instead of each starting one
   if (memo.size > 500) memo.clear()
-  return auth
+  const p = loadAuth(userId)
+  memo.set(userId, { at: Date.now(), p })
+  p.catch(() => memo.delete(userId))
+  return p
 })
 
 async function loadAuth(userId: string): Promise<AuthContext | null> {
   const admin = supabaseAdmin()
   const { data: u, error: uErr } = await admin
     .from('users')
-    .select('id, email, ho_ten, trang_thai, id_vai_tro, vai_tro(ten_vai_tro, sieu_quan_tri)')
+    // account, role and the role's permissions in one round trip
+    .select('id, email, ho_ten, trang_thai, id_vai_tro, vai_tro(ten_vai_tro, sieu_quan_tri, phan_quyen(module, xem, them, sua, xoa, duyet))')
     .eq('id', userId)
     .maybeSingle()
   if (uErr) throw new TransientAuthError(uErr.message)
@@ -56,9 +59,7 @@ async function loadAuth(userId: string): Promise<AuthContext | null> {
   const role = u.vai_tro as any
   const perms: Perms = {}
   if (!role?.sieu_quan_tri) {
-    const { data: rows, error: pErr } = await admin.from('phan_quyen').select('*').eq('id_vai_tro', u.id_vai_tro)
-    if (pErr) throw new TransientAuthError(pErr.message)
-    for (const p of rows ?? []) {
+    for (const p of (role?.phan_quyen ?? []) as any[]) {
       perms[p.module] = { view: p.xem, create: p.them, edit: p.sua, delete: p.xoa, approve: p.duyet }
     }
   }
