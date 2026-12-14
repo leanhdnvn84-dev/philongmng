@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeftRight, ArrowUp, BadgeCheck, BarChart3, Boxes, Building2, CalendarClock, CalendarDays, ChevronDown, ClipboardCheck, Contact, Database, FileText, FolderOpen, Hammer, HardHat, KeyRound, Layers, LayoutGrid, ListChecks, Lock, LogIn, LogOut, Mail, MailCheck, MapPin, Menu, MessageCircle, Monitor, MonitorSmartphone, Printer, RefreshCw, Repeat, Search, Settings2, ShieldAlert, ShoppingCart, Tags, Trash2, Truck, Undo2, User, UserPlus, Users, Warehouse, Wrench, X, Zap, type LucideIcon } from 'lucide-react'
+import { House, ArrowLeftRight, ArrowUp, BadgeCheck, BarChart3, Boxes, Building2, CalendarClock, CalendarDays, ChevronDown, ClipboardCheck, Contact, Database, FileText, FolderOpen, Hammer, HardHat, KeyRound, Layers, LayoutGrid, ListChecks, Lock, LogIn, LogOut, Mail, MailCheck, MapPin, Menu, MessageCircle, Monitor, MonitorSmartphone, Printer, RefreshCw, Repeat, Search, Settings2, ShieldAlert, ShoppingCart, Tags, Trash2, Truck, Undo2, User, UserPlus, Users, Warehouse, Wrench, X, Zap, type LucideIcon } from 'lucide-react'
 import { supabaseBrowser } from '@/lib/supabase/browser'
 import GlobalSearch from '@/components/GlobalSearch'
 import NotificationBell from '@/components/NotificationBell'
@@ -131,11 +131,21 @@ export default function TopNav({ groups, name, role, avatar = null }: { groups: 
   }, [pathname, chatOpen])
   // unread count in the browser tab title
   useEffect(() => { const base = document.title.replace(/^\(\d+\+?\)\s*/, ''); document.title = unread > 0 ? `(${unread > 99 ? '99+' : unread}) ${base}` : base }, [unread, pathname])
+  // trang chủ điện thoại mở khung trò chuyện qua sự kiện này
+  useEffect(() => { const on = () => setChatOpen(true); window.addEventListener('pl-open-chat', on); return () => window.removeEventListener('pl-open-chat', on) }, [])
   const onPageSearch = (v: string) => { setPageSearch(v); window.dispatchEvent(new CustomEvent('pl-search', { detail: v })) }
 
   const here = decodeURIComponent(pathname + (search.toString() ? '?' + search.toString() : ''))
   const isActive = (href: string) => here === decodeURIComponent(href)
   const groupActive = (g: NavGroup) => g.items.some((i) => isActive(i.href))
+  // thanh menu dưới đáy (điện thoại): chỉ các mục người dùng được xem, cuối cùng là "Thêm" mở toàn bộ menu
+  const coLink = (href: string) => groups.some((g) => g.items.some((i) => i.href === href))
+  const TABS: { href: string; label: string; Icon: LucideIcon }[] = [
+    { href: '/', label: 'Trang chủ', Icon: House },
+    ...([['/cong_viec', 'Công việc', ClipboardCheck], ['/lich_bao_tri', 'Bảo trì', Wrench], ['/vat_tu', 'Kho', Boxes]] as const)
+      .filter(([h]) => coLink(h)).map(([href, label, Icon]) => ({ href, label, Icon })),
+  ]
+  const tabOn = (href: string) => (href === '/' ? pathname === '/' : pathname === href)
   const initials = name.split(/\s+/).filter(Boolean).slice(-2).map((w) => w[0]).join('').toUpperCase()
 
   useEffect(() => { setOpen(null); setMobile(false); setUserMenu(false); setPageSearch('') }, [here])
@@ -256,13 +266,22 @@ export default function TopNav({ groups, name, role, avatar = null }: { groups: 
 
       <Portal>
         <div className="lg:hidden print:hidden">
-          <button type="button" onClick={() => setMobile(true)} aria-label="Mở menu"
-            className={`fixed ${dock === 'left' ? 'left-4' : 'right-4'} bottom-4 z-30 grid h-14 w-14 place-items-center rounded-full bg-gradient-to-b from-[#17386b] to-[#0b1f45] text-white shadow-[0_6px_18px_rgba(11,31,69,.5)] active:scale-95`}>
-            <Menu className="h-6 w-6" />
-          </button>
+          <nav aria-label="Menu dưới" className="fixed inset-x-0 bottom-0 z-30 flex border-t border-white/10 bg-[#0b1830]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
+            {TABS.map(({ href, label, Icon }) => {
+              const on = tabOn(href)
+              return (
+                <Link key={href} href={href} aria-current={on ? 'page' : undefined} className={`flex h-16 flex-1 flex-col items-center justify-center gap-1 text-[11.5px] font-semibold ${on ? 'text-white' : 'text-[#8fa3c7]'}`}>
+                  <Icon className={`h-[22px] w-[22px] ${on ? 'text-[#ff5a5f]' : ''}`} strokeWidth={on ? 2.3 : 1.9} />{label}
+                </Link>
+              )
+            })}
+            <button type="button" onClick={() => setMobile(true)} aria-label="Mở toàn bộ menu" aria-expanded={mobile} className="flex h-16 flex-1 flex-col items-center justify-center gap-1 text-[11.5px] font-semibold text-[#8fa3c7]">
+              <Menu className="h-[22px] w-[22px]" strokeWidth={1.9} />Thêm
+            </button>
+          </nav>
           {showTop && (
             <button type="button" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} aria-label="Lên đầu trang"
-              className={`fixed ${dock === 'left' ? 'right-4' : 'left-4'} bottom-4 z-30 grid h-14 w-14 place-items-center rounded-full border border-navy-200 bg-white text-navy-900 shadow-[0_6px_18px_rgba(16,24,40,.2)] active:scale-95`}>
+              className={`fixed ${dock === 'left' ? 'right-4' : 'left-4'} bottom-[calc(84px+env(safe-area-inset-bottom))] z-30 grid h-12 w-12 place-items-center rounded-full border border-navy-200 bg-white text-navy-900 shadow-[0_6px_18px_rgba(16,24,40,.2)] active:scale-95`}>
               <ArrowUp className="h-6 w-6" />
             </button>
           )}
@@ -274,13 +293,13 @@ export default function TopNav({ groups, name, role, avatar = null }: { groups: 
         <div className="print:hidden">
           {!chatOpen && (
             <button type="button" onClick={() => setChatOpen(true)} aria-label={unread > 0 ? `Trao đổi nội bộ, ${unread} tin nhắn chưa đọc` : 'Trao đổi nội bộ'} title="Trao đổi nội bộ"
-              className={`fixed z-[55] grid h-14 w-14 lg:h-11 lg:w-11 place-items-center rounded-full bg-[#e11d2e] text-white shadow-[0_5px_0_#9f1220,0_14px_24px_rgba(159,18,32,.35)] transition duration-100 hover:-translate-y-0.5 active:translate-y-1 active:shadow-[0_1px_0_#9f1220] bottom-[84px] lg:bottom-[104px] ${dock === 'left' ? 'left-4 lg:left-auto' : 'right-4'} lg:right-1 ${unread > 0 ? 'pl-chat-fast' : 'pl-chat'}`}>
+              className={`fixed z-[55] grid h-14 w-14 lg:h-11 lg:w-11 place-items-center rounded-full bg-[#e11d2e] text-white shadow-[0_5px_0_#9f1220,0_14px_24px_rgba(159,18,32,.35)] transition duration-100 hover:-translate-y-0.5 active:translate-y-1 active:shadow-[0_1px_0_#9f1220] bottom-[calc(84px+env(safe-area-inset-bottom))] lg:bottom-[104px] ${dock === 'left' ? 'left-4 lg:left-auto' : 'right-4'} lg:right-1 ${unread > 0 ? 'pl-chat-fast' : 'pl-chat'}`}>
               <MessageCircle className="h-6 w-6" />
               {unread > 0 && <span className="absolute -right-1 -top-1 grid h-6 min-w-6 place-items-center rounded-full bg-[#0b1b40] px-1 text-[12px] font-black text-white ring-2 ring-white">{unread > 99 ? '99+' : unread}</span>}
             </button>
           )}
           {toast && !chatOpen && (
-            <div role="alert" aria-live="assertive" className={`pl-sheet fixed z-[56] w-[min(340px,calc(100vw-2rem))] rounded-[18px] bg-white p-3.5 shadow-[0_6px_0_#c5cfe3,0_18px_34px_rgba(11,27,64,.28)] bottom-[152px] lg:bottom-[164px] ${dock === 'left' ? 'left-4 lg:left-auto' : 'right-4'} lg:right-5`}>
+            <div role="alert" aria-live="assertive" className={`pl-sheet fixed z-[56] w-[min(340px,calc(100vw-2rem))] rounded-[18px] bg-white p-3.5 shadow-[0_6px_0_#c5cfe3,0_18px_34px_rgba(11,27,64,.28)] bottom-[calc(152px+env(safe-area-inset-bottom))] lg:bottom-[164px] ${dock === 'left' ? 'left-4 lg:left-auto' : 'right-4'} lg:right-5`}>
               <div className="flex items-start gap-3">
                 <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] bg-[#e11d2e] text-white shadow-[0_3px_0_#8f0f1b]"><MessageCircle className="h-5 w-5" /></span>
                 <div className="min-w-0 flex-1">
@@ -315,7 +334,7 @@ export default function TopNav({ groups, name, role, avatar = null }: { groups: 
               <button onClick={() => setMobile(false)} className="grid h-10 w-10 place-items-center rounded-full bg-white text-navy-900 shadow-sm" aria-label="Đóng menu"><X className="h-5 w-5" /></button>
             </div>
             <nav className="overflow-y-auto overscroll-contain px-3 py-2">
-              <Link href="/" className={`flex items-center gap-3 rounded-[10px] px-3 py-3.5 text-[16px] font-extrabold uppercase ${pathname === '/' ? 'bg-blue-50 text-blue-700' : 'text-navy-900'}`}><span className="w-7 text-center text-[22px]">📅</span>Lịch tổng</Link>
+              <Link href="/lich" className={`flex items-center gap-3 rounded-[10px] px-3 py-3.5 text-[16px] font-extrabold uppercase ${pathname === '/lich' ? 'bg-blue-50 text-blue-700' : 'text-navy-900'}`}><span className="w-7 text-center text-[22px]">📅</span>Lịch tổng</Link>
               <button type="button" onClick={() => { setMobile(false); setChatOpen(true) }} className="flex w-full items-center gap-3 rounded-[10px] px-3 py-3.5 text-left text-[16px] font-extrabold uppercase text-navy-900"><span className="w-7 text-center text-[22px]">💬</span><span className="flex-1">Trao đổi</span>{unread > 0 && <span className="grid h-6 min-w-6 place-items-center rounded-full bg-brand-400 px-1.5 text-[12px] font-black text-white">{unread}</span>}</button>
               {groups.map((g) => {
                 const expanded = open === g.group || (open === null && groupActive(g))
@@ -344,8 +363,8 @@ export default function TopNav({ groups, name, role, avatar = null }: { groups: 
               </div>
               <div className="border-t border-navy-100 px-1 py-3">
                 <div className="mb-3 flex items-center gap-3 px-2">
-                  <span className="flex-1 text-[13.5px] font-bold text-navy-900">Vị trí nút menu</span>
-                  <div className="inline-flex rounded-full bg-navy-100 p-0.5" role="group" aria-label="Vị trí nút menu">
+                  <span className="flex-1 text-[13.5px] font-bold text-navy-900">Vị trí nút trò chuyện</span>
+                  <div className="inline-flex rounded-full bg-navy-100 p-0.5" role="group" aria-label="Vị trí nút trò chuyện">
                     {(['left', 'right'] as const).map((sd) => (
                       <button key={sd} type="button" aria-pressed={dock === sd} onClick={() => setDock(sd)}
                         className={`h-8 rounded-full px-4 text-[13px] font-bold ${dock === sd ? 'bg-blue-600 text-white shadow' : 'text-ink-soft'}`}>{sd === 'left' ? 'Trái' : 'Phải'}</button>

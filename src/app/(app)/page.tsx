@@ -1,12 +1,12 @@
 import { redirect } from 'next/navigation'
-import MasterCalendar from '@/components/MasterCalendar'
+import TrangChu from '@/components/TrangChu'
 import { getAuth } from '@/lib/auth'
 
 export const dynamic = 'force-dynamic'
 
-/** Home page: "Lịch tổng". Open to every signed-in user; the API only returns the modules that user may view. */
+/** Trang chủ: máy tính mở "Lịch tổng"; điện thoại mở bảng việc của tôi (Lịch tổng ở /lich). */
 export default async function Page() {
   const auth = await getAuth()
   if (!auth) redirect('/login')
-  return <MasterCalendar />
+  return <TrangChu />
 }
