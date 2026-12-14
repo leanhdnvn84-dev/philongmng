@@ -33,8 +33,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <Suspense fallback={<div className="h-16 bg-navy-900" />}>
         <TopNav groups={groups} name={auth.name} role={auth.roleName} avatar={avatar} />
       </Suspense>
-      <main className="flex-1 lg:min-h-0 w-full flex flex-col pb-20 lg:pb-0 print:pb-0">{mustChange ? <AccountPage name={auth.name} email={auth.email} role={auth.roleName} avatar={avatar} mustChange /> : children}</main>
-      <footer className="shrink-0 flex flex-wrap items-center justify-between gap-x-4 gap-y-0.5 px-4 lg:px-5 py-1.5 bg-white border-t border-navy-200 text-[12px] text-ink-mute print:hidden">
+      <main className="flex-1 lg:min-h-0 w-full flex flex-col pb-[calc(64px+env(safe-area-inset-bottom))] lg:pb-0 print:pb-0">{mustChange ? <AccountPage name={auth.name} email={auth.email} role={auth.roleName} avatar={avatar} mustChange /> : children}</main>
+      <footer className="hidden shrink-0 lg:flex flex-wrap items-center justify-between gap-x-4 gap-y-0.5 px-4 lg:px-5 py-1.5 bg-white border-t border-navy-200 text-[12px] text-ink-mute print:hidden">
         <span>© Phi Long Technology · Hệ thống quản lý vận hành tòa nhà</span>
         <span>Người dùng: <b className="text-navy-800">{auth.name}</b> · {auth.roleName}</span>
       </footer>
