@@ -1,0 +1,55 @@
+# frozen_string_literal: true
+
+module Spree
+  module Pos
+    module Profiles
+      # Changes the store's main industry profile: the default for branches
+      # created from now on. Branches that exist keep their own profile,
+      # modules and settings. A store that still needs the first-run setup
+      # goes through onboarding instead (409 `onboarding_required`); a store
+      # that runs branches but has no store profile yet gets one here.
+      # Audited (`store_profile.change`) only when something changes.
+      module UpdateStore
+        PERMISSION = 'write_pos_topology'
+
+        module_function
+
+        def call(store:, actor:, profile_key: nil, profile_keys: nil, reason:, interests: nil)
+          raise CanCan::AccessDenied unless AccessPolicy.new(store: store, staff: actor).permission?(PERMISSION)
+
+          keys = BusinessProfiles.keys_for(profile_key: profile_key, profile_keys: profile_keys) ||
+                 raise(Conflict.new('Choose at least one business type.', reason: BusinessProfiles::UNKNOWN))
+          profile = Branches::Create.available!(BusinessProfiles.combine(keys))
+          note = BranchModules::Set.reason!(reason)
+
+          ApplicationRecord.transaction do
+            store.lock!
+            record = StoreProfile.for_store(store).first
+            if record.nil? && !Branch.for_store(store).where(status: 'active').exists?
+              raise Conflict.new('Set the store up first.', reason: 'onboarding_required')
+            end
+
+            record ||= StoreProfile.new(store: store, onboarded_at: Time.current)
+            before = record.persisted? ? snapshot(record) : nil
+            record.profile_keys = keys
+            record.profile_key = keys.first
+            record.profile_version = BusinessProfiles.version
+            record.interests = Onboarding::Setup.interests!(Onboarding::Setup.strings(interests)) unless interests.nil?
+            if record.new_record? || record.changed?
+              record.changed_by = actor
+              record.save!
+              AuditEntry.record!(store: store, actor: actor, action: 'store_profile.change', subject: record,
+                                 metadata: { from: before, to: snapshot(record), reason: note })
+            end
+            record.reload.to_pos
+          end
+        end
+
+        def snapshot(record)
+          { profile_key: record.profile_key, profile_keys: record.resolved_keys, profile_version: record.profile_version,
+            interests: Array(record.interests) }
+        end
+      end
+    end
+  end
+end

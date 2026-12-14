@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "page": {
+    "margin_mm": 3,
+    "font": "sans",
+    "font_size": "m",
+    "line_spacing": 1.35
+  },
+  "header": [
+    {
+      "type": "business",
+      "fields": [
+        "name",
+        "address",
+        "phone",
+        "branch"
+      ],
+      "align": "center"
+    },
+    {
+      "type": "text",
+      "value": "{register.name}",
+      "align": "center"
+    },
+    {
+      "type": "title"
+    }
+  ],
+  "meta": {
+    "fields": [
+      "time",
+      "table",
+      "check_in",
+      "duration",
+      "customer"
+    ],
+    "labels": {},
+    "table_style": "one_line"
+  },
+  "lines": {
+    "layout": "stacked",
+    "columns": [
+      "name",
+      "unit",
+      "qty",
+      "price",
+      "amount"
+    ],
+    "show_trace": true,
+    "show_conversion": false
+  },
+  "totals": {
+    "fields": [
+      "item_total",
+      "discount",
+      "shipping",
+      "total"
+    ],
+    "labels": {}
+  },
+  "payments": {
+    "fields": [
+      "paid_total",
+      "transfer_qr"
+    ],
+    "labels": {},
+    "qr_size": "m",
+    "qr_caption": "below"
+  },
+  "footer": []
+}

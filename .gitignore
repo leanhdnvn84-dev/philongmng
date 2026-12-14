@@ -1,11 +1,27 @@
-node_modules
-.next
-out
-build
-*.log
-.DS_Store
+node_modules/
+# Upstream source checkouts kept for reference only
+external/
 .env
 .env.local
-.env.*.local
-.vercel
-dist
+.env.production
+.DS_Store
+# Local Admin API credentials minted by `spree api` / `spree auth`
+.spree/
+.idea
+
+# Local database dumps
+backups/
+.pi
+
+# Flutter staff app: build output and Android signing stay local
+apps/pos-staff/build/
+apps/pos-staff/**/.dart_tool/
+*.jks
+*.keystore
+key.properties
+
+# Production stack on a shop server or VPS: real secrets and tunnel credentials
+deploy/.env.prod
+deploy/cloudflared/config.yml
+deploy/cloudflared/*.json
+plans

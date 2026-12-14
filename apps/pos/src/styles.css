@@ -1,0 +1,25 @@
+@import "@spree/dashboard-ui/styles.css";
+@source "../node_modules/@spree/dashboard-core/src/**/*.{ts,tsx}";
+@source "../node_modules/@spree/dashboard-ui/src/**/*.{ts,tsx}";
+
+/* Home widget grid: widgets land in place when the page loads or the period changes; they
+   only glide while the reader arranges them. */
+.home-widget-board:not([data-editing]) .react-grid-layout,
+.home-widget-board:not([data-editing]) .react-grid-item {
+  transition: none;
+}
+/* The drop preview follows the theme instead of the library's red block. */
+.home-widget-board .react-grid-item.react-grid-placeholder {
+  background: var(--color-primary);
+  border-radius: var(--radius-card, 0.75rem);
+  opacity: 0.12;
+}
+
+/* AppShell uses overflow-hidden on its inset frame and wrapper, which still allows
+   browsers to programmatically scroll them on #hash navigation or scrollIntoView
+   (permanently shifting the inner scroller off-screen with no scrollbar to recover).
+   overflow: clip preserves visual clipping while forbidding programmatic scroll. */
+[data-slot="sidebar-inset"],
+[data-slot="sidebar-wrapper"]:has([data-variant="inset"]) {
+  overflow: clip;
+}

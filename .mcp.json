@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "parkviet-docs": {
+      "type": "http",
+      "url": "https://parkviet.com/docs/mcp"
+    },
+    "spree-docs": {
+      "type": "http",
+      "url": "https://spreecommerce.org/docs/mcp"
+    }
+  }
+}

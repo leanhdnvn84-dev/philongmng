@@ -1,0 +1,149 @@
+import { isPaperSize, isRollPaper } from '../paper-size';
+import type { DocumentType, PaperSize } from './types';
+
+// Which template a print uses. A posted receipt reprints with the template,
+// version and paper of its original print unless the cashier picks another
+// template, which then prints with its current version and paper. Before the
+// first print this device's last used template of the document type comes
+// first, then the branch's default, then the store default.
+
+export type ListedTemplate = {
+  id: string;
+  document_type: DocumentType;
+  name: string;
+  paper: PaperSize;
+  status: 'active' | 'disabled';
+  is_default: boolean;
+  // Read with a branch: the template that branch prints the document type
+  // with (its own choice, else the store default).
+  branch_default?: boolean;
+  // Read with a branch: true only when the branch explicitly picked this
+  // template (as opposed to inheriting the store default).
+  branch_override?: boolean;
+  current_version: number;
+};
+
+// The layout the server recorded for a print; all null before templates.
+export type PrintLayout = {
+  template_id: string | null;
+  template_version: number | null;
+  paper: PaperSize | null;
+};
+
+export type PrintChoice = {
+  key: string;
+  templateId: string;
+  version: number;
+  paper: PaperSize;
+  // Unknown until loaded when the original's template is no longer listed.
+  name: string | null;
+  original: boolean;
+};
+
+export type PrintSelectionOptions = {
+  allowSheetReceipts?: boolean;
+};
+
+export const ORIGINAL_CHOICE = 'original';
+export const DEFAULT_PAPER: PaperSize = '80mm';
+
+const paperOf = (value: unknown): PaperSize | null => (isPaperSize(value) ? value : null);
+
+// The branch's default before the store default.
+const defaultRank = (template: ListedTemplate) =>
+  template.branch_default === true ? 2 : template.is_default ? 1 : 0;
+
+// The original's template and version, when the print recorded them.
+export function originalLayout(
+  layout: PrintLayout | null | undefined,
+): { templateId: string; version: number; paper: PaperSize | null } | null {
+  const version = layout?.template_version;
+  if (!layout?.template_id || typeof version !== 'number' || !Number.isInteger(version))
+    return null;
+  return { templateId: layout.template_id, version, paper: paperOf(layout.paper) };
+}
+
+// The original first (labelled as such), then every other active template
+// of the document type, default (the branch's, else the store's) first.
+// When `allowSheetReceipts` is false, sheet templates (A4/A5/A6) are hidden
+// from cashier selection unless an administrator set one as the branch's own
+// default (`branch_default` without merely inheriting a sheet store default
+// when roll templates exist, or `branch_default && !is_default`).
+export function printChoices(
+  templates: readonly ListedTemplate[],
+  documentType: DocumentType,
+  original: PrintLayout | null = null,
+  options: PrintSelectionOptions = {},
+): PrintChoice[] {
+  const allowSheets = options.allowSheetReceipts !== false;
+  const active = templates
+    .filter((template) => template.document_type === documentType && template.status === 'active')
+    .sort((a, b) => defaultRank(b) - defaultRank(a));
+  // If the branch explicitly picked its own template (`branch_override: true`,
+  // or legacy `branch_default && !is_default`), honour the administrator's
+  // branch override even when sheets are off. When every active template of the
+  // document type is a sheet template, keep the top active template rather than
+  // returning an empty list.
+  const filtered = allowSheets
+    ? active
+    : active.filter((template) => {
+        const paper = paperOf(template.paper) ?? DEFAULT_PAPER;
+        if (isRollPaper(paper)) return true;
+        if (template.branch_override !== undefined) return template.branch_override;
+        return template.branch_default === true && !template.is_default;
+      });
+  const listed = filtered.length > 0 ? filtered : active.slice(0, 1);
+  const source = originalLayout(original);
+  const choices: PrintChoice[] = [];
+  if (source) {
+    const known = active.find((template) => template.id === source.templateId);
+    choices.push({
+      key: ORIGINAL_CHOICE,
+      templateId: source.templateId,
+      version: source.version,
+      paper: source.paper ?? paperOf(known?.paper) ?? DEFAULT_PAPER,
+      name: known?.name ?? null,
+      original: true,
+    });
+  }
+  for (const template of listed) {
+    if (template.id === source?.templateId) continue;
+    choices.push({
+      key: template.id,
+      templateId: template.id,
+      version: template.current_version,
+      paper: paperOf(template.paper) ?? DEFAULT_PAPER,
+      name: template.name,
+      original: false,
+    });
+  }
+  return choices;
+}
+
+// The choice a print starts from: the original, else the remembered
+// template if it is still offered (and allowed), else the branch's default,
+// else the store default, else the first.
+export function initialChoice(
+  choices: readonly PrintChoice[],
+  templates: readonly ListedTemplate[],
+  remembered: string | null = null,
+  options: PrintSelectionOptions = {},
+): string | null {
+  if (choices.length === 0) return null;
+  const allowSheets = options.allowSheetReceipts !== false;
+  const original = choices.find((choice) => choice.original);
+  if (original) return original.key;
+  if (remembered) {
+    const rememberedChoice = choices.find((choice) => choice.key === remembered);
+    if (rememberedChoice && (allowSheets || isRollPaper(rememberedChoice.paper))) {
+      return remembered;
+    }
+  }
+  const preferred = templates
+    .filter(
+      (template) =>
+        defaultRank(template) > 0 && choices.some((choice) => choice.key === template.id),
+    )
+    .sort((a, b) => defaultRank(b) - defaultRank(a))[0];
+  return preferred?.id ?? choices[0].key;
+}

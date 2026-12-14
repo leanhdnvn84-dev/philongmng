@@ -1,0 +1,96 @@
+{
+  "schema": 1,
+  "page": {
+    "margin_mm": 3,
+    "font": "sans",
+    "font_size": "m",
+    "line_spacing": 1.35
+  },
+  "header": [
+    {
+      "type": "business",
+      "fields": [
+        "name",
+        "address",
+        "phone",
+        "branch"
+      ],
+      "align": "center"
+    },
+    {
+      "type": "text",
+      "value": "{register.name}",
+      "align": "center"
+    },
+    {
+      "type": "title"
+    },
+    {
+      "type": "text",
+      "value": "Số gọi {order.call_number}",
+      "align": "center",
+      "bold": true,
+      "size": "l"
+    }
+  ],
+  "meta": {
+    "fields": [
+      "time",
+      "table",
+      "check_in",
+      "check_out",
+      "cashier",
+      "order_number",
+      "return_number",
+      "customer"
+    ],
+    "labels": {}
+  },
+  "lines": {
+    "layout": "stacked",
+    "columns": [
+      "name",
+      "sku",
+      "unit",
+      "qty",
+      "price",
+      "discount",
+      "amount"
+    ],
+    "show_trace": true,
+    "show_conversion": true
+  },
+  "totals": {
+    "fields": [
+      "item_total",
+      "discount",
+      "shipping",
+      "tax",
+      "included_tax",
+      "total"
+    ],
+    "labels": {}
+  },
+  "payments": {
+    "fields": [
+      "methods",
+      "handed",
+      "change",
+      "reference",
+      "paid_total",
+      "debt",
+      "due_on",
+      "pay_qr"
+    ],
+    "labels": {}
+  },
+  "einvoice": {
+    "fields": [
+      "number",
+      "lookup_code",
+      "qr"
+    ],
+    "labels": {}
+  },
+  "footer": []
+}
