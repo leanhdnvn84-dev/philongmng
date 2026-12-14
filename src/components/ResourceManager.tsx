@@ -268,7 +268,7 @@ export default function ResourceManager({
   const [tip, setTip] = useState<{ x: number; y: number; up: boolean; text: string } | null>(null)
   const [quickSel, setQuickSel] = useState(initialSearch && res.quick ? 'all' : res.quick?.def ?? '')
   const [quickCounts, setQuickCounts] = useState<Record<string, number>>({})
-  const [alertCounts, setAlertCounts] = useState<Record<string, number>>({})
+  const [alertCounts, setAlertCounts] = useState<Record<string, number> | null>(null)
   const [side, setSide] = useState('')
   const [shortOpen, setShortOpen] = useState(false)
   const [qr, setQr] = useState<QrDevice | null>(null)
@@ -296,7 +296,7 @@ export default function ResourceManager({
   const [viewing, setViewing] = useState<Row | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null) // V191: select a row, then use the toolbar
   const [acting, setActing] = useState<{ action: Action; row: Row | null } | null>(null)
-  const [statusCounts, setStatusCounts] = useState<Record<string, number>>({})
+  const [statusCounts, setStatusCounts] = useState<Record<string, number> | null>(null)
   const [dayCounts, setDayCounts] = useState<Record<string, number>>({})
   const [sideValues, setSideValues] = useState<string[]>([])
   const [confirm, confirmDialog] = useConfirm()
@@ -710,7 +710,7 @@ export default function ResourceManager({
     if (i > 0 && String(rows[i - 1][urg.field] ?? '') === v) return null
     const t = tone(v)
     const cls = t === 'red' ? 'bg-red-50 text-red-700' : t === 'amber' ? 'bg-amber-50 text-amber-800' : t === 'green' ? 'bg-emerald-50 text-emerald-700' : 'bg-blue-50 text-blue-700'
-    const inner = <><span className="font-extrabold uppercase tracking-wide">{v || 'Khác'}</span><span className="ml-2 font-semibold opacity-80">{(alertCounts[v] ?? 0).toLocaleString('vi-VN')} {res.singular}</span></>
+    const inner = <><span className="font-extrabold uppercase tracking-wide">{v || 'Khác'}</span><span className="ml-2 font-semibold opacity-80">{alertCounts ? `${(alertCounts[v] ?? 0).toLocaleString('vi-VN')} ${res.singular}` : '…'}</span></>
     return cols
       ? <tr key={`g-${v}`}><td colSpan={cols} className={`border-y border-navy-200 px-3 py-1.5 text-[12.5px] ${cls}`}>{inner}</td></tr>
       : <div key={`g-${v}`} className={`rounded-lg px-3 py-1.5 text-[12.5px] ${cls}`}>{inner}</div>
@@ -1046,9 +1046,9 @@ export default function ResourceManager({
               const on = status === o
               return (
                 <button key={o} onClick={() => setStatus(on ? '' : o)}
-                  className={`shrink-0 min-w-[112px] h-[56px] px-2.5 rounded-[13px] text-center transition duration-100 active:translate-y-[3px] ${(statusCounts[o] ?? 0) > 0 && (tone(o) === 'red' || tone(o) === 'amber') ? 'pl-blink' : ''} ${on ? TAB_TONES[tone(o)] : 'bg-white text-navy-900 shadow-[0_5px_0_#c5cfe3] hover:-translate-y-0.5'}`}>
+                  className={`shrink-0 min-w-[112px] h-[56px] px-2.5 rounded-[13px] text-center transition duration-100 active:translate-y-[3px] ${(statusCounts?.[o] ?? 0) > 0 && (tone(o) === 'red' || tone(o) === 'amber') ? 'pl-blink' : ''} ${on ? TAB_TONES[tone(o)] : 'bg-white text-navy-900 shadow-[0_5px_0_#c5cfe3] hover:-translate-y-0.5'}`}>
                   <div className="text-[12px] font-black uppercase">{o}</div>
-                  <div className="text-[12px] font-semibold opacity-80">{(statusCounts[o] ?? 0).toLocaleString('vi-VN')} {res.singular}</div>
+                  <div className="text-[12px] font-semibold opacity-80">{statusCounts ? `${(statusCounts[o] ?? 0).toLocaleString('vi-VN')} ${res.singular}` : '…'}</div>
                 </button>
               )
             })}
@@ -1125,7 +1125,7 @@ export default function ResourceManager({
           {(hasCalendar || sideField || vtSide) && !isDev && (
             <aside className="hidden lg:flex flex-col gap-3 lg:min-h-0 lg:overflow-y-auto print:hidden">
               {hasCalendar && <MonthCalendar month={month} setMonth={setMonth} counts={dayCounts} day={day} setDay={setDay}
-                unit={res.singular} fields={res.calendarFields} field={calField} loading={calLoading}
+                unit={res.singular} fields={res.calendarFields} field={calField} loading={!version || calLoading}
                 setField={(f) => { setCalField(f); setDay(null) }} onLatest={jumpLatest} />}
               {filterBox}
               {vtSide && <StockSide params={baseParams().toString()} version={version} pf={pf} setPf={setPf} search={search} setSearch={setSearch} />}
