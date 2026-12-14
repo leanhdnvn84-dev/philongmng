@@ -5,7 +5,7 @@ export type HangNgayTC = { trang_thai: string | null; id_nguoi_thuc_hien: string
 
 const coTrong = (ds: string | null, id: string) => String(ds ?? '').split(/[,;]+/).map((x) => x.trim()).includes(id)
 const cuaToi = (r: { id_nguoi_thuc_hien: string | null; nguoi_lam_cung: string | null }, nv: string) => r.id_nguoi_thuc_hien === nv || coTrong(r.nguoi_lam_cung, nv)
-export const daXongHN = (st: string | null) => { const s = (st ?? '').toLowerCase(); return (s.includes('hoàn thành') && !s.includes('chưa')) || ['xong', 'đã xong'].includes(s) }
+const daXongHN = (st: string | null) => { const s = (st ?? '').toLowerCase(); return (s.includes('hoàn thành') && !s.includes('chưa')) || ['xong', 'đã xong'].includes(s) }
 
 const BT_CAN = ['TRỄ LỊCH', 'ĐẾN HẠN HÔM NAY', 'SẮP ĐẾN HẠN']
 const thuTuBT = (c: string | null) => BT_CAN.indexOf(c ?? '')

@@ -10,7 +10,7 @@ import { taoD1Client, type D1Db } from '@/lib/d1Query'
  * Đăng nhập (auth) luôn ở Supabase cho tới đợt chuyển đăng nhập. */
 
 export type DataBackend = 'supabase' | 'd1'
-export const dataBackend = (): DataBackend => (process.env.DATA_BACKEND === 'd1' ? 'd1' : 'supabase')
+const dataBackend = (): DataBackend => (process.env.DATA_BACKEND === 'd1' ? 'd1' : 'supabase')
 
 /** client D1 có cùng cách gọi với supabase-js; dùng cho công cụ đối chiếu và khi bật công tắc */
 export function d1Client(db: D1Db, choGhi = process.env.D1_CHO_GHI === '1'): SupabaseClient {

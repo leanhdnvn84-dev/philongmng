@@ -4,6 +4,7 @@ import { getAuth, can, AuthContext, TransientAuthError } from '@/lib/auth'
 import { getResource } from '@/lib/resources'
 import { audit } from '@/lib/crud'
 import { runAction, ActionError } from '@/lib/actions'
+import { docHet } from '@/lib/docHet'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
@@ -31,13 +32,8 @@ export async function GET(req: NextRequest) {
     if (error) return err('Lỗi cơ sở dữ liệu', 500)
     return NextResponse.json({ success: true, data })
   }
-  const rows: any[] = []
-  for (let from = 0; ; from += 1000) {
-    const { data, error } = await db.from('tien_dien').select(COLS).order('ky', { ascending: false }).order('id', { ascending: true }).range(from, from + 999)
-    if (error) return err('Lỗi cơ sở dữ liệu', 500)
-    rows.push(...(data ?? []))
-    if (!data || data.length < 1000) break
-  }
+  let rows: any[]
+  try { rows = await docHet(() => db.from('tien_dien').select(COLS).order('ky', { ascending: false }).order('id', { ascending: true })) } catch { return err('Lỗi cơ sở dữ liệu', 500) }
   const { data: kt } = await db.from('khach_thue').select('id, ten_khach_thue, id_tang, trang_thai, dia_chi').order('ten_khach_thue')
   const { data: pays } = await db.from('thanh_toan_dien').select('id, ky, nhom_hoa_don, id_khach_thue, ngay_thanh_toan, so_tien, hinh_thuc, ghi_chu, nguoi_ghi').order('ngay_thanh_toan', { ascending: false }).limit(5000)
   return NextResponse.json({ success: true, data: rows, customers: kt ?? [], payments: pays ?? [], at: new Date().toISOString() })

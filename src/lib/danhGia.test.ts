@@ -80,4 +80,3 @@ describe('tinhDanhGia', () => {
   })
 })
 
-function lam(n: number) { return Math.round(n * 10) / 10 }

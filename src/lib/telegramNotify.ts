@@ -128,7 +128,7 @@ export async function notifyKho(loai: 'NHAP' | 'XUAT', id: string, qty: number, 
 }
 
 /** Đề xuất đã duyệt bị Super Admin sửa hoặc hủy duyệt. Không có số tiền. */
-export function suaDeXuatMessage(loai: 'sua' | 'huy', id: string, by: string, ly_do: string, kho: string): string {
+function suaDeXuatMessage(loai: 'sua' | 'huy', id: string, by: string, ly_do: string, kho: string): string {
   const head = loai === 'sua' ? '✏️ <b>Sửa đề xuất đã duyệt</b>' : '↩️ <b>Hủy duyệt đề xuất</b>'
   return [`${head} ${escHtml(id)}`, `Lý do: ${escHtml(cut(ly_do, 200))}`, `Kho: ${escHtml(cut(kho, 300))}`, `Người thực hiện: ${escHtml(by)}`].join('\n')
 }

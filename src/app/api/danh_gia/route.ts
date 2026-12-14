@@ -3,6 +3,7 @@ import { dataDb } from '@/lib/dataDb'
 import { getAuth, type AuthContext } from '@/lib/auth'
 import { audit, todayVN } from '@/lib/crud'
 import { DG_KHOA_CHON, TIEU_CHI_TAY, laQuanLy, dgKhoaKy, hanBaoTri, kyRange, tinhDanhGia, type ChamTay } from '@/lib/danhGia'
+import { docHet } from '@/lib/docHet'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 30
@@ -11,7 +12,6 @@ const loi = (error: string, status = 400) => NextResponse.json({ success: false,
 const NHOM_MAC_DINH = /kỹ thuật/i
 const KHONG_MAC_DINH = /quản lý|giám đốc|thợ ngoài|khách thuê|lễ tân/i
 
-async function all(q: () => any) { const out: any[] = []; for (let f = 0; ; f += 1000) { const { data, error } = await q().range(f, f + 999); if (error) throw error; out.push(...(data ?? [])); if (!data || data.length < 1000) break } return out }
 async function docCauHinh(khoa: string) {
   const { data } = await dataDb().from('cau_hinh_he_thong').select('gia_tri').eq('khoa', khoa).maybeSingle()
   try { return data?.gia_tri ? JSON.parse(data.gia_tri) : null } catch { return null }
@@ -30,19 +30,19 @@ export async function GET(req: NextRequest) {
   if (!r) return loi('Kỳ đánh giá không hợp lệ')
   const db = dataDb(), homNay = todayVN(), chot = r.to < homNay ? r.to : homNay
 
-  const nhanVien = (await all(() => db.from('nhan_vien').select('id, ho_ten, chuc_vu, phong_ban').eq('trang_thai', 'Đang làm việc').order('id')))
+  const nhanVien = (await docHet(() => db.from('nhan_vien').select('id, ho_ten, chuc_vu, phong_ban').eq('trang_thai', 'Đang làm việc').order('id')))
   const daChon: string[] | null = await docCauHinh(DG_KHOA_CHON)
   const ids = (daChon ?? nhanVien.filter((n) => NHOM_MAC_DINH.test(`${n.phong_ban} ${n.chuc_vu}`) && !KHONG_MAC_DINH.test(`${n.chuc_vu}`)).map((n) => n.id))
     .filter((id) => nhanVien.some((n) => n.id === id))
 
   const [viec, hangNgay, logs, lich, cham, hangMuc, khuVuc] = await Promise.all([
-    all(() => db.from('v_cong_viec').select('id, noi_dung, ngay_giao, id_nguoi_thuc_hien, nguoi_lam_cung, muc_do, deadline, ngay_hoan_thanh, canh_bao').gte('ngay_giao', r.from).lte('ngay_giao', r.to).order('id')),
-    all(() => db.from('cong_viec_hang_ngay').select('id, noi_dung, id_nguoi_thuc_hien, trang_thai, ngay, ngay_hoan_thanh').gte('ngay', r.from).lte('ngay', r.to).order('id')),
-    all(() => db.from('nhat_ky_bao_tri').select('id, id_khu_vuc, id_hang_muc, ngay_thuc_hien, id_nguoi_thuc_hien').lte('ngay_thuc_hien', r.to).order('id')),
-    all(() => db.from('v_lich_bao_tri').select('id_khu_vuc, id_hang_muc, chu_ky, canh_bao, id_nguoi_phu_trach, trang_thai').order('id')),
+    docHet(() => db.from('v_cong_viec').select('id, noi_dung, ngay_giao, id_nguoi_thuc_hien, nguoi_lam_cung, muc_do, deadline, ngay_hoan_thanh, canh_bao').gte('ngay_giao', r.from).lte('ngay_giao', r.to).order('id')),
+    docHet(() => db.from('cong_viec_hang_ngay').select('id, noi_dung, id_nguoi_thuc_hien, trang_thai, ngay, ngay_hoan_thanh').gte('ngay', r.from).lte('ngay', r.to).order('id')),
+    docHet(() => db.from('nhat_ky_bao_tri').select('id, id_khu_vuc, id_hang_muc, ngay_thuc_hien, id_nguoi_thuc_hien').lte('ngay_thuc_hien', r.to).order('id')),
+    docHet(() => db.from('v_lich_bao_tri').select('id_khu_vuc, id_hang_muc, chu_ky, canh_bao, id_nguoi_phu_trach, trang_thai').order('id')),
     docCauHinh(dgKhoaKy(ky)),
-    all(() => db.from('hang_muc_bao_tri').select('id, ten_hang_muc').order('id')),
-    all(() => db.from('khu_vuc').select('id, ma_khu_vuc').order('id')),
+    docHet(() => db.from('hang_muc_bao_tri').select('id, ten_hang_muc').order('id')),
+    docHet(() => db.from('khu_vuc').select('id, ma_khu_vuc').order('id')),
   ])
   const chuKy = new Map(lich.map((l) => [`${l.id_khu_vuc}|${l.id_hang_muc}`, l.chu_ky as number | null]))
   const han = hanBaoTri(logs, (kv, hm) => chuKy.get(`${kv}|${hm}`) ?? null)

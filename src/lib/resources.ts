@@ -34,7 +34,7 @@ export const noiDungMacDinh = (tenHangMuc: string | null | undefined) => (tenHan
 
 export type Perm = 'view' | 'create' | 'edit' | 'delete' | 'approve'
 
-export const LAM_MOI_XEM = 'Xem trước (chưa thay đổi gì)'
+const LAM_MOI_XEM = 'Xem trước (chưa thay đổi gì)'
 export const LAM_MOI_CHAY = 'Làm mới ngay theo nhật ký bảo trì'
 
 export interface Action {

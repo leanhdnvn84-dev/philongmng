@@ -201,7 +201,7 @@ export async function validate(
 const maNhanVien = (v: unknown) => String(v ?? '').split(/\s*,\s*/).map((x) => x.trim()).filter(Boolean)
 
 /** Báo lỗi nếu dữ liệu mới gán một nhân viên đã nghỉ việc. Chỉ xét giá trị thay đổi, nên sửa bản ghi cũ vẫn lưu được. */
-export async function nhanVienNghiTrong(res: Resource, data: Record<string, any>, existing: any | null): Promise<string | null> {
+async function nhanVienNghiTrong(res: Resource, data: Record<string, any>, existing: any | null): Promise<string | null> {
   const ids = new Set<string>()
   for (const f of res.fields) {
     if (!(f.name in data) || (f.ref !== 'nhan_vien' && f.multiRef !== 'nhan_vien')) continue

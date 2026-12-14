@@ -60,7 +60,7 @@ export interface DongDanhGia {
 
 const lam = (n: number) => Math.round(n * 10) / 10
 const coTrong = (ds: string | null, id: string) => String(ds ?? '').split(/[,;\s]+/).includes(id)
-export const xepLoai = (d: number) => (d >= 85 ? 'A' : d >= 70 ? 'B' : d >= 55 ? 'C' : 'D')
+const xepLoai = (d: number) => (d >= 85 ? 'A' : d >= 70 ? 'B' : d >= 55 ? 'C' : 'D')
 export const TEN_LOAI: Record<string, string> = { A: 'Xuất sắc', B: 'Tốt', C: 'Đạt', D: 'Cần cải thiện' }
 
 /** điểm tay /40 (null nếu chưa chấm đủ 4 tiêu chí) */

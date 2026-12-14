@@ -39,7 +39,7 @@ export function boTruyVanMau(moc?: string): MauTruyVan[] {
 }
 
 /** chuỗi so sánh ổn định: khóa đối tượng xếp theo thứ tự chữ cái */
-export function chuan(v: unknown): string {
+function chuan(v: unknown): string {
   if (Array.isArray(v)) return `[${v.map(chuan).join(',')}]`
   if (v && typeof v === 'object') return `{${Object.keys(v).sort().map((k) => `${JSON.stringify(k)}:${chuan((v as any)[k])}`).join(',')}}`
   return JSON.stringify(v ?? null)

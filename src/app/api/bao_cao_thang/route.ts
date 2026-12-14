@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { dataDb } from '@/lib/dataDb'
 import { getAuth, can } from '@/lib/auth'
 import { PROPOSAL_KINDS } from '@/lib/resources'
+import { docHet } from '@/lib/docHet'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 30
@@ -12,7 +13,6 @@ const shift = (y: number, m: number, n: number) => { const d = new Date(Date.UTC
 const ymKey = (y: number, m: number) => `${y}-${pad(m)}`
 const ym7 = (d: unknown) => String(d ?? '').slice(0, 7)
 const num = (v: unknown) => Number(v) || 0
-async function all(q: () => any) { const out: any[] = []; for (let f = 0; ; f += 1000) { const { data, error } = await q().range(f, f + 999); if (error) throw error; out.push(...(data ?? [])); if (!data || data.length < 1000) break } return out }
 
 /**
  * Báo cáo vận hành.
@@ -65,28 +65,28 @@ export async function GET(req: NextRequest) {
   if (!person) jobs.push((async () => {
     const put = (k: string, part: string, v: number) => { const c = chart.find((x) => x.thang === k); if (c && v) c.parts[part] = (c.parts[part] ?? 0) + v }
     if (canDx) {
-      const dx = await all(() => db.from('v_de_xuat').select('id, loai_de_xuat, tong_tien, ngay_duyet').eq('trang_thai', 'Đã duyệt').gte('ngay_duyet', chartFrom).lte('ngay_duyet', to).order('id'))
+      const dx = await docHet(() => db.from('v_de_xuat').select('id, loai_de_xuat, tong_tien, ngay_duyet').eq('trang_thai', 'Đã duyệt').gte('ngay_duyet', chartFrom).lte('ngay_duyet', to).order('id'))
       for (const r of dx) put(ym7(r.ngay_duyet), PROPOSAL_KINDS[r.loai_de_xuat] ?? r.loai_de_xuat, num(r.tong_tien))
     }
     if (canBt) {
-      const bt = await all(() => db.from('nhat_ky_bao_tri').select('id, ngay_thuc_hien, chi_phi').gt('chi_phi', 0).gte('ngay_thuc_hien', chartFrom).lte('ngay_thuc_hien', to).order('id'))
+      const bt = await docHet(() => db.from('nhat_ky_bao_tri').select('id, ngay_thuc_hien, chi_phi').gt('chi_phi', 0).gte('ngay_thuc_hien', chartFrom).lte('ngay_thuc_hien', to).order('id'))
       for (const r of bt) put(ym7(r.ngay_thuc_hien), 'Chi phí bảo trì', num(r.chi_phi))
     }
   })())
   out.chart = person ? [] : chart
 
   if (can(auth, 'CONG_VIEC', 'view')) jobs.push((async () => {
-    const giao = await all(() => byCv(db.from('v_cong_viec').select('id, ngay_giao').gte('ngay_giao', from).lte('ngay_giao', to).order('id')))
+    const giao = await docHet(() => byCv(db.from('v_cong_viec').select('id, ngay_giao').gte('ngay_giao', from).lte('ngay_giao', to).order('id')))
     for (const r of giao) bump('cv_giao', ym7(r.ngay_giao))
-    const xong = await all(() => byCv(db.from('cong_viec').select('id, ngay_hoan_thanh').gte('ngay_hoan_thanh', from).lte('ngay_hoan_thanh', to).order('id')))
+    const xong = await docHet(() => byCv(db.from('cong_viec').select('id, ngay_hoan_thanh').gte('ngay_hoan_thanh', from).lte('ngay_hoan_thanh', to).order('id')))
     for (const r of xong) bump('cv_xong', ym7(r.ngay_hoan_thanh))
     // quá hạn là trạng thái tại thời điểm xem, không theo kỳ
-    const late = await all(() => byCv(db.from('v_cong_viec').select('id, noi_dung, deadline').eq('canh_bao', 'QUÁ HẠN').order('deadline')))
+    const late = await docHet(() => byCv(db.from('v_cong_viec').select('id, noi_dung, deadline').eq('canh_bao', 'QUÁ HẠN').order('deadline')))
     out.cong_viec = { giao: giao.length, xong: xong.length, qua_han: late.length, qua_han_ds: late.slice(0, 8).map((r) => ({ id: r.id, noi_dung: r.noi_dung, deadline: r.deadline })) }
   })())
 
   if (can(auth, 'CVHN', 'view')) jobs.push((async () => {
-    const rows = await all(() => byCv(db.from('cong_viec_hang_ngay').select('id, ngay, trang_thai, id_nguoi_thuc_hien').gte('ngay', from).lte('ngay', to).order('id')))
+    const rows = await docHet(() => byCv(db.from('cong_viec_hang_ngay').select('id, ngay, trang_thai, id_nguoi_thuc_hien').gte('ngay', from).lte('ngay', to).order('id')))
     for (const r of rows) { bump('hn_tong', ym7(r.ngay)); if (r.trang_thai === 'Hoàn thành') bump('hn_xong', ym7(r.ngay)) }
     let theo_nguoi: { ten: string; so: number }[] = []
     if (!person) {
@@ -99,7 +99,7 @@ export async function GET(req: NextRequest) {
   })())
 
   if (canBt) jobs.push((async () => {
-    const rows = await all(() => byCv(db.from('v_nhat_ky_bao_tri').select('id, ngay_thuc_hien, id_hang_muc, chi_phi').gte('ngay_thuc_hien', from).lte('ngay_thuc_hien', to).order('id')))
+    const rows = await docHet(() => byCv(db.from('v_nhat_ky_bao_tri').select('id, ngay_thuc_hien, id_hang_muc, chi_phi').gte('ngay_thuc_hien', from).lte('ngay_thuc_hien', to).order('id')))
     for (const r of rows) { bump('bt_lan', ym7(r.ngay_thuc_hien)); bump('bt_chi_phi', ym7(r.ngay_thuc_hien), num(r.chi_phi)) }
     const { data: hm } = await db.from('hang_muc_bao_tri').select('id, ten_hang_muc')
     const names = new Map((hm ?? []).map((x: any) => [x.id, x.ten_hang_muc]))
@@ -110,8 +110,8 @@ export async function GET(req: NextRequest) {
   })())
 
   if (canDx) jobs.push((async () => {
-    const rows = await all(() => byDx(db.from('v_de_xuat').select('id, loai_de_xuat, trang_thai, ngay_de_xuat').gte('ngay_de_xuat', from).lte('ngay_de_xuat', to).order('id')))
-    const duyet = await all(() => byDx(db.from('v_de_xuat').select('id, loai_de_xuat, tong_tien, ngay_duyet').eq('trang_thai', 'Đã duyệt').gte('ngay_duyet', from).lte('ngay_duyet', to).order('id')))
+    const rows = await docHet(() => byDx(db.from('v_de_xuat').select('id, loai_de_xuat, trang_thai, ngay_de_xuat').gte('ngay_de_xuat', from).lte('ngay_de_xuat', to).order('id')))
+    const duyet = await docHet(() => byDx(db.from('v_de_xuat').select('id, loai_de_xuat, tong_tien, ngay_duyet').eq('trang_thai', 'Đã duyệt').gte('ngay_duyet', from).lte('ngay_duyet', to).order('id')))
     for (const r of rows) bump('dx_lap', ym7(r.ngay_de_xuat))
     const st: Record<string, number> = {}; for (const r of rows) st[r.trang_thai ?? '—'] = (st[r.trang_thai ?? '—'] ?? 0) + 1
     const loai: Record<string, number> = {}
@@ -123,7 +123,7 @@ export async function GET(req: NextRequest) {
   })())
 
   if (!person && can(auth, 'KHO', 'view')) jobs.push((async () => {
-    const rows = await all(() => db.from('nhap_xuat_kho').select('id, ngay, loai_giao_dich, thanh_tien').gte('ngay', from).lte('ngay', to).order('id'))
+    const rows = await docHet(() => db.from('nhap_xuat_kho').select('id, ngay, loai_giao_dich, thanh_tien').gte('ngay', from).lte('ngay', to).order('id'))
     for (const r of rows) {
       if (r.loai_giao_dich === 'NHAP') { bump('kho_nhap', ym7(r.ngay)); bump('kho_nhap_tien', ym7(r.ngay), num(r.thanh_tien)) }
       else if (r.loai_giao_dich === 'XUAT') bump('kho_xuat', ym7(r.ngay))
@@ -133,7 +133,7 @@ export async function GET(req: NextRequest) {
   })())
 
   if (!person && can(auth, 'TIEN_DIEN', 'view')) jobs.push((async () => {
-    const rows = await all(() => db.from('tien_dien').select('id, ky, nhom_hoa_don, so_kwh, thanh_tien, vat, trang_thai').gte('ky', from7).lte('ky', to7).order('id'))
+    const rows = await docHet(() => db.from('tien_dien').select('id, ky, nhom_hoa_don, so_kwh, thanh_tien, vat, trang_thai').gte('ky', from7).lte('ky', to7).order('id'))
     const inv = new Map<string, { ky: string; sub: number; vat: number }>()
     const chot: Record<string, boolean> = {}
     for (const r of rows) {
@@ -144,14 +144,14 @@ export async function GET(req: NextRequest) {
       chot[r.ky] = (chot[r.ky] ?? true) && r.trang_thai === 'Đã chốt'
     }
     inv.forEach((e) => { bump('td_tong', e.ky, e.sub + Math.round(e.sub * e.vat)); bump('td_hoa_don', e.ky) })
-    const pays = await all(() => db.from('thanh_toan_dien').select('id, ky, so_tien').gte('ky', from7).lte('ky', to7).order('id'))
+    const pays = await docHet(() => db.from('thanh_toan_dien').select('id, ky, so_tien').gte('ky', from7).lte('ky', to7).order('id'))
     for (const p of pays) bump('td_thu', p.ky, num(p.so_tien))
     const kys = Object.keys(chot)
     out.tien_dien = { kwh: sumOf('td_kwh'), tong: sumOf('td_tong'), da_thu: sumOf('td_thu'), hoa_don: sumOf('td_hoa_don'), da_chot: kys.length > 0 && kys.every((k) => chot[k]) }
   })())
 
   if (!person && can(auth, 'KHACH_RA_VAO', 'view')) jobs.push((async () => {
-    const rows = await all(() => db.from('khach_ra_vao').select('id, ngay').gte('ngay', from).lte('ngay', to).order('id'))
+    const rows = await docHet(() => db.from('khach_ra_vao').select('id, ngay').gte('ngay', from).lte('ngay', to).order('id'))
     for (const r of rows) bump('khach', ym7(r.ngay))
     out.khach = { luot: rows.length }
   })())

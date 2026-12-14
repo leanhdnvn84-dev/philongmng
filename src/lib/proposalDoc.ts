@@ -42,7 +42,7 @@ export function fileName(p: Phieu) {
   return name.length > 150 ? name.slice(0, 150).trim() : name
 }
 
-export const CSS = `
+const CSS = `
 @page{size:A4;margin:11mm 12mm}
 @page WordSection1{size:21cm 29.7cm;margin:1.1cm 1.2cm 1.6cm 1.2cm;mso-header-margin:0;mso-footer-margin:.6cm}
 div.WordSection1{page:WordSection1}

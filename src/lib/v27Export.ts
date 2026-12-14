@@ -3,6 +3,7 @@ import ExcelJS from 'exceljs'
 import { supabaseAdmin } from '@/lib/supabase/admin'
 import { BACKUP_TABLES, KEY_OF } from '@/lib/backup'
 import template from '@/lib/v27Template.json'
+import { docHet } from '@/lib/docHet'
 
 /**
  * Writes the current data back into a workbook shaped like the V191 sheet "PHI_LONG_MANAGEMENT_DATABASE_V27":
@@ -55,14 +56,8 @@ const norm = (s: unknown) => String(s ?? '').trim().normalize('NFD').replace(/[Ì
 type Col = { column_name: string; data_type: string; is_generated: boolean }
 
 async function fetchAll(table: string) {
-  const db = supabaseAdmin(), rows: any[] = []
-  for (let from = 0; ; from += 1000) {
-    const { data, error } = await db.from(table).select('*').order(KEY_OF[table] ?? 'id').range(from, from + 999)
-    if (error) throw new Error(`${table}: ${error.message}`)
-    rows.push(...(data ?? []))
-    if (!data || data.length < 1000) break
-  }
-  return rows
+  const db = supabaseAdmin()
+  return docHet(() => db.from(table).select('*').order(KEY_OF[table] ?? 'id'), (e) => new Error(`${table}: ${e.message}`))
 }
 
 /** Sheet value + number format for one database value. Dates become real Excel dates (dd/MM/yyyy) like in V27. */

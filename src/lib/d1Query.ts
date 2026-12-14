@@ -3,7 +3,7 @@ import { D1_VIEWS, d1ViewSpec, lowerVN } from '@/lib/d1Views'
 
 /** so chữ như collation ICU "en-US" của Supabase; hai chuỗi tương đương (vd. dấu dựng sẵn và dấu tổ hợp) thì so từng byte như Postgres */
 const ICU = new Intl.Collator('en-US')
-export const soChu = (a: string, b: string) => ICU.compare(a, b) || (a < b ? -1 : a > b ? 1 : 0)
+const soChu = (a: string, b: string) => ICU.compare(a, b) || (a < b ? -1 : a > b ? 1 : 0)
 
 /** cột và kiểu của một bảng hoặc view trên D1 */
 const cotCua = (t: string): D1Col[] | null =>
@@ -49,7 +49,7 @@ export function tachCap(s: string): string[] {
 type W = { sql: string; params: unknown[] }
 
 /** giá trị gửi xuống SQLite: đúng/sai → 1/0, đối tượng → JSON */
-export function enc(v: unknown): unknown {
+function enc(v: unknown): unknown {
   if (v === undefined) return null
   if (typeof v === 'boolean') return v ? 1 : 0
   if (v instanceof Date) return v.toISOString()
@@ -100,7 +100,7 @@ export function boLoc(s: string, noi: 'OR' | 'AND'): W {
 }
 
 /** đổi một dòng SQLite về đúng kiểu như Supabase trả: đúng/sai, JSON */
-export function giaiMa(table: string, r: Record<string, unknown>) {
+function giaiMa(table: string, r: Record<string, unknown>) {
   for (const c of cotCua(table) ?? []) {
     if (!(c.name in r)) continue
     const v = r[c.name]
@@ -128,7 +128,7 @@ function phanTichSelect(s: string) {
 
 type Op = 'select' | 'insert' | 'update' | 'delete' | 'upsert'
 
-export class D1Query<T = any> implements PromiseLike<D1Res<T>> {
+class D1Query<T = any> implements PromiseLike<D1Res<T>> {
   private op: Op = 'select'
   private chon = '*'
   private traVe: string | null = null

@@ -3,6 +3,7 @@ import { getCloudflareContext } from '@opennextjs/cloudflare'
 import { supabaseAdmin } from '@/lib/supabase/admin'
 import { D1_VIEWS, d1ViewStmts } from '@/lib/d1Views'
 import { D1_LOG_TABLE, D1_PK, D1_TABLES, d1BangKhop, d1TenBangCu, d1Cols, d1CreateTable, d1Inserts, d1MissingCols, d1RowKey, d1Value } from '@/lib/d1Spec'
+import { docHet } from '@/lib/docHet'
 
 /* Bản sao Cloudflare D1 (giai đoạn 1): Supabase vẫn là dữ liệu chính; mỗi đêm chép toàn bộ sang D1 (binding "DB").
  * Mỗi bảng được xóa và ghi lại trong một lô (batch) nên không bao giờ còn nửa cũ nửa mới. */
@@ -32,16 +33,11 @@ async function doiChieu(db: D1Like, table: string, rows: Record<string, unknown>
 
 /** đọc cả bảng theo thứ tự khóa chính: phân trang không sắp xếp có thể lặp hoặc sót dòng */
 async function docBang(table: string) {
-  const rows: Record<string, unknown>[] = []
-  for (let from = 0; ; from += 1000) {
+  return docHet<Record<string, unknown>>(() => {
     let q = supabaseAdmin().from(table).select('*')
     for (const k of D1_PK[table] ?? ['id']) q = q.order(k, { ascending: true })
-    const { data, error } = await q.range(from, from + 999)
-    if (error) throw new Error(error.message)
-    rows.push(...(data ?? []))
-    if (!data || data.length < 1000) break
-  }
-  return rows
+    return q
+  }, (e) => new Error(e.message))
 }
 
 export async function dongBoD1(db: D1Like): Promise<KetQuaD1> {

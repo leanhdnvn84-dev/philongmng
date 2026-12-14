@@ -2,6 +2,7 @@ import 'server-only'
 import zlib from 'node:zlib'
 import { supabaseAdmin } from '@/lib/supabase/admin'
 import { DoiMa, doiMaCu } from '@/lib/doiMa'
+import { docHet } from '@/lib/docHet'
 
 /** Parents first, so a restore satisfies foreign keys. `users` is saved for reference only (it is tied to Supabase Auth). */
 export const BACKUP_TABLES = [
@@ -17,14 +18,8 @@ export const KEY_OF: Record<string, string> = { cau_hinh_he_thong: 'khoa' }
 const KEEP_BACKUPS = 30
 
 export async function fetchAll(table: string) {
-  const db = supabaseAdmin(), rows: any[] = []
-  for (let from = 0; ; from += 1000) {
-    const { data, error } = await db.from(table).select('*').range(from, from + 999)
-    if (error) throw new Error(`${table}: ${error.message}`)
-    rows.push(...(data ?? []))
-    if (!data || data.length < 1000) break
-  }
-  return rows
+  const db = supabaseAdmin()
+  return docHet(() => db.from(table).select('*'), (e) => new Error(`${table}: ${e.message}`))
 }
 
 export async function createBackup(by: string, kind: string, note: string | null) {
