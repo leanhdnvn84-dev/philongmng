@@ -2,7 +2,8 @@
  * Không có 'server-only' để test chạy được. Cột viết "ten:kiểu": i = số nguyên, r = số thực, b = đúng/sai (lưu 0/1),
  * j = JSON (lưu chuỗi), không ghi = chữ. Lấy từ cấu trúc Supabase 12/2026; thêm cột ở Supabase thì thêm ở đây
  * (bản sao tự báo cột mới chưa có để không bỏ sót).
- * Không chép: sao_luu (bản sao lưu), mật khẩu và mã đặt lại, khóa thông báo đẩy, mã Telegram tạm, trạng thái trực tuyến. */
+ * Không chép: sao_luu (bản sao lưu), mật khẩu và mã đặt lại, khóa thông báo đẩy, mã Telegram tạm, trạng thái trực tuyến,
+ * tín hiệu thay đổi cho Realtime (thay_doi) và số đo tốc độ (toc_do). */
 
 export const D1_TABLES: Record<string, string> = {
   vai_tro: 'id ten_vai_tro mo_ta sieu_quan_tri:b extra:j created_at',
@@ -53,7 +54,7 @@ export const D1_TABLES: Record<string, string> = {
 
 /** khóa chính của các bảng không dùng cột id */
 /** bảng phiên/bảo mật chưa chép sang D1: khi chạy trên D1 vẫn đọc/ghi ở Supabase cho tới đợt chuyển đăng nhập */
-export const D1_CHI_SUPABASE = ['legacy_auth', 'dat_lai_mat_khau', 'dang_nhap_sai', 'push_dang_ky', 'telegram_ma_lien_ket', 'telegram_xac_nhan', 'hien_dien', 'sao_luu']
+export const D1_CHI_SUPABASE = ['legacy_auth', 'dat_lai_mat_khau', 'dang_nhap_sai', 'push_dang_ky', 'telegram_ma_lien_ket', 'telegram_xac_nhan', 'hien_dien', 'sao_luu', 'thay_doi', 'toc_do']
 
 export const D1_PK: Record<string, string[]> = {
   cau_hinh_he_thong: ['khoa'], sys_id_sequence: ['prefix'], canh_bao_ngay: ['ma_canh_bao', 'ngay'], chat_doc: ['user_key', 'conv'], telegram_lien_ket: ['telegram_id'], doi_ma: ['bang', 'ma_cu'],
