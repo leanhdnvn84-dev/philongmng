@@ -64,3 +64,8 @@
 .pl-sheet { animation: pl-sheet-up .22s ease-out both }
 .pl-fade { animation: pl-fade .2s ease-out both }
 @media (prefers-reduced-motion: reduce) { .pl-sheet, .pl-fade, .pl-blink, .pl-chat::after, .pl-chat-fast::after { animation: none } }
+
+/* bảng danh sách: chữ và nhãn màu luôn nằm trong ô, dài quá thì "…", rê chuột xem đủ */
+.bang-o td { overflow: hidden; }
+.bang-o td [class*='pill'] { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }
+.bang-o td [class*='pill'] svg { display: inline; vertical-align: -2px; margin-right: 3px; }

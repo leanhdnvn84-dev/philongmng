@@ -45,6 +45,8 @@ function minutesIn(r: Row, now = Date.now()): number | null {
 const fmtMin = (m: number | null) => (m == null ? '—' : m < 60 ? `${m} phút` : `${Math.floor(m / 60)} giờ ${m % 60 ? `${m % 60} phút` : ''}`.trim())
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!))
 
+const COT_PHU = new Set([3, 5, 6, 7, 10, 11])
+
 export default function VisitorsPage({ perms, userName }: { perms: { create: boolean; edit: boolean }; userName: string }) {
   const [inside, setInside] = useState<Row[]>([])
   const [booked, setBooked] = useState<Row[]>([])
@@ -345,12 +347,13 @@ export default function VisitorsPage({ perms, userName }: { perms: { create: boo
             </div>
 
             <div className="overflow-y-auto overflow-x-hidden max-h-[70vh] min-h-[260px] lg:max-h-none lg:flex-1 lg:min-h-0 p-2.5">
-              <table className="hidden w-full table-fixed text-[11.5px] border-separate border-spacing-0 rounded-[9px] overflow-hidden border border-navy-200 lg:table">
-                <colgroup>{[6.6, 4.2, 9.5, 6, 8.5, 8.4, 7.2, 7.8, 8, 4.4, 5.8, 6.8, 6.4, 10.4].map((w, i) => <col key={i} style={{ width: `${w}%` }} />)}</colgroup>
+              <table className="hidden w-full table-fixed bang-o text-[11.5px] border-separate border-spacing-0 rounded-[9px] overflow-hidden border border-navy-200 lg:table">
+                {/* màn hình dưới 1700px: bỏ các cột phụ (đi cùng, SĐT, CCCD, địa chỉ, mục đích, nội dung); bấm đúp vào dòng để xem đủ */}
+                <colgroup>{[6.6, 4.2, 9.5, 6, 8.5, 8.4, 7.2, 7.8, 8, 4.4, 5.8, 6.8, 6.4, 10.4].map((w, i) => <col key={i} className={COT_PHU.has(i) ? 'hidden min-[1700px]:table-column' : ''} style={{ width: `${w}%` }} />)}</colgroup>
                 <thead>
                   <tr className="text-[11.5px] font-extrabold text-navy-900">
-                    {['Ngày vào', 'Giờ', 'Họ tên', 'Đi cùng', 'Công ty', 'SĐT', 'CCCD', 'Địa chỉ', 'Người cần gặp', 'Tầng', 'Mục đích', 'Nội dung', 'Đã ở', 'Trạng thái'].map((h) => (
-                      <th key={h} className={`sticky top-0 z-[1] bg-navy-50 border-b border-navy-200 px-1.5 py-2 text-left leading-tight`}>{h}</th>
+                    {['Ngày vào', 'Giờ', 'Họ tên', 'Đi cùng', 'Công ty', 'SĐT', 'CCCD', 'Địa chỉ', 'Người cần gặp', 'Tầng', 'Mục đích', 'Nội dung', 'Đã ở', 'Trạng thái'].map((h, i) => (
+                      <th key={h} className={`${COT_PHU.has(i) ? 'hidden min-[1700px]:table-cell ' : ''}sticky top-0 z-[1] bg-navy-50 border-b border-navy-200 px-1.5 py-2 text-left leading-tight`}>{h}</th>
                     ))}
                   </tr>
                 </thead>
@@ -371,16 +374,16 @@ export default function VisitorsPage({ perms, userName }: { perms: { create: boo
                         <td className={`px-2 py-2 border-b border-navy-100 whitespace-nowrap overflow-hidden text-ellipsis tabular-nums ${on ? 'shadow-[inset_3px_0_0_#2189e6]' : ''}`}>{(() => { const d = String((r.trang_thai === BOOK && r.ngay_hen ? r.ngay_hen : r.ngay) ?? ''); return d.length >= 10 ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(2, 4)}` : d })()}</td>
                         <td className="px-2 py-2 border-b border-navy-100 tabular-nums">{r.trang_thai === BOOK ? r.gio_hen || '—' : r.gio_vao || '—'}</td>
                         <td className="px-2 py-2 border-b border-navy-100 font-extrabold whitespace-nowrap overflow-hidden text-ellipsis">{r.ho_ten}</td>
-                        <td className="px-1.5 py-2 border-b border-navy-100 max-w-[90px] truncate">{r.nguoi_di_cung || '—'}</td>
+                        <td className="hidden min-[1700px]:table-cell px-1.5 py-2 border-b border-navy-100 max-w-[90px] truncate">{r.nguoi_di_cung || '—'}</td>
                         <td className="px-2 py-2 border-b border-navy-100 max-w-[110px] truncate">{r.cong_ty || '—'}</td>
-                        <td className="px-2 py-2 border-b border-navy-100 whitespace-nowrap overflow-hidden text-ellipsis tabular-nums">{r.sdt || '—'}</td>
-                        <td className="px-1.5 py-2 border-b border-navy-100 font-mono text-[11px] text-ink-mute overflow-hidden text-ellipsis">{mask(r.giay_to) || '—'}</td>
-                        <td className="px-1.5 py-2 border-b border-navy-100 max-w-[90px] truncate">{r.dia_chi || '—'}</td>
+                        <td className="hidden min-[1700px]:table-cell px-2 py-2 border-b border-navy-100 whitespace-nowrap overflow-hidden text-ellipsis tabular-nums">{r.sdt || '—'}</td>
+                        <td className="hidden min-[1700px]:table-cell px-1.5 py-2 border-b border-navy-100 font-mono text-[11px] text-ink-mute overflow-hidden text-ellipsis">{mask(r.giay_to) || '—'}</td>
+                        <td className="hidden min-[1700px]:table-cell px-1.5 py-2 border-b border-navy-100 max-w-[90px] truncate">{r.dia_chi || '—'}</td>
                         <td className="px-2 py-2 border-b border-navy-100 max-w-[110px] truncate">{r.nguoi_can_gap || '—'}</td>
                         <td className="px-1.5 py-2 border-b border-navy-100 max-w-[70px] truncate">{r.tang || '—'}</td>
-                        <td className="px-1.5 py-2 border-b border-navy-100 whitespace-nowrap overflow-hidden text-ellipsis">{r.muc_dich || '—'}</td>
-                        <td className="px-1.5 py-2 border-b border-navy-100 max-w-[120px] xl:max-w-[150px] truncate">{r.noi_dung || '—'}</td>
-                        <td className="px-1 py-2 border-b border-navy-100 leading-tight [&_span]:!whitespace-normal [&_span]:!px-1">
+                        <td className="hidden min-[1700px]:table-cell px-1.5 py-2 border-b border-navy-100 whitespace-nowrap overflow-hidden text-ellipsis">{r.muc_dich || '—'}</td>
+                        <td className="hidden min-[1700px]:table-cell px-1.5 py-2 border-b border-navy-100 max-w-[120px] xl:max-w-[150px] truncate">{r.noi_dung || '—'}</td>
+                        <td className="px-1 py-2 border-b border-navy-100 whitespace-nowrap overflow-hidden text-ellipsis">
                           {r.trang_thai === BOOK ? <span className="text-ink-mute">—</span> : <span className={long ? 'pill-red' : 'pill-green'}>{fmtMin(mins)}</span>}
                         </td>
                         <td className="px-2 py-2 border-b border-navy-100 whitespace-nowrap overflow-hidden text-ellipsis">

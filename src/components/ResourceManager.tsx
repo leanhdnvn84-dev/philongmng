@@ -59,15 +59,16 @@ function soNgay(r: any): { n: number; tone: 'red' | 'green' | 'blue'; lines: str
   return { n: used, tone: 'blue', lines }
 }
 /** list column sizing: short columns (dates, numbers, status…) keep a fixed width, text columns share what is left in proportion to their weight, so ALL columns show and the table never scrolls sideways */
-const isFixedCol = (f: Field) => f.type === 'date' || f.type === 'datetime' || f.type === 'number' || f.type === 'money' || f.type === 'bool'
-const fixedW = (f: Field, shortDate: boolean) => (f.type === 'date' ? (shortDate ? 64 : 96) : f.type === 'datetime' ? 124 : f.type === 'money' ? 88 : f.name === 'so_ngay' || f.name === 'so_ngay_con_lai' ? 58 : f.type === 'bool' ? 54 : 66)
+const STATUS_FIELDS = new Set(['canh_bao', 'trang_thai', 'trang_thai_su_dung', 'muc_do', 'muc_do_tiem_nang'])
+// cột trạng thái/cảnh báo cũng cố định: đủ rộng cho nhãn màu trên một dòng, không bị cắt khi bảng hẹp
+const isFixedCol = (f: Field) => f.type === 'date' || f.type === 'datetime' || f.type === 'number' || f.type === 'money' || f.type === 'bool' || STATUS_FIELDS.has(f.name)
+const fixedW = (f: Field, shortDate: boolean) => (STATUS_FIELDS.has(f.name) ? (f.name === 'canh_bao' ? 118 : 108) : f.type === 'date' ? (shortDate ? 64 : 96) : f.type === 'datetime' ? 124 : f.type === 'money' ? 88 : f.name === 'so_ngay' || f.name === 'so_ngay_con_lai' ? 58 : f.type === 'bool' ? 54 : 66)
 // proposal list: number columns only as wide as their heading, the room goes to the name, the reason and the note
 const TIGHT_W: Record<string, number> = { ds_ten: 130, ds_nha_cung_cap: 64, ds_don_gia: 88, ds_so_luong: 52, ds_dvt: 48, ds_thanh_tien: 96, id_nguoi_de_xuat: 114, muc_dich_ly_do: 130 }
 const flexWeight = (f: Field) => TIGHT_W[f.name] ?? (f.type === 'textarea' || f.name === 'noi_dung' ? (f.name === 'tien_do' ? 140 : f.name === 'cach_thuc_hien' ? 120 : 170)
   : f.name === 'nguoi_lam_cung' ? 160 : f.name === 'don_vi_thuc_hien' ? 165 : f.type === 'email' ? 140 : STATUS_FIELDS_SET.has(f.name) ? 104 : /^id_nguoi/.test(f.name) ? 152 : f.type === 'ref' ? 108 : 100)
 const SOFT_TIP = new Set(['tien_do', 'cach_thuc_hien', 'noi_dung'])
 
-const STATUS_FIELDS = new Set(['canh_bao', 'trang_thai', 'trang_thai_su_dung', 'muc_do', 'muc_do_tiem_nang'])
 const STATUS_FIELDS_SET = STATUS_FIELDS
 const RIGHT = /don_gia|so_luong|thanh_tien|tong_tien|so_kwh|chi_so|ton_|tong_nhap|tong_xuat|dien_tich|so_ngay/
 
@@ -355,7 +356,7 @@ export default function ResourceManager({
   }
   let shortDate = false
   let lay = layoutFor(false)
-  if (availW && lay.per < 0.85) { shortDate = true; lay = layoutFor(true) }
+  if (availW && lay.per < 0.7) { shortDate = true; lay = layoutFor(true) }
   const colPx = (f: Field) => (isFixedCol(f) ? fixedW(f, shortDate) : Math.max(40, Math.floor(flexWeight(f) * lay.per)))
   const dense = !availW ? 0 : lay.per < 0.72 ? 2 : lay.per < 0.92 ? 1 : 0
   const { refs, labels } = useRefOptions([res.fields, ...(res.actions ?? []).map((a) => a.fields ?? [])])
@@ -595,7 +596,7 @@ export default function ResourceManager({
   const devManagers = useMemo(() => Array.from(new Set(devAll.map((r) => r.id_nguoi_quan_ly).filter(Boolean))).map((id) => ({ id: id as string, name: staff[id as string]?.ho_ten ?? (id as string) })).sort((a, b) => a.name.localeCompare(b.name, 'vi')), [devAll, staff])
   const devTable = (
     <div data-dev-scroll ref={devWrapRef} className="tbl-scroll overflow-y-auto overflow-x-hidden print:max-h-none print:overflow-visible max-h-[70vh] min-h-[260px] lg:max-h-none lg:flex-1 lg:min-h-0">
-      <table className="w-full table-fixed text-[12.5px] border-separate border-spacing-0">
+      <table className="w-full table-fixed bang-o text-[12.5px] border-separate border-spacing-0">
         <colgroup>{[24, 9, 17, 8, 11, 7, 10, 14].map((w, i) => <col key={i} style={{ width: `${w}%` }} />)}</colgroup>
         <thead>
           <tr className="text-[11.5px] font-extrabold uppercase tracking-wide text-navy-800">
@@ -804,7 +805,7 @@ export default function ResourceManager({
   const pad = dense === 2 ? 'px-1.5' : dense === 1 ? 'px-2' : 'px-2.5'
   const table = (
     <div ref={wrapRef} className={`tbl-scroll overflow-y-auto overflow-x-hidden print:max-h-none print:overflow-visible ${compact ? 'max-h-[360px]' : 'max-h-[70vh] min-h-[260px] lg:max-h-none lg:flex-1 lg:min-h-0'}`}>
-      <table className={`w-full table-fixed border-separate border-spacing-0 ${dense === 2 ? 'text-[12px]' : dense === 1 ? 'text-[12.5px]' : 'text-[13px]'} ${dense > 0 ? '[&_[class*=pill]]:!whitespace-normal [&_[class*=pill]]:text-center [&_[class*=pill]]:!leading-tight' : ''}`}>
+      <table className={`w-full table-fixed border-separate border-spacing-0 ${dense === 2 ? 'text-[12px]' : dense === 1 ? 'text-[12.5px]' : 'text-[13px]'} bang-o`}>
         <colgroup>
           {res.key !== 'users' && res.key !== 'audit_logs' && <col style={{ width: ID_W }} />}
           {tableFields.map((f) => <col key={f.name} style={{ width: colPx(f) }} />)}

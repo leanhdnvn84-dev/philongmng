@@ -135,7 +135,19 @@ export default function MonthReport() {
           <button className="btn-secondary h-9 w-9 !px-0" aria-label={yearly ? 'Năm trước' : 'Tháng trước'} onClick={back}><ChevronLeft className="h-4 w-4" /></button>
           {yearly
             ? <select className="input h-9 w-[120px]" value={year} onChange={(e) => setYear(Number(e.target.value))} aria-label="Chọn năm">{YEARS.map((y) => <option key={y} value={y}>Năm {y}</option>)}</select>
-            : <input type="month" className="input h-9 w-[190px]" value={ym} max={nowYm()} onChange={(e) => e.target.value && setYm(e.target.value)} aria-label="Chọn tháng" />}
+            : <>
+              <select className="input h-9 w-[124px]" value={Number(ym.slice(5, 7))} aria-label="Chọn tháng"
+                onChange={(e) => setYm(`${ym.slice(0, 4)}-${String(e.target.value).padStart(2, '0')}`)}>
+                {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => {
+                  const v = `${ym.slice(0, 4)}-${String(m).padStart(2, '0')}`
+                  return <option key={m} value={m} disabled={v > nowYm()}>Tháng {m}</option>
+                })}
+              </select>
+              <select className="input h-9 w-[120px]" value={Number(ym.slice(0, 4))} aria-label="Chọn năm"
+                onChange={(e) => { const v = `${e.target.value}-${ym.slice(5, 7)}`; setYm(v > nowYm() ? nowYm() : v) }}>
+                {YEARS.map((y) => <option key={y} value={y}>Năm {y}</option>)}
+              </select>
+            </>}
           <button className="btn-secondary h-9 w-9 !px-0" aria-label={yearly ? 'Năm sau' : 'Tháng sau'} disabled={atEnd} onClick={next}><ChevronRight className="h-4 w-4" /></button>
         </div>
         <div className="ml-auto flex gap-2">

@@ -6,6 +6,7 @@
 //  - "Xong trong kỳ" (throughput): work finished in the period, whatever its start date. Shown as a count only.
 //  - Daily work (công việc hằng ngày) is counted by its date; its rate is done / total in the same period.
 //  - "Đang quá hạn" is as of today: open work whose deadline has passed and that was assigned by the end of the period.
+import NgayVN from './NgayVN'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { X } from 'lucide-react'
@@ -260,8 +261,8 @@ export default function WorkReport() {
             <option value="week">Tuần này</option><option value="month">Tháng này</option><option value="lastMonth">Tháng trước</option>
             <option value="quarter">Quý này</option><option value="year">Năm nay</option><option value="custom">Tuỳ chọn</option>
           </select>
-          <input type="date" className={sel} value={period === 'custom' ? cFrom || from : from} disabled={period !== 'custom'} onChange={(e) => setCFrom(e.target.value)} aria-label="Từ ngày" />
-          <input type="date" className={sel} value={period === 'custom' ? cTo || to : to} disabled={period !== 'custom'} onChange={(e) => setCTo(e.target.value)} aria-label="Đến ngày" />
+          <NgayVN value={period === 'custom' ? cFrom || from : from} disabled={period !== 'custom'} onChange={setCFrom} aria-label="Từ ngày" />
+          <NgayVN value={period === 'custom' ? cTo || to : to} disabled={period !== 'custom'} onChange={setCTo} aria-label="Đến ngày" />
           <select className={sel} value={source} onChange={(e) => setSource(e.target.value as any)} aria-label="Nguồn">
             <option value="all">Công việc + Hằng ngày</option><option value="work">Chỉ Công việc</option><option value="daily">Chỉ Công việc hằng ngày</option>
           </select>

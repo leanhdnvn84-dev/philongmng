@@ -151,10 +151,10 @@ export default function EmailAlerts({ canEdit }: { canEdit: boolean }) {
           {logs.slice(0, 12).map((l) => {
             const st = STATE[String(l.trang_thai)] ?? [l.trang_thai || '—', 'pill-amber']
             return (
-              <div key={l.id} className="grid grid-cols-[84px_minmax(0,1fr)_auto] md:grid-cols-[96px_minmax(0,1.4fr)_76px_minmax(0,2fr)] items-center gap-y-0.5 gap-x-2 border-b border-navy-50 px-2.5 py-1 text-[12px]">
+              <div key={l.id} className="grid grid-cols-[84px_minmax(0,1fr)_auto] md:grid-cols-[96px_minmax(0,1.4fr)_96px_minmax(0,2fr)] items-center gap-y-0.5 gap-x-2 border-b border-navy-50 px-2.5 py-1 text-[12px]">
                 <span className="tabular-nums text-ink-mute">{when(l.ngay_gui)}</span>
                 <span className="truncate font-semibold text-navy-900">{ALERT_CODES[String(l.ma_canh_bao)] ?? l.ma_canh_bao}</span>
-                <span><span className={st[1]}>{st[0]}</span></span>
+                <span className="min-w-0 overflow-hidden"><span className={`${st[1]} max-w-full truncate`}>{st[0]}</span></span>
                 <span className="col-span-3 truncate text-ink-soft md:col-span-1" title={l.noi_dung ?? undefined}>{l.trang_thai === 'LOI' && l.noi_dung ? l.noi_dung : l.tieu_de || '—'}</span>
               </div>
             )

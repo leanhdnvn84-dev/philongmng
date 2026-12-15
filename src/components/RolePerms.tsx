@@ -111,7 +111,7 @@ export default function RolePerms({ perms }: { perms: Perms }) {
 
       <div className="flex min-h-0 flex-1 flex-col gap-2 p-2 lg:px-5">
         {/* roles: một dải ngang, để bảng quyền có đủ chỗ */}
-        <div className="flex shrink-0 flex-wrap items-center gap-1.5 pb-0.5 lg:flex-nowrap lg:overflow-x-auto">
+        <div className="flex shrink-0 flex-wrap items-center gap-1.5 pb-0.5">
           {!loaded && <span className="text-sm text-ink-mute">Đang tải…</span>}
           {roles.map((r) => (
             <button key={r.id} onClick={() => setSel(r.id)} aria-current={r.id === sel}

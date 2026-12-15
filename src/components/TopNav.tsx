@@ -92,7 +92,7 @@ function ping() {
 }
 
 const navBtn = (on: boolean) =>
-  `flex items-center gap-1 h-9 px-2.5 min-[1440px]:px-3 2xl:px-3.5 rounded-[10px] text-[12.5px] 2xl:text-[13px] font-semibold whitespace-nowrap transition active:translate-y-px ${
+  `flex items-center gap-0.5 min-[1366px]:gap-1 h-9 px-1.5 min-[1366px]:px-2.5 min-[1440px]:px-3 2xl:px-3.5 rounded-[10px] text-[12px] min-[1366px]:text-[12.5px] 2xl:text-[13px] font-semibold whitespace-nowrap transition active:translate-y-px ${
     on ? 'bg-white text-[#b4121f] font-extrabold shadow-[0_3px_0_#6e0a12]' : 'text-white hover:bg-white/15'}`
 
 export default function TopNav({ groups, name, role, avatar = null }: { groups: NavGroup[]; name: string; role: string; avatar?: string | null }) {
@@ -184,7 +184,7 @@ export default function TopNav({ groups, name, role, avatar = null }: { groups: 
         </button>
         <NotificationBell className="shrink-0" />
       </div>
-      <div className="hidden lg:flex h-[62px] px-4 lg:px-5 items-center gap-3 min-[1880px]:gap-5">
+      <div className="hidden lg:flex h-[62px] px-3 min-[1366px]:px-5 items-center gap-2 min-[1366px]:gap-3 min-[1880px]:gap-5">
         <Brand />
 
         <nav className="hidden lg:flex items-center gap-0.5 rounded-[14px] bg-[#6e0a12]/55 p-1 min-w-0 shadow-[inset_0_2px_4px_rgba(0,0,0,.28)]" aria-label="Menu chính">
@@ -293,16 +293,9 @@ export default function TopNav({ groups, name, role, avatar = null }: { groups: 
         </div>
       </Portal>
 
-      {/* always-on chat bubble + "new message" popup */}
+      {/* "new message" popup; the chat button lives in the header */}
       <Portal>
         <div className="print:hidden">
-          {!chatOpen && (
-            <button type="button" onClick={() => setChatOpen(true)} aria-label={unread > 0 ? `Trao đổi nội bộ, ${unread} tin nhắn chưa đọc` : 'Trao đổi nội bộ'} title="Trao đổi nội bộ"
-              className={`fixed z-[55] hidden lg:grid h-14 w-14 lg:h-11 lg:w-11 place-items-center rounded-full bg-[#e11d2e] text-white shadow-[0_5px_0_#9f1220,0_14px_24px_rgba(159,18,32,.35)] transition duration-100 hover:-translate-y-0.5 active:translate-y-1 active:shadow-[0_1px_0_#9f1220] bottom-[calc(84px+env(safe-area-inset-bottom))] lg:bottom-[104px] ${dock === 'left' ? 'left-4 lg:left-auto' : 'right-4'} lg:right-1 ${unread > 0 ? 'pl-chat-fast' : 'pl-chat'}`}>
-              <MessageCircle className="h-6 w-6" />
-              {unread > 0 && <span className="absolute -right-1 -top-1 grid h-6 min-w-6 place-items-center rounded-full bg-[#0b1b40] px-1 text-[12px] font-black text-white ring-2 ring-white">{unread > 99 ? '99+' : unread}</span>}
-            </button>
-          )}
           {toast && !chatOpen && (
             <div role="alert" aria-live="assertive" className={`pl-sheet fixed z-[56] w-[min(340px,calc(100vw-2rem))] rounded-[18px] bg-white p-3.5 shadow-[0_6px_0_#c5cfe3,0_18px_34px_rgba(11,27,64,.28)] bottom-[calc(152px+env(safe-area-inset-bottom))] lg:bottom-[164px] ${dock === 'left' ? 'left-4 lg:left-auto' : 'right-4'} lg:right-5`}>
               <div className="flex items-start gap-3">
