@@ -169,14 +169,19 @@ export default function TopNav({ groups, name, role, avatar = null }: { groups: 
 
   return (
     <header ref={ref} className="print:hidden sticky top-0 z-40 bg-[#d91828] shadow-[0_5px_0_#8f0f1b,0_14px_26px_rgba(143,15,27,.28)]">
-      {/* phone: red bar with logo + page search (menu and filters live in the floating buttons) */}
-      <div className="lg:hidden flex items-center gap-3 px-3 py-2">
-        <Link href="/" className="shrink-0" aria-label="Lịch tổng"><Logo variant="white" height={40} /></Link>
+      {/* phone: thin red bar with logo, page search, chat and notifications (the menu lives in the bottom bar) */}
+      <div className="lg:hidden flex items-center gap-2 px-3 py-1.5">
+        <Link href="/" className="shrink-0" aria-label="Trang chủ"><Logo variant="white" height={30} /></Link>
         <label className="relative flex-1 min-w-0">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-mute" />
-          <input type="search" value={pageSearch} onChange={(e) => onPageSearch(e.target.value)} placeholder="Tìm trang này…" aria-label="Tìm trang này"
-            className="h-11 w-full rounded-full border border-white/30 bg-white/95 pl-9 pr-3 text-[16px] shadow-[0_2px_8px_rgba(0,0,0,.2)] outline-none focus:ring-2 focus:ring-white/70" />
+          <input type="search" value={pageSearch} onChange={(e) => onPageSearch(e.target.value)} placeholder="Tìm…" aria-label="Tìm trong trang"
+            className="h-10 w-full rounded-full border border-white/30 bg-white/95 pl-9 pr-3 text-[16px] shadow-[0_2px_8px_rgba(0,0,0,.2)] outline-none focus:ring-2 focus:ring-white/70" />
         </label>
+        <button type="button" onClick={() => setChatOpen(true)} aria-label={unread > 0 ? `Trao đổi nội bộ, ${unread} tin nhắn chưa đọc` : 'Trao đổi nội bộ'}
+          className="relative grid h-[38px] w-[38px] shrink-0 place-items-center rounded-full bg-white/10 text-white ring-1 ring-white/25 active:bg-white/20">
+          <MessageCircle className="h-[18px] w-[18px]" />
+          {unread > 0 && <span className="absolute -right-1 -top-1 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-white px-1 text-[10.5px] font-black text-[#c4121f] shadow">{unread > 99 ? '99+' : unread}</span>}
+        </button>
         <NotificationBell className="shrink-0" />
       </div>
       <div className="hidden lg:flex h-[62px] px-4 lg:px-5 items-center gap-3 min-[1880px]:gap-5">
@@ -293,7 +298,7 @@ export default function TopNav({ groups, name, role, avatar = null }: { groups: 
         <div className="print:hidden">
           {!chatOpen && (
             <button type="button" onClick={() => setChatOpen(true)} aria-label={unread > 0 ? `Trao đổi nội bộ, ${unread} tin nhắn chưa đọc` : 'Trao đổi nội bộ'} title="Trao đổi nội bộ"
-              className={`fixed z-[55] grid h-14 w-14 lg:h-11 lg:w-11 place-items-center rounded-full bg-[#e11d2e] text-white shadow-[0_5px_0_#9f1220,0_14px_24px_rgba(159,18,32,.35)] transition duration-100 hover:-translate-y-0.5 active:translate-y-1 active:shadow-[0_1px_0_#9f1220] bottom-[calc(84px+env(safe-area-inset-bottom))] lg:bottom-[104px] ${dock === 'left' ? 'left-4 lg:left-auto' : 'right-4'} lg:right-1 ${unread > 0 ? 'pl-chat-fast' : 'pl-chat'}`}>
+              className={`fixed z-[55] hidden lg:grid h-14 w-14 lg:h-11 lg:w-11 place-items-center rounded-full bg-[#e11d2e] text-white shadow-[0_5px_0_#9f1220,0_14px_24px_rgba(159,18,32,.35)] transition duration-100 hover:-translate-y-0.5 active:translate-y-1 active:shadow-[0_1px_0_#9f1220] bottom-[calc(84px+env(safe-area-inset-bottom))] lg:bottom-[104px] ${dock === 'left' ? 'left-4 lg:left-auto' : 'right-4'} lg:right-1 ${unread > 0 ? 'pl-chat-fast' : 'pl-chat'}`}>
               <MessageCircle className="h-6 w-6" />
               {unread > 0 && <span className="absolute -right-1 -top-1 grid h-6 min-w-6 place-items-center rounded-full bg-[#0b1b40] px-1 text-[12px] font-black text-white ring-2 ring-white">{unread > 99 ? '99+' : unread}</span>}
             </button>

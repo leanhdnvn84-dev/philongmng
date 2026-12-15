@@ -350,7 +350,7 @@ export default function Electricity({ perms }: { perms: Perms }) {
           <h1 className="inline text-[22px] font-extrabold text-navy-900">Tiền điện</h1>
           {period && <span className="ml-2 text-[12.5px] text-ink-mute">{kyText(ky)}{period.closed ? (closeDateOf(period.rows) ? ` · chốt ngày ${dmy(closeDateOf(period.rows))}` : '') : ` · tính đến hôm nay ${dmy(defDates.to)}`} · {period.closed ? 'Đã chốt' : 'Đang nhập chỉ số'}</span>}
         </div>
-        <div className="-mx-1 flex max-w-full flex-1 gap-1.5 lg:justify-end overflow-x-auto px-1 pb-0.5 lg:flex-none">
+        <div className="grid w-full grid-cols-2 gap-1.5 pb-0.5 [&>button]:justify-center sm:flex sm:w-auto sm:max-w-full sm:flex-1 sm:flex-wrap lg:flex-none lg:justify-end">
           <button className={`${btn} ${plain}`} disabled={!canNew || busy} title={perms.admin ? (latest && !latest.closed ? 'Chốt kỳ hiện tại trước khi tạo kỳ mới' : undefined) : 'Chỉ Super Admin'} onClick={() => open({ kind: 'ky' }, { ky: nextPeriod, don_gia: '' })}><Plus className="h-4 w-4" />Tạo kỳ mới</button>
           <button className={`${btn} ${plain}`} disabled={locked || !perms.admin || busy} title={perms.admin ? undefined : 'Chỉ Super Admin'} onClick={() => open({ kind: 'customer' }, { khach: '', ma: '', ten: '', tang: '', cu: '' })}><User className="h-4 w-4" />Thêm khách</button>
           <button className={`${btn} bg-white border-amber-300 text-amber-700 hover:bg-amber-50`} disabled={locked || !perms.admin || busy} title={perms.admin ? undefined : 'Chỉ Super Admin'} onClick={() => open({ kind: 'meter' }, { nhom: cur?.id ?? '', ma: '', ten: '', tang: '', cu: '' })}><Zap className="h-4 w-4" />Thêm công tơ</button>

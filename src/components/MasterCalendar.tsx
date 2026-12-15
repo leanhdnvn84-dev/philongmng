@@ -53,7 +53,7 @@ export default function MasterCalendar() {
   return (
     <div className="flex flex-1 flex-col lg:min-h-0">
       <div className="flex shrink-0 flex-wrap items-baseline gap-x-5 gap-y-1 border-b border-navy-200 bg-white px-4 py-2 lg:px-5">
-        <span className="text-[12.5px] text-ink-mute">PHI LONG / <b className="text-navy-800">Lịch tổng</b></span>
+        <span className="hidden lg:inline text-[12.5px] text-ink-mute">PHI LONG / <b className="text-navy-800">Lịch tổng</b></span>
         <h1 className="text-[22px] font-black text-navy-900">Lịch tổng</h1>
       </div>
       <div className="grid flex-1 grid-cols-1 gap-4 px-4 py-3 lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_360px] lg:px-5">

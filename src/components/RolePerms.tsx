@@ -111,11 +111,11 @@ export default function RolePerms({ perms }: { perms: Perms }) {
 
       <div className="flex min-h-0 flex-1 flex-col gap-2 p-2 lg:px-5">
         {/* roles: một dải ngang, để bảng quyền có đủ chỗ */}
-        <div className="flex shrink-0 items-center gap-1.5 overflow-x-auto pb-0.5">
+        <div className="flex shrink-0 flex-wrap items-center gap-1.5 pb-0.5 lg:flex-nowrap lg:overflow-x-auto">
           {!loaded && <span className="text-sm text-ink-mute">Đang tải…</span>}
           {roles.map((r) => (
             <button key={r.id} onClick={() => setSel(r.id)} aria-current={r.id === sel}
-              className={`flex shrink-0 items-center gap-2 rounded-lg border px-2.5 py-1.5 text-left ${r.id === sel ? 'border-[#e11d2e] bg-brand-50' : 'border-navy-200 bg-white hover:bg-navy-50'}`}>
+              className={`flex max-w-full flex-wrap items-center gap-x-2 gap-y-0.5 rounded-lg border px-2.5 py-1.5 text-left lg:shrink-0 lg:flex-nowrap ${r.id === sel ? 'border-[#e11d2e] bg-brand-50' : 'border-navy-200 bg-white hover:bg-navy-50'}`}>
               <b className="text-[13px] text-navy-900">{r.ten_vai_tro}</b>
               {r.sieu_quan_tri && <span className="pill-red">Toàn quyền</span>}
               <span className="text-[11.5px] text-ink-mute">{r.so_nguoi_dung} người · {r.sieu_quan_tri ? 'tất cả' : `${rows.filter((x) => x.id_vai_tro === r.id && x.xem).length}/${mods.length} xem`}</span>

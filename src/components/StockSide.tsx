@@ -95,7 +95,24 @@ export function StockBatches({ id, dvt, version = 0 }: { id: string; dvt?: strin
   return (
     <div>
       <h3 className="mb-2 text-[15px] font-extrabold text-navy-900">Lịch sử nhập từng đợt</h3>
-      <div className="overflow-x-auto rounded-[14px] border border-navy-200">
+      {/* phone: one line per stock-in instead of a 7-column table */}
+      <div className="overflow-hidden rounded-[14px] border border-navy-200 md:hidden">
+        {rows === null ? <p className="px-3 py-6 text-center text-ink-mute">Đang tải…</p>
+          : list.length === 0 ? <p className="px-3 py-6 text-center text-ink-mute">Chưa có lần nhập nào.</p>
+          : <ul className="divide-y divide-navy-100">{list.map((r) => (
+            <li key={r.id} className="px-3 py-2.5 text-[13px]">
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="font-bold tabular-nums text-navy-900">{dmy(r.ngay)}</span>
+                <span className="whitespace-nowrap font-bold tabular-nums text-navy-900">{Number(r.thanh_tien) ? `${n0(Number(r.thanh_tien))} đ` : '—'}</span>
+              </div>
+              <div className="mt-0.5 text-ink-soft tabular-nums">{n0(Number(r.so_luong) || 0)} {dvt || ''} × {Number(r.don_gia) ? n0(Number(r.don_gia)) : 'chưa có giá'}{r.id_chung_tu ? ` · ${r.id_chung_tu}` : ''}</div>
+              {r.noi_dung && <div className="mt-0.5 line-clamp-2 text-ink-mute">{r.noi_dung}</div>}
+            </li>
+          ))}
+            <li className="flex justify-between bg-navy-50 px-3 py-2.5 text-[13px] font-extrabold text-navy-900"><span>Tổng {list.length} đợt · {n0(qty)} {dvt || ''}</span><span className="tabular-nums">{n0(amount)} đ</span></li>
+          </ul>}
+      </div>
+      <div className="hidden overflow-x-auto rounded-[14px] border border-navy-200 md:block">
         <table className="w-full min-w-[640px] border-separate border-spacing-0 text-[13px]">
           <thead><tr>
             <th className={`${th} text-left`}>Ngày</th><th className={`${th} text-center`}>ĐVT</th><th className={`${th} text-right`}>Số lượng</th>

@@ -104,20 +104,20 @@ export default function RentalPage() {
   const floorInit = (f: Floor | null) => ({ id_toa_nha: f?.id_toa_nha ?? (fBuilding && fBuilding !== '__none' ? fBuilding : d?.buildings[0]?.id ?? ''), ten_tang: f?.ten_tang ?? '', ma_tang_khu_vuc: f?.ma_tang_khu_vuc ?? '', dien_tich: f?.dien_tich == null ? '' : String(f.dien_tich), trang_thai_su_dung: f ? stateOf(f) : 'Trống', bao_gia: f?.bao_gia ?? '', ghi_chu: f?.ghi_chu ?? '' })
 
   const p = d?.perms
-  const tile = 'inline-flex h-[54px] min-w-[76px] flex-col items-center justify-center gap-0.5 rounded-[13px] border border-navy-200 bg-white px-3 text-[12.5px] font-bold text-navy-900 shadow-[0_3px_0_#d5deee] transition hover:-translate-y-px disabled:opacity-40 disabled:hover:translate-y-0'
+  const tile = 'inline-flex min-h-[54px] min-w-0 py-1.5 text-center leading-tight sm:h-[54px] sm:min-w-[76px] sm:py-0 flex-col items-center justify-center gap-0.5 rounded-[13px] border border-navy-200 bg-white px-3 text-[12.5px] font-bold text-navy-900 shadow-[0_3px_0_#d5deee] transition hover:-translate-y-px disabled:opacity-40 disabled:hover:translate-y-0'
   const inp = 'input h-10 lg:h-9'
 
   return (
     <div className="flex flex-1 flex-col lg:min-h-0">
       {dialog}
       <div className="flex shrink-0 flex-wrap items-baseline gap-x-5 gap-y-1 border-b border-navy-200 bg-white px-4 py-2 lg:px-5">
-        <span className="text-[12.5px] text-ink-mute">PHI LONG / <b className="text-navy-800">Mặt bằng cho thuê</b></span>
+        <span className="hidden lg:inline text-[12.5px] text-ink-mute">PHI LONG / <b className="text-navy-800">Mặt bằng cho thuê</b></span>
         <h1 className="text-[22px] font-black text-navy-900">Mặt bằng cho thuê</h1>
       </div>
 
       <div className="flex flex-col gap-3 px-4 py-3 lg:min-h-0 lg:flex-1 lg:px-5">
         <div className="flex flex-wrap items-stretch gap-2">
-          <div className="flex gap-2 overflow-x-auto pb-1">
+          <div className="grid w-full grid-cols-4 gap-2 pb-1 sm:flex sm:w-auto sm:overflow-x-auto">
             {p?.lease && <button className={tile} disabled={!selFloor || stateOf(selFloor) === 'Không cho thuê'} onClick={() => selFloor && open({ kind: 'thue', floor: selFloor }, { id_khach_thue: '', ngay_bat_dau: today, dien_tich: selFloor.dien_tich == null ? '' : String(selFloor.dien_tich), gia_thue: selFloor.bao_gia ?? '' })}><Handshake className="h-[18px] w-[18px] text-green-700" />Cho thuê</button>}
             {p?.lease && <button className={tile} disabled={!selLease} onClick={() => selLease && open({ kind: 'gia_han', lease: selLease }, { ngay_ket_thuc: selLease.ngay_ket_thuc ?? '' })}><CalendarClock className="h-[18px] w-[18px] text-blue-700" />Gia hạn</button>}
             {p?.lease && <button className={tile} disabled={!selLease} onClick={() => selLease && open({ kind: 'tra', lease: selLease }, { ngay_tra: today })}><DoorOpen className="h-[18px] w-[18px] text-[#c4121f]" />Trả mặt bằng</button>}

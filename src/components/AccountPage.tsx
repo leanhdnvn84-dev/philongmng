@@ -95,7 +95,7 @@ export default function AccountPage({ name, email, role, avatar: initialAvatar =
   return (
     <div className="flex flex-1 flex-col">
       <div className="flex shrink-0 flex-wrap items-baseline gap-x-5 gap-y-1 border-b border-navy-200 bg-white px-4 py-2 lg:px-5">
-        <span className="text-[12.5px] text-ink-mute">PHI LONG / <b className="text-navy-800">Tài khoản</b></span>
+        <span className="hidden lg:inline text-[12.5px] text-ink-mute">PHI LONG / <b className="text-navy-800">Tài khoản</b></span>
         <h1 className="text-[22px] font-black text-navy-900">Tài khoản của tôi</h1>
       </div>
       <div className="p-4 lg:p-5">

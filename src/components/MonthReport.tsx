@@ -24,7 +24,7 @@ function Box({ title, children }: { title: string; children: React.ReactNode }) 
   return <section className="break-inside-avoid rounded-xl border border-navy-200 bg-white p-4"><h2 className="mb-2 text-[13px] font-black uppercase tracking-wide text-[#c4121f]">{title}</h2>{children}</section>
 }
 function Stat({ label, value, sub, tone = '' }: { label: string; value: string; sub?: string; tone?: string }) {
-  return <div className="min-w-0"><div className="text-[12px] font-semibold text-ink-mute">{label}</div><div className={`text-[20px] font-black leading-tight tabular-nums ${tone || 'text-navy-900'}`}>{value}</div>{sub && <div className="text-[11.5px] text-ink-mute">{sub}</div>}</div>
+  return <div className="min-w-0"><div className="text-[12px] font-semibold text-ink-mute">{label}</div><div className={`break-words text-[18px] sm:text-[20px] font-black leading-tight tabular-nums ${tone || 'text-navy-900'}`}>{value}</div>{sub && <div className="text-[11.5px] text-ink-mute">{sub}</div>}</div>
 }
 function Seg<T extends string>({ value, options, onChange }: { value: T; options: { v: T; l: string }[]; onChange: (v: T) => void }) {
   return <div className="inline-flex rounded-lg border border-navy-200 bg-white p-0.5">{options.map((o) => <button key={o.v} type="button" onClick={() => onChange(o.v)} className={`h-8 rounded-md px-3 text-[13px] font-bold ${value === o.v ? 'bg-navy-800 text-white' : 'text-ink-soft hover:bg-navy-50'}`} aria-pressed={value === o.v}>{o.l}</button>)}</div>
@@ -121,7 +121,7 @@ export default function MonthReport() {
   return (
     <div className="flex flex-1 flex-col lg:min-h-0">
       <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-navy-200 bg-white px-4 py-2 lg:px-5 print:hidden">
-        <span className="text-[12.5px] text-ink-mute">PHI LONG / <b className="text-navy-800">Báo cáo</b></span>
+        <span className="hidden lg:inline text-[12.5px] text-ink-mute">PHI LONG / <b className="text-navy-800">Báo cáo</b></span>
         <h1 className="text-[22px] font-black text-navy-900">Báo cáo</h1>
         <Seg<Mode> value={mode} onChange={setMode} options={[{ v: 'thang', l: 'Tháng' }, { v: 'nam', l: 'Năm' }, { v: 'nguoi', l: 'Nhân viên' }]} />
         {personMode && <>
@@ -163,11 +163,11 @@ export default function MonthReport() {
                 {hn.theo_nguoi?.length > 0 && <ul className="mt-2 grid grid-cols-2 gap-x-4 text-[12.5px] text-ink-soft">{hn.theo_nguoi.map((r: any) => <li key={r.ten} className="flex justify-between gap-2"><span className="truncate">{r.ten}</span><b className="tabular-nums text-navy-800">{r.so}</b></li>)}</ul>}
               </Box>}
               {bt && <Box title="Bảo trì">
-                <div className={`grid gap-3 ${bt.tre_lich === null ? 'grid-cols-2' : 'grid-cols-3'}`}><Stat label="Lần bảo trì" value={num(bt.lan)} /><Stat label="Chi phí" value={`${money(bt.chi_phi)} đ`} />{bt.tre_lich !== null && <Stat label="Lịch đang trễ (hiện tại)" value={num(bt.tre_lich)} tone={bt.tre_lich ? 'text-[#c4121f]' : ''} />}</div>
+                <div className={`grid gap-3 ${bt.tre_lich === null ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-3'}`}><Stat label="Lần bảo trì" value={num(bt.lan)} /><Stat label="Chi phí" value={`${money(bt.chi_phi)} đ`} />{bt.tre_lich !== null && <Stat label="Lịch đang trễ (hiện tại)" value={num(bt.tre_lich)} tone={bt.tre_lich ? 'text-[#c4121f]' : ''} />}</div>
                 {bt.theo_hang_muc?.length > 0 && <ul className="mt-2 grid grid-cols-2 gap-x-4 text-[12.5px] text-ink-soft">{bt.theo_hang_muc.map((r: any) => <li key={r.ten} className="flex justify-between gap-2"><span className="truncate">{r.ten}</span><b className="tabular-nums text-navy-800">{r.so}</b></li>)}</ul>}
               </Box>}
               {dx && <Box title="Đề xuất">
-                <div className="grid grid-cols-3 gap-3"><Stat label="Lập trong kỳ" value={num(dx.lap)} /><Stat label="Duyệt trong kỳ" value={num(dx.duyet_so)} /><Stat label="Giá trị đã duyệt" value={`${money(dx.duyet_tien)} đ`} tone="text-[#c4121f]" /></div>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3"><Stat label="Lập trong kỳ" value={num(dx.lap)} /><Stat label="Duyệt trong kỳ" value={num(dx.duyet_so)} /><Stat label="Giá trị đã duyệt" value={`${money(dx.duyet_tien)} đ`} tone="text-[#c4121f]" /></div>
                 <div className="mt-2 flex flex-wrap gap-x-4 gap-y-0.5 text-[12.5px] text-ink-soft">{Object.entries(dx.trang_thai ?? {}).map(([k, v]) => <span key={k}>{k}: <b className="text-navy-800">{String(v)}</b></span>)}</div>
                 {Object.keys(dx.theo_loai ?? {}).length > 0 && <div className="mt-1 flex flex-wrap gap-x-4 text-[12.5px] text-ink-soft">{Object.entries(dx.theo_loai).map(([k, v]) => <span key={k}>{k}: <b className="text-navy-800">{money(Number(v))} đ</b></span>)}</div>}
               </Box>}

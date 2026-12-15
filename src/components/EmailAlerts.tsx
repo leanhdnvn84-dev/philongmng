@@ -109,7 +109,7 @@ export default function EmailAlerts({ canEdit }: { canEdit: boolean }) {
       {msg && <p role="status" className={`shrink-0 rounded-[8px] border px-3 py-1.5 text-[12.5px] font-semibold ${msg.ok ? 'border-green-200 bg-green-50 text-green-800' : 'border-red-200 bg-red-50 text-red-800'}`}>{msg.text}</p>}
 
       <div className="card flex min-h-0 flex-1 flex-col">
-        <div className="grid shrink-0 grid-cols-[28px_minmax(0,2.3fr)_64px_minmax(0,1.6fr)_minmax(0,1.6fr)_112px] gap-x-2 border-b border-navy-200 bg-navy-50 px-2.5 py-1.5 text-[11.5px] font-extrabold uppercase text-navy-900">
+        <div className="hidden md:grid shrink-0 md:grid-cols-[28px_minmax(0,2.3fr)_64px_minmax(0,1.6fr)_minmax(0,1.6fr)_112px] gap-x-2 border-b border-navy-200 bg-navy-50 px-2.5 py-1.5 text-[11.5px] font-extrabold uppercase text-navy-900">
           <span>Bật</span><span>Cảnh báo</span><span>Báo trước</span><span>Gửi cho nhân viên</span><span>Email nhận</span><span>Lần gửi cuối</span>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto">
@@ -120,23 +120,23 @@ export default function EmailAlerts({ canEdit }: { canEdit: boolean }) {
             const last = lanCuoi(r.ma_canh_bao)
             const homNay = last && String(last.ngay_gui ?? '').slice(0, 10) === today
             return (
-              <div key={r.id} className={`grid grid-cols-[28px_minmax(0,2.3fr)_64px_minmax(0,1.6fr)_minmax(0,1.6fr)_112px] items-center gap-x-2 border-b border-navy-100 px-2.5 py-1.5 ${changed ? 'bg-amber-50' : ''}`}>
+              <div key={r.id} className={`grid grid-cols-[28px_minmax(0,1fr)_76px] md:grid-cols-[28px_minmax(0,2.3fr)_64px_minmax(0,1.6fr)_minmax(0,1.6fr)_112px] items-center gap-x-2 gap-y-1.5 border-b border-navy-100 px-2.5 py-2.5 md:py-1.5 ${changed ? 'bg-amber-50' : ''}`}>
                 <input type="checkbox" className="h-4 w-4 accent-[#d91828]" aria-label={`Bật ${name}`} checked={!!r.bat} disabled={!canEdit} onChange={(e) => set(r.id, 'bat', e.target.checked)} />
                 <div className="min-w-0">
-                  <div className="truncate text-[13px] font-bold leading-tight text-navy-900" title={name}>{name}</div>
+                  <div className="text-[13.5px] font-bold leading-tight text-navy-900 md:truncate md:text-[13px]" title={name}>{name}</div>
                   {!SUPPORTED.has(r.ma_canh_bao) && <div className="truncate text-[11.5px] text-amber-700">Chưa kiểm tra được loại này</div>}
                 </div>
-                <input type="number" min={0} className="input h-7 w-full px-2 text-[12.5px]" aria-label={`Báo trước ${name}`} value={r.so_ngay_bao_truoc ?? ''} disabled={!canEdit} onChange={(e) => set(r.id, 'so_ngay_bao_truoc', e.target.value === '' ? null : Number(e.target.value))} />
-                <div className="flex flex-wrap gap-x-2.5 gap-y-0.5 text-[12px] text-navy-900">
+                <input type="number" min={0} className="input h-8 w-full px-2 text-[12.5px] md:h-7" placeholder="ngày" title="Báo trước (ngày)" aria-label={`Báo trước ${name}`} value={r.so_ngay_bao_truoc ?? ''} disabled={!canEdit} onChange={(e) => set(r.id, 'so_ngay_bao_truoc', e.target.value === '' ? null : Number(e.target.value))} />
+                <div className="col-span-2 col-start-2 flex flex-wrap gap-x-3 gap-y-0.5 text-[12.5px] text-navy-900 md:col-span-1 md:col-start-auto md:gap-x-2.5 md:text-[12px]">
                   {STAFF.map(([k, lab]) => (
                     <label key={k} className={`flex items-center gap-1 ${HAS_STAFF.has(r.ma_canh_bao) ? '' : 'opacity-40'}`}>
                       <input type="checkbox" className="h-3.5 w-3.5 accent-[#d91828]" checked={on(r[k])} disabled={!canEdit || !HAS_STAFF.has(r.ma_canh_bao)} onChange={(e) => set(r.id, k, e.target.checked ? 'BẬT' : 'TẮT')} />{lab}
                     </label>
                   ))}
                 </div>
-                <input className="input h-7 w-full truncate px-2 text-[12.5px]" aria-label={`Email nhận ${name}`} value={r.email_nhan ?? ''} disabled={!canEdit} onChange={(e) => set(r.id, 'email_nhan', e.target.value)} />
-                <div className="text-[12px] tabular-nums text-ink-soft">
-                  {last ? <>{when(last.ngay_gui)} {homNay && <span className="pill-green ml-0.5">hôm nay</span>}</> : '—'}
+                <input className="input col-span-2 col-start-2 h-8 w-full truncate px-2 text-[12.5px] md:col-span-1 md:col-start-auto md:h-7" placeholder="Email nhận" aria-label={`Email nhận ${name}`} value={r.email_nhan ?? ''} disabled={!canEdit} onChange={(e) => set(r.id, 'email_nhan', e.target.value)} />
+                <div className="col-span-2 col-start-2 text-[12px] tabular-nums text-ink-soft md:col-span-1 md:col-start-auto">
+                  <span className="md:hidden">Gửi lần cuối: </span>{last ? <>{when(last.ngay_gui)} {homNay && <span className="pill-green ml-0.5">hôm nay</span>}</> : '—'}
                 </div>
               </div>
             )
@@ -151,11 +151,11 @@ export default function EmailAlerts({ canEdit }: { canEdit: boolean }) {
           {logs.slice(0, 12).map((l) => {
             const st = STATE[String(l.trang_thai)] ?? [l.trang_thai || '—', 'pill-amber']
             return (
-              <div key={l.id} className="grid grid-cols-[96px_minmax(0,1.4fr)_76px_minmax(0,2fr)] items-center gap-x-2 border-b border-navy-50 px-2.5 py-1 text-[12px]">
+              <div key={l.id} className="grid grid-cols-[84px_minmax(0,1fr)_auto] md:grid-cols-[96px_minmax(0,1.4fr)_76px_minmax(0,2fr)] items-center gap-y-0.5 gap-x-2 border-b border-navy-50 px-2.5 py-1 text-[12px]">
                 <span className="tabular-nums text-ink-mute">{when(l.ngay_gui)}</span>
                 <span className="truncate font-semibold text-navy-900">{ALERT_CODES[String(l.ma_canh_bao)] ?? l.ma_canh_bao}</span>
                 <span><span className={st[1]}>{st[0]}</span></span>
-                <span className="truncate text-ink-soft" title={l.noi_dung ?? undefined}>{l.trang_thai === 'LOI' && l.noi_dung ? l.noi_dung : l.tieu_de || '—'}</span>
+                <span className="col-span-3 truncate text-ink-soft md:col-span-1" title={l.noi_dung ?? undefined}>{l.trang_thai === 'LOI' && l.noi_dung ? l.noi_dung : l.tieu_de || '—'}</span>
               </div>
             )
           })}

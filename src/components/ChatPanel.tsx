@@ -122,7 +122,7 @@ export default function ChatPanel({ popup = false, onClose }: { popup?: boolean;
     <div className={popup ? 'flex h-full flex-col' : 'flex flex-col flex-1 lg:min-h-0'}>
       {!popup && (
         <div className="shrink-0 flex flex-wrap items-baseline gap-x-5 gap-y-1 px-4 lg:px-5 py-2 bg-white border-b border-navy-200">
-          <span className="text-[12.5px] text-ink-mute">PHI LONG / <b className="text-navy-800">Trao đổi nội bộ</b></span>
+          <span className="hidden lg:inline text-[12.5px] text-ink-mute">PHI LONG / <b className="text-navy-800">Trao đổi nội bộ</b></span>
           <h1 className="text-[22px] font-black text-navy-900">Trao đổi nội bộ</h1>
         </div>
       )}

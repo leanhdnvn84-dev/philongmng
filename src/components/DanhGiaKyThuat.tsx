@@ -85,7 +85,29 @@ export default function DanhGiaKyThuat() {
               Dưới {DU_LIEU_TOI_THIEU} đầu việc (công việc, làm cùng, bảo trì, hằng ngày) trong kỳ: chưa đủ dữ liệu, không xếp hạng. Số liệu tính đến {d.chot.split('-').reverse().join('/')}. Bấm vào một người để xem chi tiết và chấm điểm.
             </p>
           </div>
-          <div className="overflow-x-auto">
+          {/* phone: one card per person (rank, name, total, grade); tap for the full breakdown */}
+          <ul className="divide-y divide-navy-100 md:hidden">
+            {d.rows.map((r) => (
+              <li key={r.id}>
+                <button type="button" onClick={() => setXem(r.id)} className={`flex w-full items-center gap-3 px-4 py-3 text-left active:bg-navy-50 ${r.duDuLieu ? '' : 'text-ink-mute'}`}>
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-navy-50 text-[15px] font-black text-navy-900">{r.hang ?? '—'}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[14.5px] font-bold text-navy-900">{ten(r.id)}</span>
+                    <span className="block text-[12px] text-ink-mute">{r.so.dauViec} đầu việc{r.so.quaHan ? <> · <b className="text-red-600">{r.so.quaHan} quá hạn</b></> : ''}</span>
+                    <span className="mt-1 block">{r.duDuLieu
+                      ? <span className={`rounded-full px-2 py-0.5 text-[11.5px] font-bold ${MAU[r.xepLoai]}`}>{r.xepLoai} · {TEN_LOAI[r.xepLoai]}{r.tamTinh ? ' (tạm)' : ''}</span>
+                      : <span className="text-[12px]">Chưa đủ dữ liệu</span>}</span>
+                  </span>
+                  <span className="shrink-0 text-right tabular-nums">
+                    <span className="block text-[22px] font-black leading-none text-navy-900">{so(r.tong)}{r.tamTinh && <span className="text-[12px] font-semibold text-amber-700">*</span>}</span>
+                    <span className="text-[11px] text-ink-mute">/100</span>
+                  </span>
+                </button>
+              </li>
+            ))}
+            {!d.rows.length && <li className="px-4 py-6 text-center text-ink-mute">Chưa chọn nhân viên nào để đánh giá.</li>}
+          </ul>
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-[1180px] text-[13px] tabular-nums">
               <thead><tr className="border-b border-navy-200 text-left text-[12px] text-ink-mute">
                 <th className="px-3 py-2">Hạng</th><th className="px-2 py-2">Nhân viên</th>

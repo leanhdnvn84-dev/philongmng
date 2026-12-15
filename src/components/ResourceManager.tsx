@@ -3,7 +3,7 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   Plus, Search, X, Pencil, Trash2, ChevronLeft, ChevronRight, Inbox, Loader2, Lock, Zap, Eye, List, Printer,
-  RotateCw, CheckCircle2, History, Monitor, FileText, FileDown, PackageCheck, PackageX, Boxes, AlertTriangle, UserX,
+  RotateCw, CheckCircle2, History, Monitor, FileText, FileDown, PackageCheck, PackageX, Boxes, AlertTriangle, UserX, SlidersHorizontal,
 } from 'lucide-react'
 import Portal from '@/components/Portal'
 import ProposalForm from '@/components/ProposalForm'
@@ -18,7 +18,6 @@ import { PackagePlus } from 'lucide-react'
 import StockSide, { StockBatches } from '@/components/StockSide'
 import { DailyWorkSummary } from '@/components/ProposalExtras'
 import { useConfirm } from '@/components/ConfirmDialog'
-import FilterTab from '@/components/FilterTab'
 import { phieuHtml, printHtml, downloadWord, downloadPdf, fileName, type Phieu } from '@/lib/proposalDoc'
 import { ALERT_CODES, ALERT_MODULES, Action, Field, getResource, visibleInList, formatDate, PROPOSAL_KINDS, NV_NGHI } from '@/lib/resources'
 import { useAutoRefresh } from '@/lib/useAutoRefresh'
@@ -723,6 +722,9 @@ export default function ResourceManager({
   const allStatus = listFields.filter((f) => STATUS_FIELDS.has(f.name))
   const statusFields = [...allStatus].sort((a, b) => (a.name === 'canh_bao' ? 0 : a.name === 'trang_thai' ? 1 : 2) - (b.name === 'canh_bao' ? 0 : b.name === 'trang_thai' ? 1 : 2)).slice(0, 2)
   const bodyFields = listFields.filter((f) => f !== titleField && !statusFields.includes(f)).slice(0, 8)
+  // dates, numbers and money are never cut on a card; long labels lose their "(tùy chọn)"-style hints
+  const KHONG_CAT = new Set(['date', 'datetime', 'month', 'number', 'money', 'bool'])
+  const nhanThe = (l: string) => l.replace(/\s*\((tùy chọn|chọn được nhiều người|nếu có)\)/i, '')
   // urgency groups: header whenever the alert value changes in the (already sorted) list
   const urg = res.urgency && !alertSel && !compact ? res.urgency : null
   const groupHead = (r: any, i: number, cols?: number) => {
@@ -743,7 +745,8 @@ export default function ResourceManager({
         : rows.map((r, i) => {
           const t = tone(String(r.canh_bao || r.trang_thai || ''))
           const edge = t === 'red' ? 'border-l-red-500' : t === 'amber' ? 'border-l-amber-400' : t === 'green' ? 'border-l-emerald-500' : t === 'blue' ? 'border-l-blue-500' : 'border-l-navy-300'
-          const shown = bodyFields.filter((f) => f.name === 'so_ngay' || (r[f.name] !== null && r[f.name] !== undefined && r[f.name] !== ''))
+          // phone: the five most important filled fields, one per line, so nothing is cut to "…"
+          const shown = bodyFields.filter((f) => f.name === 'so_ngay' || (r[f.name] !== null && r[f.name] !== undefined && r[f.name] !== '')).slice(0, 5)
           return (
             <Fragment key={r.id}>
             {groupHead(r, i)}
@@ -753,14 +756,14 @@ export default function ResourceManager({
                 {res.key !== 'users' && res.key !== 'audit_logs' && <span className="rounded-md bg-blue-50 px-2 py-0.5 text-[11.5px] font-extrabold tabular-nums text-blue-700">{r.id}</span>}
                 <span className="ml-auto flex flex-wrap justify-end gap-1">{statusFields.filter((f, i) => r[f.name] && !statusFields.slice(0, i).some((g) => String(r[g.name] ?? '').toLowerCase() === String(r[f.name]).toLowerCase())).map((f) => <span key={f.name}>{display(f, r[f.name], labels)}</span>)}</span>
               </div>
-              {titleField && <div className={`mt-1.5 text-[14.5px] font-extrabold leading-snug text-navy-900 ${titleField.type === 'textarea' || titleField.name === 'noi_dung' ? 'line-clamp-2' : 'truncate'}`}>{display(titleField, r[titleField.name], labels)}</div>}
+              {titleField && <div className="mt-1.5 line-clamp-2 text-[14.5px] font-extrabold leading-snug text-navy-900">{display(titleField, r[titleField.name], labels)}</div>}
               {shown.length > 0 && (
-                // label and value share one line; 2 columns on a phone, 4 on a tablet, 6 when wider
-                <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 sm:grid-cols-4 md:grid-cols-6">
+                // label and value share one line; one column on a phone, 2 on a tablet, 3 when wider
+                <dl className="mt-2 grid grid-cols-1 gap-y-1 sm:grid-cols-2 sm:gap-x-4 md:grid-cols-3">
                   {shown.map((f) => (
-                    <div key={f.name} className={`flex min-w-0 items-baseline gap-1 text-[12.5px] ${f.type === 'textarea' ? 'col-span-2 sm:col-span-4 md:col-span-6' : ''}`}>
-                      <dt className="shrink-0 text-ink-mute">{f.label}:</dt>
-                      <dd className={`min-w-0 font-semibold text-ink ${f.type === 'textarea' ? 'line-clamp-2' : 'truncate'}`}>{cellNode(f, r)}</dd>
+                    <div key={f.name} className={`flex min-w-0 items-baseline gap-1.5 text-[13px] ${f.type === 'textarea' ? 'sm:col-span-2 md:col-span-3' : ''}`}>
+                      <dt className="shrink-0 text-ink-mute">{nhanThe(f.label)}:</dt>
+                      <dd className={`min-w-0 font-semibold text-ink ${KHONG_CAT.has(f.type) ? 'whitespace-nowrap tabular-nums' : f.type === 'textarea' ? 'line-clamp-2' : 'truncate'}`}>{cellNode(f, r)}</dd>
                     </div>
                   ))}
                 </dl>
@@ -1002,9 +1005,25 @@ export default function ResourceManager({
   return (
     <div className="flex flex-col flex-1 lg:min-h-0">
       {/* breadcrumb + red title */}
-      <div className="shrink-0 flex flex-wrap items-baseline gap-x-5 gap-y-1 px-4 lg:px-5 py-2 bg-white border-b border-navy-200">
-        <span className="text-[12.5px] text-ink-mute">PHI LONG / <b className="text-navy-800">{title ?? res.title}</b></span>
-        <h1 className="text-[22px] font-black text-navy-900">{title ?? res.title}</h1>
+      <div className="shrink-0 flex items-center gap-2 lg:flex-wrap lg:items-baseline lg:gap-x-5 lg:gap-y-1 px-4 lg:px-5 py-2 bg-white border-b border-navy-200">
+        <span className="hidden lg:inline text-[12.5px] text-ink-mute">PHI LONG / <b className="text-navy-800">{title ?? res.title}</b></span>
+        <h1 className="min-w-0 flex-1 lg:flex-none text-[20px] lg:text-[22px] font-black leading-tight text-navy-900">{title ?? res.title}</h1>
+        {/* phone: filter and add live here, in plain sight, instead of a tab on the screen edge */}
+        {!compact && (
+          <div className="flex shrink-0 gap-2 lg:hidden print:hidden">
+            <button type="button" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setFilterOrigin({ x: r.left + r.width / 2, y: r.top + r.height / 2 }); setFilterOpen(true) }}
+              aria-label="Bộ lọc" className="relative inline-flex h-10 items-center gap-1.5 rounded-full border border-navy-200 bg-white px-3 text-[13.5px] font-bold text-navy-900 active:bg-navy-50">
+              <SlidersHorizontal className="h-4 w-4" />Lọc
+              {!!(day || side || pfActive || (vtSide && (search || pf.nhom || pf.dvt))) && <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-blue-600 ring-2 ring-white" />}
+            </button>
+            {canCreate && (
+              <button type="button" onClick={() => setEditing({})} aria-label={`Thêm ${res.singular}`}
+                className="inline-flex h-10 items-center gap-1 rounded-full bg-[#e11d2e] px-3.5 text-[13.5px] font-extrabold text-white shadow-[0_3px_0_#9f1220] active:translate-y-px">
+                <Plus className="h-4 w-4" strokeWidth={2.6} />Thêm
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       {/* tile toolbar + status tabs */}
@@ -1186,14 +1205,10 @@ export default function ResourceManager({
           {devPanel}
         </div>
       </div>
-      {(hasCalendar || sideField || vtSide) && (
-        <FilterTab onOpen={(o) => { setFilterOrigin(o); setFilterOpen(true) }} active={!!(day || side || pfActive || (vtSide && (search || pf.nhom || pf.dvt)))} />
-      )}
       {filterOpen && (
         <FilterSheet origin={filterOrigin} onClose={() => setFilterOpen(false)}>
-          <div className="grid grid-cols-4 gap-2 p-3">
+          <div className="grid grid-cols-3 gap-2 p-3">
             <Tile icon={Search} label="Tìm" color="blue" onClick={() => { setFilterOpen(false); setSearchOpen(true) }} />
-            {canCreate ? <Tile icon={Plus} label={`Thêm`} color="green" onClick={() => { setFilterOpen(false); setEditing({}) }} /> : <span />}
             <Tile icon={List} label="Tất cả" color="teal" onClick={() => { resetAll(); setFilterOpen(false) }} />
             <Tile icon={RotateCw} label="Làm mới" color="violet" onClick={() => { load(); setFilterOpen(false) }} />
             {pageActions.map((a) => <Tile key={a.key} icon={Zap} label={a.label} color="violet" onClick={() => { setFilterOpen(false); doAction(a, null) }} />)}

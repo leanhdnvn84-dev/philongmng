@@ -243,7 +243,7 @@ export default function WorkReport() {
   return (
     <div className="flex flex-1 flex-col lg:min-h-0">
       <div className="shrink-0 flex flex-wrap items-baseline gap-x-5 gap-y-1 px-4 lg:px-5 py-2 bg-white border-b border-navy-200 print:hidden">
-        <span className="text-[12.5px] text-ink-mute">PHI LONG / <b className="text-navy-800">Báo cáo công việc</b></span>
+        <span className="hidden lg:inline text-[12.5px] text-ink-mute">PHI LONG / <b className="text-navy-800">Báo cáo công việc</b></span>
         <h1 className="text-[22px] font-black text-navy-900">Báo cáo công việc</h1>
       </div>
 
