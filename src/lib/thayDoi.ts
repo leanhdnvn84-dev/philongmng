@@ -4,7 +4,8 @@ import { supabaseBrowser } from '@/lib/supabase/browser'
 /**
  * Báo khi một bảng vừa có người thêm / sửa / xóa, để trang đang mở tải lại ngay.
  * Chính: Supabase Realtime trên bảng thay_doi (mỗi bảng một dòng, tăng phiên bản sau mỗi lệnh ghi).
- * Dự phòng: hỏi /api/thay_doi (15 giây một lần khi mất kết nối Realtime, 60 giây khi đang có, và khi quay lại tab).
+ * Dự phòng: hỏi /api/thay_doi. Realtime đang chạy đúng: 60 giây một lần. Chưa kết nối, hoặc đã bỏ lỡ một thay đổi
+ * (lần hỏi thấy thay đổi mà Realtime không báo): 5 giây một lần. Luôn hỏi khi quay lại tab.
  */
 type Nghe = (bang: string) => void
 const nghe = new Set<Nghe>()
@@ -13,6 +14,7 @@ let trucTiep = false
 let hoatDong = true // false khi máy chủ chưa có bảng thay_doi: trang tự làm mới 30 giây như cũ
 let phienBan: Record<string, number> | null = null
 let lanHoi = 0
+let loTin = false // Realtime đã bỏ lỡ ít nhất một thay đổi: không tin nó nữa, hỏi nhanh
 
 const bao = (bang: string) => nghe.forEach((f) => { try { f(bang) } catch { /* một trang lỗi không chặn trang khác */ } })
 
@@ -26,7 +28,7 @@ async function kiemTra() {
     if (!j?.success) { hoatDong = false; return }
     hoatDong = true
     const moi = j.data as Record<string, number>
-    if (phienBan) for (const [b, v] of Object.entries(moi)) if (phienBan[b] !== v) bao(b)
+    if (phienBan) for (const [b, v] of Object.entries(moi)) if (phienBan[b] !== v) { if (trucTiep) loTin = true; bao(b) }
     phienBan = moi
   } catch { /* mất mạng: lần sau hỏi lại */ }
 }
@@ -35,8 +37,23 @@ function batDau() {
   if (daBatDau || typeof window === 'undefined') return
   daBatDau = true
   kiemTra()
+  noiRealtime()
+  setInterval(() => { if (Date.now() - lanHoi >= (trucTiep && !loTin ? 60_000 : 5_000)) kiemTra() }, 2_500)
+  const quayLai = () => { if (!document.hidden && Date.now() - lanHoi > 3_000) kiemTra() }
+  document.addEventListener('visibilitychange', quayLai)
+  window.addEventListener('focus', quayLai)
+  window.addEventListener('online', () => kiemTra())
+}
+
+/** Nối Realtime bằng phiên đăng nhập: nối trước khi có phiên thì máy chủ coi là khách và không gửi tin của bảng chỉ người đăng nhập đọc được. */
+async function noiRealtime() {
   try {
-    supabaseBrowser().channel('thay-doi')
+    const sb = supabaseBrowser()
+    const { data } = await sb.auth.getSession()
+    const token = data.session?.access_token
+    if (!token) return // không đọc được phiên trong trình duyệt: chỉ dùng cách hỏi 5 giây
+    await sb.realtime.setAuth(token)
+    sb.channel('thay-doi')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'thay_doi' }, (p: any) => {
         const b = p?.new?.bang
         if (!b) return
@@ -50,11 +67,6 @@ function batDau() {
         if (trucTiep && !truoc && phienBan) kiemTra()
       })
   } catch { trucTiep = false }
-  setInterval(() => { if (Date.now() - lanHoi >= (trucTiep ? 60_000 : 15_000)) kiemTra() }, 5_000)
-  const quayLai = () => { if (!document.hidden && Date.now() - lanHoi > 3_000) kiemTra() }
-  document.addEventListener('visibilitychange', quayLai)
-  window.addEventListener('focus', quayLai)
-  window.addEventListener('online', () => kiemTra())
 }
 
 /** Đăng ký nghe; trả về hàm hủy. */
