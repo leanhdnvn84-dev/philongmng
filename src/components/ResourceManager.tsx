@@ -62,7 +62,7 @@ function soNgay(r: any): { n: number; tone: 'red' | 'green' | 'blue'; lines: str
 const STATUS_FIELDS = new Set(['canh_bao', 'trang_thai', 'trang_thai_su_dung', 'muc_do', 'muc_do_tiem_nang'])
 // cột trạng thái/cảnh báo cũng cố định: đủ rộng cho nhãn màu trên một dòng, không bị cắt khi bảng hẹp
 const isFixedCol = (f: Field) => f.type === 'date' || f.type === 'datetime' || f.type === 'number' || f.type === 'money' || f.type === 'bool' || STATUS_FIELDS.has(f.name)
-const fixedW = (f: Field, shortDate: boolean) => (STATUS_FIELDS.has(f.name) ? (f.name === 'canh_bao' ? 118 : 108) : f.type === 'date' ? (shortDate ? 64 : 96) : f.type === 'datetime' ? 124 : f.type === 'money' ? 88 : f.name === 'so_ngay' || f.name === 'so_ngay_con_lai' ? 58 : f.type === 'bool' ? 54 : 66)
+const fixedW = (f: Field, shortDate: boolean) => (STATUS_FIELDS.has(f.name) ? (f.name === 'canh_bao' ? 148 : 140) : f.type === 'date' ? (shortDate ? 64 : 96) : f.type === 'datetime' ? 140 : f.type === 'money' ? 88 : f.name === 'so_ngay' || f.name === 'so_ngay_con_lai' ? 58 : f.type === 'bool' ? 54 : 66)
 // proposal list: number columns only as wide as their heading, the room goes to the name, the reason and the note
 const TIGHT_W: Record<string, number> = { ds_ten: 130, ds_nha_cung_cap: 64, ds_don_gia: 88, ds_so_luong: 52, ds_dvt: 48, ds_thanh_tien: 96, id_nguoi_de_xuat: 114, muc_dich_ly_do: 130 }
 const flexWeight = (f: Field) => TIGHT_W[f.name] ?? (f.type === 'textarea' || f.name === 'noi_dung' ? (f.name === 'tien_do' ? 140 : f.name === 'cach_thuc_hien' ? 120 : 170)
@@ -347,7 +347,7 @@ export default function ResourceManager({
     ? res.listOrder.map((n) => res.fields.find((f) => f.name === n)).filter((f): f is Field => !!f && !(f.name in filters))
     : res.fields.filter((f) => visibleInList(f) && !(f.name in filters))
   // table layout (px): fixed columns first, the rest shared by weight; the tighter it gets, the smaller the text/padding and the dates
-  const ID_W = Math.round(Math.min(116, Math.max(60, rows.reduce((m, r) => Math.max(m, String(r.id ?? '').length), 0) * 8.4 + 14)))
+  const ID_W = Math.round(Math.min(116, Math.max(60, rows.reduce((m, r) => Math.max(m, String(r.id ?? '').length), 0) * 9.2 + 16)))
   const availW = Math.max(0, wrapW - 18)
   const layoutFor = (shortDate: boolean) => {
     const fixed = (res.key !== 'users' && res.key !== 'audit_logs' ? ID_W : 0) + listFields.filter(isFixedCol).reduce((a, f) => a + fixedW(f, shortDate), 0)
@@ -813,7 +813,7 @@ export default function ResourceManager({
         <thead>
           <tr className="text-[13px] font-extrabold text-navy-900">
             {res.key !== 'users' && res.key !== 'audit_logs' && <th className="sticky top-0 z-[1] th3d border-b px-1 py-2.5 text-center">Mã</th>}
-            {tableFields.map((f) => <th key={f.name} className={`sticky top-0 z-[1] th3d border-b border-l !border-l-white/15 ${pad} py-2.5 text-center leading-tight`}>{f.label}</th>)}
+            {tableFields.map((f) => <th key={f.name} className={`sticky top-0 z-[1] th3d border-b border-l !border-l-white/15 ${pad} py-2.5 text-center leading-tight`}>{f.label.replace(/\s*\((tùy chọn|chọn được nhiều người|nếu có)\)/i, '')}</th>)}
           </tr>
         </thead>
         <tbody>
@@ -833,12 +833,12 @@ export default function ResourceManager({
                 onClick={() => (window.matchMedia('(max-width: 1023px)').matches ? setViewing(r) : setSelectedId(sel ? null : r.id))} onDoubleClick={() => setViewing(r)}
                 onKeyDown={(e) => { if (e.key === 'Enter') setViewing(r) }}
                 className={`cursor-pointer outline-none ${bg} ${sel ? '' : 'hover:brightness-[.97]'} ${loading ? 'opacity-60' : ''}`}>
-                {res.key !== 'users' && res.key !== 'audit_logs' && <td className={`px-1 py-2 border-b border-navy-200/70 text-center break-all tabular-nums ${sel ? 'text-select-accent font-extrabold shadow-[inset_3px_0_0_#2189e6]' : 'text-navy-800 font-semibold'}`}>{r.id}</td>}
+                {res.key !== 'users' && res.key !== 'audit_logs' && <td className={`px-1 py-2 border-b border-navy-200/70 text-center whitespace-nowrap tabular-nums ${sel ? 'text-select-accent font-extrabold shadow-[inset_3px_0_0_#2189e6]' : 'text-navy-800 font-semibold'}`}>{r.id}</td>}
                 {tableFields.map((f) => {
                   const right = RIGHT.test(f.name) || f.type === 'money' || f.type === 'number'
                   const wide = f.type === 'textarea' || f.name === 'noi_dung' || f.name === 'ghi_chu' || f.name === 'ds_ten'
                   return (
-                    <td key={f.name} onMouseEnter={(e) => showTip(e, f, r)} onMouseLeave={() => setTip(null)} className={`${/^ds_(don_gia|so_luong|thanh_tien|dvt)$/.test(f.name) ? 'px-1.5' : pad} py-2 border-b border-l border-navy-200/70 align-middle ${right ? 'text-right' : STATUS_FIELDS.has(f.name) ? 'text-center' : ''} ${f.type === 'date' || f.type === 'datetime' || f.type === 'number' || f.type === 'money' || f.type === 'bool' || /^id_nguoi/.test(f.name) || res.noWrap ? 'whitespace-nowrap overflow-hidden text-ellipsis' : 'break-words'}`}>
+                    <td key={f.name} onMouseEnter={(e) => showTip(e, f, r)} onMouseLeave={() => setTip(null)} className={`${/^ds_(don_gia|so_luong|thanh_tien|dvt)$/.test(f.name) || STATUS_FIELDS.has(f.name) ? 'px-1.5' : pad} py-2 border-b border-l border-navy-200/70 align-middle ${right ? 'text-right' : STATUS_FIELDS.has(f.name) ? 'text-center' : ''} ${f.type === 'date' || f.type === 'datetime' || f.type === 'number' || f.type === 'money' || f.type === 'bool' || /^id_nguoi/.test(f.name) || res.noWrap ? 'whitespace-nowrap overflow-hidden text-ellipsis' : 'break-words'}`}>
                       {f.multiline && typeof r[f.name] === 'string' ? (() => {
                         // one line per item, never wrapped, so the name / price / quantity columns stay side by side; at most three lines, the rest is in the hover box
                         const ls = (f.nameOf ? named(f, r[f.name], labels) : String(r[f.name])).split('\n'), show = ls.length > 3 ? ls.slice(0, 2) : ls

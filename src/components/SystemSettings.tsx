@@ -35,7 +35,7 @@ export default function SystemSettings() {
 
   const chua = d.tich_hop.filter((c) => !c.ok).length
   return (
-    <div className="mx-auto flex max-w-[1100px] flex-col gap-3 px-4 py-3 lg:h-full lg:px-5">
+    <div className="mx-auto flex max-w-[1400px] flex-col gap-3 px-4 py-3 lg:h-full lg:px-5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h1 className="text-[20px] font-black text-navy-900">Cài đặt hệ thống</h1>
         <span className="text-[12.5px] text-ink-soft">{chua === 0 ? 'Tất cả tích hợp đã cấu hình' : `${chua} tích hợp chưa cấu hình`} · chỉ xem · khóa nhập trong Cloudflare</span>
