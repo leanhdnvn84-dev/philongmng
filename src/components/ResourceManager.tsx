@@ -21,7 +21,7 @@ import { useConfirm } from '@/components/ConfirmDialog'
 import { phieuHtml, printHtml, downloadWord, downloadPdf, fileName, type Phieu } from '@/lib/proposalDoc'
 import { ALERT_CODES, ALERT_MODULES, Action, Field, getResource, visibleInList, formatDate, PROPOSAL_KINDS, NV_NGHI } from '@/lib/resources'
 import { useAutoRefresh } from '@/lib/useAutoRefresh'
-import { BANG_LIEN_QUAN } from '@/lib/thayDoi'
+import { BANG_LIEN_QUAN, ngheThayDoi } from '@/lib/thayDoi'
 import { docGop } from '@/lib/gopGet'
 import { docAnh, ghiAnh } from '@/lib/anhNhanh'
 
@@ -91,7 +91,7 @@ async function rawApi(url: string, init?: RequestInit) {
   if (r.status === 401) { window.location.href = '/login'; throw new Error('Phiên đăng nhập đã hết') }
   if (!j.success) throw new Error(j.error || 'Có lỗi xảy ra')
   if (!safe) clearDedupe()
-  if (!safe) { optCache.clear(); for (const k of Array.from(optKeys)) ghiAnh(`opt:${k}`, { at: 0, v: [] }) } // any save may change a pick list (new staff, stock level…): reload them on next use
+  if (!safe) boOpt() // any save may change a pick list (new staff, stock level…): reload them now
   return j
 }
 
@@ -114,6 +114,18 @@ function cachedOptions(k: string, load: () => Promise<Option[]>) {
   p.then((v) => ghiAnh(`opt:${k}`, { at, v }), () => optCache.delete(k))
   return p
 }
+// danh sách chọn bị bỏ (bảng đổi ở máy khác, tự lưu, hoặc bấm Làm mới): báo các ô chọn đang mở tải lại
+const optNghe = new Set<(keys: string[]) => void>()
+/** bỏ danh sách chọn đã nhớ; không truyền bảng = bỏ tất cả. Danh sách tồn kho (vat_tu) đổi theo cả phiếu nhập/xuất. */
+export function boOpt(bang?: string) {
+  const trung = (k: string) => { if (!bang) return true; const ten = k.split('?')[0]; return ten === bang || (BANG_LIEN_QUAN[ten] ?? []).includes(bang) }
+  const bo = Array.from(new Set([...Array.from(optCache.keys()), ...Array.from(optKeys)])).filter(trung)
+  if (!bo.length) return
+  for (const k of bo) { optCache.delete(k); ghiAnh(`opt:${k}`, { at: 0, v: [] }) }
+  optNghe.forEach((f) => { try { f(bo) } catch { /* bỏ qua */ } })
+}
+if (typeof window !== 'undefined') ngheThayDoi((b) => boOpt(b))
+
 function useRefOptions(fieldLists: Field[][]) {
   const [refs, setRefs] = useState<Record<string, Option[]>>({})
   const keys = useMemo(
@@ -121,6 +133,13 @@ function useRefOptions(fieldLists: Field[][]) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [fieldLists.map((l) => l.map((f) => f.name).join()).join('|')]
   )
+  const [lan, setLan] = useState(0)
+  useEffect(() => {
+    const ds = new Set(keys.split(',').filter(Boolean))
+    const f = (bo: string[]) => { if (bo.some((k) => ds.has(k))) setLan((n) => n + 1) }
+    optNghe.add(f)
+    return () => { optNghe.delete(f) }
+  }, [keys])
   useEffect(() => {
     keys.split(',').filter(Boolean).forEach((k) => {
       const [name, q] = k.split('?')
@@ -130,7 +149,7 @@ function useRefOptions(fieldLists: Field[][]) {
       cachedOptions(k, () => api(`/api/${name}?pageSize=2000&${q}`).then((j) => (j.data as any[]).map((x) => ({ value: x.id as string, label: `${rs?.optionLabel(x) ?? x.id}${x.ton_hien_tai != null ? ` — tồn ${x.ton_hien_tai}` : ''}` }))
         .sort((p, q2) => p.label.localeCompare(q2.label, 'vi')))).then((list) => setRefs((r) => ({ ...r, [k]: list }))).catch(() => {})
     })
-  }, [keys])
+  }, [keys, lan])
   const labels = useMemo(() => {
     const m: Record<string, Map<string, string>> = {}
     for (const [k, list] of Object.entries(refs)) m[k] = new Map(list.map((o) => [o.value, o.label]))
@@ -923,7 +942,7 @@ export default function ResourceManager({
         </Drawer>
       )}
       {nghi && <NghiViecDialog nv={{ id: String(nghi.id), ho_ten: nghi.ho_ten }} onClose={() => setNghi(null)}
-        onDone={(m) => { setNghi(null); flash(m); optCache.clear(); clearDedupe(); load(); if (viewing) setViewing(null) }} />}
+        onDone={(m) => { setNghi(null); flash(m); boOpt(); clearDedupe(); load(); if (viewing) setViewing(null) }} />}
       {editing && res.key === 'de_xuat' && (
         <ProposalForm kind={filters.loai_de_xuat} row={editing.id ? editing : null} onClose={() => setEditing(null)}
           onSaved={(id) => { setEditing(null); flash('Đã lưu đề xuất'); load(); if (viewing) refreshViewing(id) }} />
@@ -1049,7 +1068,7 @@ export default function ResourceManager({
           <Tile icon={FileDown} label="In PDF" color="red" disabled={!selected} onClick={withRow((r) => phieu(r, 'pdf'))} />
           <Tile icon={FileText} label="In Word" color="blue" disabled={!selected} onClick={withRow((r) => phieu(r, 'word'))} />
         </>}
-        <Tile icon={RotateCw} label="Làm mới" color="blue" onClick={() => load()} />
+        <Tile icon={RotateCw} label="Làm mới" color="blue" onClick={() => { boOpt(); clearDedupe(); load() }} />
         {res.key === 'nhan_vien' && <Tile icon={UserX} label={daNghi ? 'Tất cả' : 'Đã nghỉ việc'} color="slate" title={daNghi ? 'Hiện lại toàn bộ danh bạ' : 'Chỉ xem nhân viên đã nghỉ việc'} onClick={() => { setDaNghi((v) => !v); setPage(1) }} />}
         {res.key === 'cong_viec_hang_ngay' && !compact && <Tile icon={AlertTriangle} label="Chưa xong" color="amber" title="Chỉ hiện các việc chưa hoàn thành (mọi ngày)" onClick={() => { setUnfinished((u) => !u); setDay(null); setPage(1) }} />}
         {vtSide && <Tile icon={History} label="Lịch sử" color="slate" disabled={!selected} onClick={withRow((r) => setHistOpen(r))} />}
@@ -1211,7 +1230,7 @@ export default function ResourceManager({
           <div className="grid grid-cols-3 gap-2 p-3">
             <Tile icon={Search} label="Tìm" color="blue" onClick={() => { setFilterOpen(false); setSearchOpen(true) }} />
             <Tile icon={List} label="Tất cả" color="teal" onClick={() => { resetAll(); setFilterOpen(false) }} />
-            <Tile icon={RotateCw} label="Làm mới" color="violet" onClick={() => { load(); setFilterOpen(false) }} />
+            <Tile icon={RotateCw} label="Làm mới" color="violet" onClick={() => { boOpt(); clearDedupe(); load(); setFilterOpen(false) }} />
             {pageActions.map((a) => <Tile key={a.key} icon={Zap} label={a.label} color="violet" onClick={() => { setFilterOpen(false); doAction(a, null) }} />)}
           </div>
           {hasCalendar && <DatePick month={month} setMonth={setMonth} day={day} setDay={setDay} fields={res.calendarFields} field={calField} setField={(f) => { setCalField(f); setDay(null) }} />}
