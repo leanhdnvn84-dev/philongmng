@@ -765,8 +765,14 @@ export default function ResourceManager({
         : rows.map((r, i) => {
           const t = tone(String(r.canh_bao || r.trang_thai || ''))
           const edge = t === 'red' ? 'border-l-red-500' : t === 'amber' ? 'border-l-amber-400' : t === 'green' ? 'border-l-emerald-500' : t === 'blue' ? 'border-l-blue-500' : 'border-l-navy-300'
-          // phone: the five most important filled fields, one per line, so nothing is cut to "…"
-          const shown = bodyFields.filter((f) => f.name === 'so_ngay' || (r[f.name] !== null && r[f.name] !== undefined && r[f.name] !== '')).slice(0, 5)
+          // phone: short facts on one wrapped line, numbers as small boxes, long text last; nothing is cut to "…"
+          const co = (f: Field) => f.name === 'so_ngay' || (r[f.name] !== null && r[f.name] !== undefined && r[f.name] !== '')
+          const filled = bodyFields.filter(co)
+          // ô số: bỏ ô không có giá trị (vd. Số ngày của việc đã xong)
+          const so = filled.filter((f) => (f.type === 'number' || f.type === 'money') && r[f.name] !== null && r[f.name] !== undefined && r[f.name] !== '').slice(0, 4)
+          const dai = filled.filter((f) => f.type === 'textarea').slice(0, 1)
+          // đơn vị tính đã đi kèm số tồn thì không lặp lại
+          const ngan = filled.filter((f) => !so.includes(f) && !dai.includes(f) && !(f.name === 'dvt' && so.some((x) => x.name === 'ton_hien_tai'))).slice(0, 5)
           return (
             <Fragment key={r.id}>
             {groupHead(r, i)}
@@ -777,17 +783,35 @@ export default function ResourceManager({
                 <span className="ml-auto flex flex-wrap justify-end gap-1">{statusFields.filter((f, i) => r[f.name] && !statusFields.slice(0, i).some((g) => String(r[g.name] ?? '').toLowerCase() === String(r[f.name]).toLowerCase())).map((f) => <span key={f.name}>{display(f, r[f.name], labels)}</span>)}</span>
               </div>
               {titleField && <div className="mt-1.5 line-clamp-2 text-[14.5px] font-extrabold leading-snug text-navy-900">{display(titleField, r[titleField.name], labels)}</div>}
-              {shown.length > 0 && (
-                // label and value share one line; one column on a phone, 2 on a tablet, 3 when wider
-                <dl className="mt-2 grid grid-cols-1 gap-y-1 sm:grid-cols-2 sm:gap-x-4 md:grid-cols-3">
-                  {shown.map((f) => (
-                    <div key={f.name} className={`flex min-w-0 items-baseline gap-1.5 text-[13px] ${f.type === 'textarea' ? 'sm:col-span-2 md:col-span-3' : ''}`}>
-                      <dt className="shrink-0 text-ink-mute">{nhanThe(f.label)}:</dt>
-                      <dd className={`min-w-0 font-semibold text-ink ${KHONG_CAT.has(f.type) ? 'whitespace-nowrap tabular-nums' : f.type === 'textarea' ? 'line-clamp-2' : 'truncate'}`}>{cellNode(f, r)}</dd>
+              {ngan.length > 0 && (
+                <dl className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[13px]">
+                  {ngan.map((f) => (
+                    <div key={f.name} className="min-w-0 max-w-full">
+                      <dt className="inline text-ink-mute">{nhanThe(f.label)} </dt>
+                      <dd className={`inline font-semibold text-ink ${KHONG_CAT.has(f.type) ? 'whitespace-nowrap tabular-nums' : 'break-words'}`}>{cellNode(f, r)}</dd>
                     </div>
                   ))}
                 </dl>
               )}
+              {so.length > 0 && (
+                <dl className={`mt-2 grid gap-1.5 ${so.length >= 4 ? 'grid-cols-4' : so.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
+                  {so.map((f) => {
+                    const chinh = f.name === 'ton_hien_tai' || f.name === 'thanh_tien' || f.name === 'tong_tien'
+                    const het = f.name === 'ton_hien_tai' && Number(r[f.name]) <= 0
+                    return (
+                      <div key={f.name} className={`min-w-0 rounded-lg px-2 py-1 text-center ${chinh ? (het ? 'bg-red-50' : 'bg-emerald-50') : 'bg-navy-50'}`}>
+                        <dt className="truncate text-[11px] font-semibold text-ink-mute">{nhanThe(f.label)}</dt>
+                        <dd className={`truncate text-[15px] font-extrabold tabular-nums ${chinh ? (het ? 'text-red-700' : 'text-emerald-700') : 'text-navy-900'}`}>
+                          {cellNode(f, r)}{chinh && f.name === 'ton_hien_tai' && r.dvt ? <span className="ml-1 text-[11px] font-semibold opacity-70">{r.dvt}</span> : null}
+                        </dd>
+                      </div>
+                    )
+                  })}
+                </dl>
+              )}
+              {dai.map((f) => (
+                <div key={f.name} className="mt-1.5 line-clamp-2 text-[13px] text-ink-soft"><span className="text-ink-mute">{nhanThe(f.label)}: </span>{cellNode(f, r)}</div>
+              ))}
             </button>
             {res.key === 'de_xuat' && (() => {
               const lk = res.locked?.(r) ?? null
