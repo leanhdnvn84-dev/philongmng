@@ -1,5 +1,6 @@
 'use client'
 
+import { useTieuDe } from '@/lib/tieuDe'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Search, Plus, Eye, Pencil, LogOut, Printer, Ban, RotateCw, X, Loader2, UserCheck, CalendarClock, Inbox, ChevronDown, SlidersHorizontal } from 'lucide-react'
 import Portal from '@/components/Portal'
@@ -48,6 +49,7 @@ const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '
 const COT_PHU = new Set([3, 5, 6, 7, 10, 11])
 
 export default function VisitorsPage({ perms, userName }: { perms: { create: boolean; edit: boolean }; userName: string }) {
+  useTieuDe('Khách ra/vào tòa nhà')
   const [inside, setInside] = useState<Row[]>([])
   const [booked, setBooked] = useState<Row[]>([])
   const [todayRows, setTodayRows] = useState<Row[]>([])
@@ -223,9 +225,8 @@ export default function VisitorsPage({ perms, userName }: { perms: { create: boo
   return (
     <div className="flex flex-col flex-1 lg:min-h-0">
       {confirmDialog}
-      <div className="shrink-0 flex items-center gap-2 lg:flex-wrap lg:items-baseline lg:gap-x-5 lg:gap-y-1 px-4 lg:px-5 py-2 bg-white border-b border-navy-200">
-        <span className="hidden lg:inline text-[12.5px] text-ink-mute">PHI LONG / <b className="text-navy-800">Khách ra/vào tòa nhà</b></span>
-        <h1 className="min-w-0 flex-1 lg:flex-none text-[20px] lg:text-[22px] font-black leading-tight text-navy-900">Khách ra/vào tòa nhà</h1>
+      <div className="lg:sr-only shrink-0 flex items-center gap-2 lg:flex-wrap lg:items-baseline lg:gap-x-5 lg:gap-y-1 px-4 lg:px-5 py-2 bg-white border-b border-navy-200">
+        <h1 className="lg:sr-only min-w-0 flex-1 lg:flex-none text-[20px] lg:text-[22px] font-black leading-tight text-navy-900">Khách ra/vào tòa nhà</h1>
         <button type="button" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setFilterOrigin({ x: r.left + r.width / 2, y: r.top + r.height / 2 }); setFilterOpen(true) }}
           aria-label="Bộ lọc và thao tác" className="relative inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border border-navy-200 bg-white px-3 text-[13.5px] font-bold text-navy-900 active:bg-navy-50 lg:hidden print:hidden">
           <SlidersHorizontal className="h-4 w-4" />Lọc

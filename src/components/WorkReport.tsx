@@ -6,6 +6,7 @@
 //  - "Xong trong kỳ" (throughput): work finished in the period, whatever its start date. Shown as a count only.
 //  - Daily work (công việc hằng ngày) is counted by its date; its rate is done / total in the same period.
 //  - "Đang quá hạn" is as of today: open work whose deadline has passed and that was assigned by the end of the period.
+import { useTieuDe } from '@/lib/tieuDe'
 import NgayVN from './NgayVN'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import Link from 'next/link'
@@ -154,6 +155,7 @@ const K = ({ l, v, c = '' }: { l: string; v: string | number; c?: string }) => (
 )
 
 export default function WorkReport() {
+  useTieuDe('Báo cáo công việc')
   const [works, setWorks] = useState<Work[] | null>(null)
   const [dailies, setDailies] = useState<Daily[] | null>(null)
   const [staff, setStaff] = useState<Record<string, string>>({})
@@ -243,9 +245,8 @@ export default function WorkReport() {
 
   return (
     <div className="flex flex-1 flex-col lg:min-h-0">
-      <div className="shrink-0 flex flex-wrap items-baseline gap-x-5 gap-y-1 px-4 lg:px-5 py-2 bg-white border-b border-navy-200 print:hidden">
-        <span className="hidden lg:inline text-[12.5px] text-ink-mute">PHI LONG / <b className="text-navy-800">Báo cáo công việc</b></span>
-        <h1 className="text-[22px] font-black text-navy-900">Báo cáo công việc</h1>
+      <div className="lg:sr-only shrink-0 flex flex-wrap items-baseline gap-x-5 gap-y-1 px-4 lg:px-5 py-2 bg-white border-b border-navy-200 print:hidden">
+        <h1 className="lg:sr-only text-[22px] font-black text-navy-900">Báo cáo công việc</h1>
       </div>
 
       <div className="flex flex-col gap-3 px-4 lg:px-5 py-3 lg:min-h-0 lg:flex-1 lg:overflow-y-auto print:overflow-visible">

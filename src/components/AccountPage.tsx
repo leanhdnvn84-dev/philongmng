@@ -1,4 +1,5 @@
 'use client'
+import { useTieuDe } from '@/lib/tieuDe'
 import { useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { KeyRound, ShieldCheck, Loader2, Eye, EyeOff, Camera, Trash2 } from 'lucide-react'
@@ -41,6 +42,7 @@ async function toAvatar(file: File): Promise<string> {
 }
 
 export default function AccountPage({ name, email, role, avatar: initialAvatar = null, mustChange = false }: { name: string; email: string; role: string; avatar?: string | null; mustChange?: boolean }) {
+  useTieuDe('Tài khoản')
   const router = useRouter()
   const fileRef = useRef<HTMLInputElement>(null)
   const [avatar, setAvatar] = useState<string | null>(initialAvatar)
@@ -94,9 +96,8 @@ export default function AccountPage({ name, email, role, avatar: initialAvatar =
   const field = 'input h-11 text-[16px] lg:h-10 lg:text-sm'
   return (
     <div className="flex flex-1 flex-col">
-      <div className="flex shrink-0 flex-wrap items-baseline gap-x-5 gap-y-1 border-b border-navy-200 bg-white px-4 py-2 lg:px-5">
-        <span className="hidden lg:inline text-[12.5px] text-ink-mute">PHI LONG / <b className="text-navy-800">Tài khoản</b></span>
-        <h1 className="text-[22px] font-black text-navy-900">Tài khoản của tôi</h1>
+      <div className="lg:sr-only flex shrink-0 flex-wrap items-baseline gap-x-5 gap-y-1 border-b border-navy-200 bg-white px-4 py-2 lg:px-5">
+        <h1 className="lg:sr-only text-[22px] font-black text-navy-900">Tài khoản của tôi</h1>
       </div>
       <div className="p-4 lg:p-5">
         {mustChange && <p role="alert" className="mx-auto mb-4 max-w-4xl rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-[14px] font-semibold text-amber-900">Mật khẩu này do quản trị viên đặt. Hãy đổi sang mật khẩu của riêng bạn để tiếp tục dùng hệ thống.</p>}

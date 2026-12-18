@@ -1,4 +1,5 @@
 'use client'
+import { useTieuDe } from '@/lib/tieuDe'
 import { useEffect, useRef, useState } from 'react'
 import { Loader2, Printer, FileDown, ChevronLeft, ChevronRight } from 'lucide-react'
 import { CostBars, type ChartRow } from '@/components/CostChart'
@@ -59,6 +60,7 @@ function YearTable({ d }: { d: any }) {
 }
 
 export default function MonthReport() {
+  useTieuDe('Báo cáo')
   const [mode, setMode] = useState<Mode>('thang')
   const [ym, setYm] = useState(nowYm)
   const [year, setYear] = useState(nowY)
@@ -121,8 +123,7 @@ export default function MonthReport() {
   return (
     <div className="flex flex-1 flex-col lg:min-h-0">
       <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-navy-200 bg-white px-4 py-2 lg:px-5 print:hidden">
-        <span className="hidden lg:inline text-[12.5px] text-ink-mute">PHI LONG / <b className="text-navy-800">Báo cáo</b></span>
-        <h1 className="text-[22px] font-black text-navy-900">Báo cáo</h1>
+        <h1 className="lg:sr-only text-[22px] font-black text-navy-900">Báo cáo</h1>
         <Seg<Mode> value={mode} onChange={setMode} options={[{ v: 'thang', l: 'Tháng' }, { v: 'nam', l: 'Năm' }, { v: 'nguoi', l: 'Nhân viên' }]} />
         {personMode && <>
           <select className="input h-9 w-[220px]" value={nguoi} onChange={(e) => setNguoi(e.target.value)} aria-label="Chọn nhân viên">

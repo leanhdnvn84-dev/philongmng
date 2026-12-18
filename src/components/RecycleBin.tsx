@@ -1,4 +1,5 @@
 'use client'
+import { useTieuDe } from '@/lib/tieuDe'
 import { useCallback, useEffect, useState } from 'react'
 import { Loader2, RotateCcw, Trash2, RotateCw } from 'lucide-react'
 import { useConfirm } from '@/components/ConfirmDialog'
@@ -8,6 +9,7 @@ const when = (iso: string) => new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia
 const left = (iso: string, days: number) => Math.max(0, Math.ceil((Date.parse(iso) + days * 86400_000 - Date.now()) / 86400_000))
 
 export default function RecycleBin() {
+  useTieuDe('Thùng rác')
   const [items, setItems] = useState<Item[] | null>(null)
   const [days, setDays] = useState(30)
   const [busy, setBusy] = useState('')
@@ -31,8 +33,7 @@ export default function RecycleBin() {
     <div className="flex flex-1 flex-col lg:min-h-0">
       {dialog}
       <div className="flex shrink-0 flex-wrap items-baseline gap-x-5 gap-y-1 border-b border-navy-200 bg-white px-4 py-2 lg:px-5">
-        <span className="hidden lg:inline text-[12.5px] text-ink-mute">PHI LONG / <b className="text-navy-800">Thùng rác</b></span>
-        <h1 className="text-[22px] font-black text-navy-900">Thùng rác</h1>
+        <h1 className="lg:sr-only text-[22px] font-black text-navy-900">Thùng rác</h1>
         <span className="text-[13px] text-ink-mute">Bản ghi đã xóa trong {days} ngày gần nhất; quá hạn thì không khôi phục được.</span>
       </div>
       <div className="flex flex-col gap-3 px-4 py-3 lg:min-h-0 lg:flex-1 lg:px-5">

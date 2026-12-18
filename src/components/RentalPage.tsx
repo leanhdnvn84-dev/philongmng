@@ -1,4 +1,5 @@
 'use client'
+import { useTieuDe } from '@/lib/tieuDe'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Building2, DoorOpen, Handshake, CalendarClock, Pencil, Plus, RotateCw, UserRound, History, X, Loader2, Search, Trash2 } from 'lucide-react'
 import Portal from '@/components/Portal'
@@ -25,6 +26,7 @@ const natural = (a: string, b: string) => a.localeCompare(b, 'vi', { numeric: tr
 const F = ({ label, children, full }: { label: string; children: React.ReactNode; full?: boolean }) => <label className={`block ${full ? 'sm:col-span-2' : ''}`}><span className="label !mb-1">{label}</span>{children}</label>
 
 export default function RentalPage() {
+  useTieuDe('Mặt bằng cho thuê')
   const [d, setD] = useState<{ buildings: Building[]; floors: Floor[]; tenants: Tenant[]; leases: Lease[]; today: string; perms: Perms } | null>(null)
   const [loading, setLoading] = useState(true)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
@@ -110,9 +112,8 @@ export default function RentalPage() {
   return (
     <div className="flex flex-1 flex-col lg:min-h-0">
       {dialog}
-      <div className="flex shrink-0 flex-wrap items-baseline gap-x-5 gap-y-1 border-b border-navy-200 bg-white px-4 py-2 lg:px-5">
-        <span className="hidden lg:inline text-[12.5px] text-ink-mute">PHI LONG / <b className="text-navy-800">Mặt bằng cho thuê</b></span>
-        <h1 className="text-[22px] font-black text-navy-900">Mặt bằng cho thuê</h1>
+      <div className="lg:sr-only flex shrink-0 flex-wrap items-baseline gap-x-5 gap-y-1 border-b border-navy-200 bg-white px-4 py-2 lg:px-5">
+        <h1 className="lg:sr-only text-[22px] font-black text-navy-900">Mặt bằng cho thuê</h1>
       </div>
 
       <div className="flex flex-col gap-3 px-4 py-3 lg:min-h-0 lg:flex-1 lg:px-5">

@@ -1,5 +1,6 @@
 'use client'
 
+import { useTieuDe } from '@/lib/tieuDe'
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   Plus, Search, X, Pencil, Trash2, ChevronLeft, ChevronRight, Inbox, Loader2, Lock, Zap, Eye, List, Printer,
@@ -284,6 +285,7 @@ export default function ResourceManager({
   resourceKey, title, filters = {}, perms, compact = false, initialSearch, initialView,
 }: { resourceKey: string; title?: string; filters?: Record<string, string>; perms: UiPerms; compact?: boolean; initialSearch?: string; initialView?: string }) {
   const res = getResource(resourceKey)!
+  useTieuDe(compact ? null : (title ?? res.title))
   const [rows, setRows] = useState<Row[]>([])
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(1)
@@ -1055,9 +1057,8 @@ export default function ResourceManager({
     <div className="flex flex-col flex-1 lg:min-h-0">
       {nghiemThu && (res.key === 'cong_viec' || res.key === 'de_xuat') && <NghiemThu bang={res.key} row={nghiemThu} onClose={() => setNghiemThu(null)} />}
       {/* breadcrumb + red title */}
-      <div className="shrink-0 flex items-center gap-2 lg:flex-wrap lg:items-baseline lg:gap-x-5 lg:gap-y-1 px-4 lg:px-5 py-2 bg-white border-b border-navy-200">
-        <span className="hidden lg:inline text-[12.5px] text-ink-mute">PHI LONG / <b className="text-navy-800">{title ?? res.title}</b></span>
-        <h1 className="min-w-0 flex-1 lg:flex-none text-[20px] lg:text-[22px] font-black leading-tight text-navy-900">{title ?? res.title}</h1>
+      <div className={`${compact ? '' : 'lg:sr-only '}shrink-0 flex items-center gap-2 lg:flex-wrap lg:items-baseline lg:gap-x-5 lg:gap-y-1 px-4 lg:px-5 py-2 bg-white border-b border-navy-200`}>
+        <h1 className="lg:sr-only min-w-0 flex-1 lg:flex-none text-[20px] lg:text-[22px] font-black leading-tight text-navy-900">{title ?? res.title}</h1>
         {/* phone: filter and add live here, in plain sight, instead of a tab on the screen edge */}
         {!compact && (
           <div className="flex shrink-0 gap-2 lg:hidden print:hidden">

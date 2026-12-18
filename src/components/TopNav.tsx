@@ -19,6 +19,7 @@ import Portal from '@/components/Portal'
 import Logo from '@/components/Logo'
 import ChatPanel from '@/components/ChatPanel'
 import { useDockSide, useSideThu } from '@/lib/dock'
+import { useTieuDeTrang } from '@/lib/tieuDe'
 
 export interface NavGroup { group: string; parent?: string; items: { label: string; href: string }[] }
 
@@ -129,6 +130,7 @@ export default function TopNav({ groups, name, role, avatar = null }: { groups: 
   const isActive = (href: string) => here === decodeURIComponent(href)
   const groupActive = (g: NavGroup) => g.items.some((i) => isActive(i.href))
   const [thu, setThu] = useSideThu()
+  const tenTrang = useTieuDeTrang()
   const crumb = groups.flatMap((g) => g.items.map((i) => ({ group: g.group, label: i.label, href: i.href }))).find((i) => isActive(i.href))
     ?? groups.flatMap((g) => g.items.map((i) => ({ group: g.group, label: i.label, href: i.href }))).find((i) => i.href.split('?')[0] === pathname)
   // thanh menu dưới đáy (điện thoại): chỉ các mục người dùng được xem, cuối cùng là "Thêm" mở toàn bộ menu
@@ -188,7 +190,7 @@ export default function TopNav({ groups, name, role, avatar = null }: { groups: 
             {crumb.group !== crumb.label && (<><span className="hidden xl:inline truncate text-[13px] font-semibold text-white/75">{crumb.group}</span>
             <ChevronRight className="hidden xl:block h-4 w-4 shrink-0 text-white/50" /></>)}
             <span className="truncate text-[16px] font-extrabold tracking-[-.01em]">{crumb.label}</span>
-          </>) : <span className="truncate text-[16px] font-extrabold">{pathname === '/' ? 'Lịch tổng' : ''}</span>}
+          </>) : <span className="truncate text-[16px] font-extrabold">{tenTrang || (pathname === '/' ? 'Lịch tổng' : '')}</span>}
         </nav>
 
         <div className="ml-auto relative flex items-center gap-3 shrink-0">

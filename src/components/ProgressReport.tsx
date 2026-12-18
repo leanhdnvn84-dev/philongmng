@@ -1,5 +1,6 @@
 'use client'
 
+import { useTieuDe } from '@/lib/tieuDe'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { STAGES, formatDate } from '@/lib/resources'
 import { useAutoRefresh } from '@/lib/useAutoRefresh'
@@ -79,6 +80,7 @@ function Lightbox({ list, index, onClose, onGo }: { list: Photo[]; index: number
 }
 
 export default function ProgressReport({ canEdit }: { canEdit: boolean }) {
+  useTieuDe('Tiến độ công trình')
   const [works, setWorks] = useState<Work[]>([])
   const [people, setPeople] = useState<Record<string, string>>({})
   const [who, setWho] = useState('')
@@ -124,9 +126,8 @@ export default function ProgressReport({ canEdit }: { canEdit: boolean }) {
 
   return (
     <div className="flex flex-col flex-1 lg:min-h-0">
-      <div className="shrink-0 flex flex-wrap items-baseline gap-x-5 gap-y-1 px-4 lg:px-5 py-2 bg-white border-b border-navy-200">
-        <span className="hidden lg:inline text-[12.5px] text-ink-mute">PHI LONG / <b className="text-navy-800">Tiến độ công trình</b></span>
-        <h1 className="text-[22px] font-black text-navy-900">Tiến độ công trình</h1>
+      <div className="lg:sr-only shrink-0 flex flex-wrap items-baseline gap-x-5 gap-y-1 px-4 lg:px-5 py-2 bg-white border-b border-navy-200">
+        <h1 className="lg:sr-only text-[22px] font-black text-navy-900">Tiến độ công trình</h1>
       </div>
       <div className="flex flex-col gap-3 px-4 lg:px-5 py-3 lg:flex-1 lg:min-h-0">
         <div className="card shrink-0 flex flex-wrap items-center gap-3 px-4 py-2.5 print:hidden">
