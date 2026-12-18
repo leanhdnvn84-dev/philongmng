@@ -7,7 +7,8 @@ const DATA_SHEETS = [
   'DM_BIEU_MAU', 'PHIEU_BIEU_MAU', 'DM_DIEU_KHOAN', 'DM_CONG_TY',
   'LICH_SU_CONG_VIEC',
   'CC_CA_LAM_VIEC', 'CC_CHAM_CONG', 'CC_TANG_CA', 'CC_NGHI_PHEP', 'CC_BANG_CONG_THANG',
-  'TUYEN_DUNG_NHU_CAU', 'TUYEN_DUNG_UNG_VIEN', 'TUYEN_DUNG_PHONG_VAN'
+  'TUYEN_DUNG_NHU_CAU', 'TUYEN_DUNG_UNG_VIEN', 'TUYEN_DUNG_PHONG_VAN',
+  'HOP_DONG_LAO_DONG'
 ];
 const APP_BOOTSTRAP_SHEETS = [
   'DM_NHAN_VIEN', 'DM_PHONG_BAN', 'DM_CHUC_VU', 'DM_BO_PHAN', 'DM_NHOM'
@@ -472,7 +473,8 @@ const AUTH_SHEET_MODULES = {
   CC_CA_LAM_VIEC: ['NGHI_PHEP', 'BAO_CAO'], CC_CHAM_CONG: ['NGHI_PHEP', 'BAO_CAO'], CC_TANG_CA: ['NGHI_PHEP', 'BAO_CAO'],
   CC_NGHI_PHEP: ['NGHI_PHEP', 'BAO_CAO'], CC_BANG_CONG_THANG: ['NGHI_PHEP', 'BAO_CAO'],
   DM_BIEU_MAU: ['BIEU_MAU'], PHIEU_BIEU_MAU: ['BIEU_MAU'], DM_DIEU_KHOAN: ['BIEU_MAU'],
-  TUYEN_DUNG_NHU_CAU: ['TUYEN_DUNG'], TUYEN_DUNG_UNG_VIEN: ['TUYEN_DUNG'], TUYEN_DUNG_PHONG_VAN: ['TUYEN_DUNG']
+  TUYEN_DUNG_NHU_CAU: ['TUYEN_DUNG'], TUYEN_DUNG_UNG_VIEN: ['TUYEN_DUNG'], TUYEN_DUNG_PHONG_VAN: ['TUYEN_DUNG'],
+  HOP_DONG_LAO_DONG: ['NHAN_SU', 'HO_SO', 'TONG_QUAN', 'BAO_CAO']
 };
 /** Mức xem dữ liệu nhạy cảm mặc định: 0 = không CCCD/BHXH/hợp đồng/lương; 1 = có CCCD/BHXH/hợp đồng; 2 = có cả lương. */
 const AUTH_DEFAULT_LEVELS = { 'ROLE-ADMIN': 2, 'ROLE-MANAGER': 1 };
@@ -1689,6 +1691,105 @@ function uploadEmployeePhoto(input) {
 
 /** Bắt buộc mã liên kết phải tồn tại trong danh mục nguồn. */
 /**
+ * Hợp đồng lao động & phụ lục (một nhân viên có nhiều hợp đồng). Hợp đồng chính mới nhất đang hiệu lực
+ * được đồng bộ sang hồ sơ (LOAI_HD, LUONG_CO_BAN) và dùng để cảnh báo sắp hết hạn.
+ * Mức bảo mật 1: xem/ghi số, loại, ngày; mức 2: thêm lương, lương đóng BHXH, phụ cấp.
+ */
+const CONTRACT_HEADERS = ['ID_HOP_DONG', 'MA_NHAN_VIEN', 'HO_VA_TEN', 'SO_HOP_DONG', 'LOAI_HD', 'LA_PHU_LUC', 'SO_HD_GOC', 'NGAY_KY', 'NGAY_HIEU_LUC', 'NGAY_HET_HAN', 'LUONG_CO_BAN', 'LUONG_DONG_BHXH', 'PHU_CAP', 'NOI_DUNG_PHU_LUC', 'TRANG_THAI', 'GHI_CHU', 'NGUOI_TAO', 'NGAY_TAO', 'NGAY_CAP_NHAT'];
+const CONTRACT_SALARY_FIELDS = ['LUONG_CO_BAN', 'LUONG_DONG_BHXH', 'PHU_CAP'];
+const CONTRACT_STATUSES = ['Hiệu lực', 'Đã chấm dứt', 'Đã thay thế'];
+const CONTRACT_OPEN_ENDED = 'Không xác định thời hạn';
+
+function ensureContractSheet_(ss) {
+  var sheet = ss.getSheetByName('HOP_DONG_LAO_DONG'), created = !sheet;
+  if (created) sheet = ss.insertSheet('HOP_DONG_LAO_DONG');
+  ensureColumns_(sheet, CONTRACT_HEADERS);
+  if (created) sheet.setFrozenRows(1);
+  return sheet;
+}
+
+function contractDate_(value, label, required) {
+  var text = String(value == null ? '' : value).trim();
+  if (!text) { if (required) throw new Error('Vui lòng nhập ' + label.toLowerCase() + '.'); return ''; }
+  var date = parseAttendanceDate_(text, label);
+  return Utilities.formatDate(date, Session.getScriptTimeZone() || 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy');
+}
+
+function contractMoney_(value) {
+  var text = String(value == null ? '' : value).replace(/[^\d]/g, '');
+  if (text.length > 12) throw new Error('Số tiền không hợp lệ.');
+  return text;
+}
+
+function saveEmployeeContract(input) {
+  input = input || {};
+  var isNew = !String(input.ID_HOP_DONG || '').trim();
+  var auth = requirePermission_(input._sessionToken, 'NHAN_SU', isNew ? 'THEM' : 'SUA'), level = authLevel_(auth);
+  if (level < 1) throw new Error('Tài khoản không có quyền xem/ghi thông tin hợp đồng.');
+  var code = String(input.MA_NHAN_VIEN || '').trim(), number = String(input.SO_HOP_DONG || '').trim(), type = String(input.LOAI_HD || '').trim();
+  var annex = String(input.LA_PHU_LUC || '').trim() === 'Có';
+  if (!code) throw new Error('Thiếu mã nhân viên.');
+  if (!number || number.length > 60) throw new Error('Vui lòng nhập số hợp đồng (tối đa 60 ký tự).');
+  if (!annex && !type) throw new Error('Vui lòng chọn loại hợp đồng.');
+  var record = {
+    MA_NHAN_VIEN: code, SO_HOP_DONG: number, LOAI_HD: type, LA_PHU_LUC: annex ? 'Có' : 'Không', SO_HD_GOC: annex ? String(input.SO_HD_GOC || '').trim() : '',
+    NGAY_KY: contractDate_(input.NGAY_KY, 'Ngày ký', true), NGAY_HIEU_LUC: contractDate_(input.NGAY_HIEU_LUC, 'Ngày hiệu lực', true),
+    NGAY_HET_HAN: contractDate_(input.NGAY_HET_HAN, 'Ngày hết hạn', !annex && type && type !== CONTRACT_OPEN_ENDED),
+    NOI_DUNG_PHU_LUC: String(input.NOI_DUNG_PHU_LUC || '').trim().slice(0, 1000), GHI_CHU: String(input.GHI_CHU || '').trim().slice(0, 500),
+    TRANG_THAI: String(input.TRANG_THAI || 'Hiệu lực').trim(), NGAY_CAP_NHAT: new Date()
+  };
+  if (annex && !record.SO_HD_GOC) throw new Error('Phụ lục phải ghi số hợp đồng gốc.');
+  if (!annex && type === CONTRACT_OPEN_ENDED) record.NGAY_HET_HAN = '';
+  if (CONTRACT_STATUSES.indexOf(record.TRANG_THAI) === -1) throw new Error('Trạng thái hợp đồng không hợp lệ.');
+  if (record.NGAY_HET_HAN && dateKey_(record.NGAY_HET_HAN) < dateKey_(record.NGAY_HIEU_LUC)) throw new Error('Ngày hết hạn phải sau ngày hiệu lực.');
+  if (dateKey_(record.NGAY_HIEU_LUC) < dateKey_(record.NGAY_KY) && !annex) { /* cho phép ký sau khi bắt đầu (ký bổ sung) nhưng ghi chú */ }
+  if (level >= 2) CONTRACT_SALARY_FIELDS.forEach(function (field) { if (Object.prototype.hasOwnProperty.call(input, field)) record[field] = contractMoney_(input[field]); });
+  var ss = SpreadsheetApp.openById(SPREADSHEET_ID), person = readSheet_(ss, 'DM_NHAN_VIEN').rows.find(function (row) { return key_(row.MA_NHAN_VIEN) === key_(code); });
+  if (!person) throw new Error('Không tìm thấy nhân viên ' + code + '.');
+  if (!scopeChecker_(ss, auth).canSee(code)) throw new Error('Nhân viên ngoài phạm vi dữ liệu của tài khoản.');
+  record.HO_VA_TEN = person.HO_VA_TEN || '';
+  var lock = LockService.getScriptLock(), before = null, id, sync = null;
+  lock.waitLock(15000);
+  try {
+    var sheet = ensureContractSheet_(ss), meta = headers_(sheet), rows = readSheet_(ss, 'HOP_DONG_LAO_DONG').rows;
+    var mine = rows.filter(function (row) { return key_(row.MA_NHAN_VIEN) === key_(code); });
+    if (rows.some(function (row) { return key_(row.SO_HOP_DONG) === key_(number) && key_(row.ID_HOP_DONG) !== key_(input.ID_HOP_DONG); })) throw new Error('Số hợp đồng ' + number + ' đã được dùng.');
+    if (annex && !mine.some(function (row) { return key_(row.SO_HOP_DONG) === key_(record.SO_HD_GOC) && row.LA_PHU_LUC !== 'Có'; })) throw new Error('Không tìm thấy hợp đồng gốc ' + record.SO_HD_GOC + ' của nhân viên này.');
+    if (isNew) {
+      id = 'HD_' + Utilities.getUuid();
+      record.ID_HOP_DONG = id; record.NGUOI_TAO = auth.username || 'Hệ thống'; record.NGAY_TAO = new Date();
+      appendFormRecord_(sheet, meta, record);
+    } else {
+      var existing = rows.find(function (row) { return key_(row.ID_HOP_DONG) === key_(input.ID_HOP_DONG); });
+      if (!existing || key_(existing.MA_NHAN_VIEN) !== key_(code)) throw new Error('Không tìm thấy hợp đồng cần sửa.');
+      id = existing.ID_HOP_DONG; before = {};
+      Object.keys(record).forEach(function (field) { before[field] = existing[field]; authWriteField_(sheet, meta, existing.__row, field, field === 'NGAY_CAP_NHAT' ? record[field] : sheetText_(record[field]), field === 'NGAY_CAP_NHAT' ? null : '@'); });
+    }
+    SpreadsheetApp.flush();
+    // Hợp đồng chính có ngày hiệu lực muộn nhất, đang hiệu lực → đồng bộ loại HĐ và lương sang hồ sơ.
+    var latest = readSheet_(ss, 'HOP_DONG_LAO_DONG').rows.filter(function (row) { return key_(row.MA_NHAN_VIEN) === key_(code) && row.LA_PHU_LUC !== 'Có' && row.TRANG_THAI === 'Hiệu lực'; })
+      .sort(function (a, b) { return dateKey_(b.NGAY_HIEU_LUC).localeCompare(dateKey_(a.NGAY_HIEU_LUC)); })[0];
+    if (latest && key_(latest.ID_HOP_DONG) === key_(id)) {
+      sync = {};
+      if (record.LOAI_HD && record.LOAI_HD !== person.LOAI_HD) sync.LOAI_HD = record.LOAI_HD;
+      if (level >= 2 && record.LUONG_CO_BAN && record.LUONG_CO_BAN !== String(person.LUONG_CO_BAN || '').replace(/[^\d]/g, '')) sync.LUONG_CO_BAN = record.LUONG_CO_BAN;
+    }
+    var logged = {}; Object.keys(record).forEach(function (field) { if (CONTRACT_SALARY_FIELDS.indexOf(field) === -1) logged[field] = record[field]; });
+    writeSystemLog_(ss, auth, 'NHAN_SU', isNew ? 'THEM' : 'SUA', 'HOP_DONG:' + number, before, logged, (annex ? 'Phụ lục' : 'Hợp đồng') + ' của ' + code + (isNew ? ' – thêm mới.' : ' – sửa.'));
+  } finally {
+    lock.releaseLock();
+  }
+  if (sync && Object.keys(sync).length) {
+    try {
+      writeEmployee_(Object.assign({ _sessionToken: input._sessionToken, _originalCode: code, HO_VA_TEN: person.HO_VA_TEN, GHI_CHU_LICH_SU: 'Theo hợp đồng số ' + number }, sync), true, false);
+    } catch (error) {
+      return { ok: true, id: id, synced: [], warning: 'Đã lưu hợp đồng nhưng chưa cập nhật được hồ sơ: ' + (error && error.message || error) };
+    }
+  }
+  return { ok: true, id: id, synced: sync ? Object.keys(sync) : [] };
+}
+
+/**
  * Danh mục dùng chung: thêm hoặc sửa một dòng (không xóa; ngừng dùng thì đặt "Ngừng hoạt động").
  * Mã không đổi sau khi tạo vì hồ sơ nhân viên tham chiếu theo mã.
  */
@@ -2388,7 +2489,9 @@ function saveFormPdf(input) {
 function remindFormExpiry(event) {
   requireEditorOrTrigger_(event);
   var ss = SpreadsheetApp.openById(SPREADSHEET_ID), sheet = ensureFormSheet_(ss, 'PHIEU_BIEU_MAU'), meta = headers_(sheet);
-  if (sheet.getLastRow() < 2 || !meta.columns.NGAY_HET_HAN) return { success: true, reminded: 0 };
+  var contracts = 0;
+  try { contracts = remindContractExpiry_(ss); } catch (error) { console.log('Nhắc hạn hợp đồng lỗi: ' + error); }
+  if (sheet.getLastRow() < 2 || !meta.columns.NGAY_HET_HAN) return { success: true, reminded: 0, contracts: contracts };
   var values = sheet.getRange(2, 1, sheet.getLastRow() - 1, meta.headers.length).getValues(), today = new Date(), reminded = 0;
   today.setHours(0, 0, 0, 0);
   values.forEach(function (values_, index) {
@@ -2404,7 +2507,42 @@ function remindFormExpiry(event) {
     formHistoryWrite_(found, formHistoryEntry_(null, 'Nhắc hạn', 'Đã gửi email cho ' + sent + ' người'));
     reminded++;
   });
-  return { success: true, reminded: reminded };
+  return { success: true, reminded: reminded, contracts: contracts };
+}
+
+/** Hợp đồng chính đang hiệu lực còn đúng 30/15/7/1/0 ngày → một thư tổng hợp cho người có quyền duyệt (mỗi ngày tối đa một thư). */
+const CONTRACT_REMIND_DAYS = [30, 15, 7, 1, 0];
+function remindContractExpiry_(ss) {
+  if (!ss.getSheetByName('HOP_DONG_LAO_DONG')) return 0;
+  var today = new Date(); today.setHours(0, 0, 0, 0);
+  var store = PropertiesService.getScriptProperties(), mark = 'CONTRACT_REMIND_' + Utilities.formatDate(today, Session.getScriptTimeZone(), 'yyyyMMdd');
+  if (store.getProperty(mark)) return 0;
+  var people = {}; readSheet_(ss, 'DM_NHAN_VIEN').rows.forEach(function (row) { people[key_(row.MA_NHAN_VIEN)] = row; });
+  var latest = {};
+  readSheet_(ss, 'HOP_DONG_LAO_DONG').rows.forEach(function (row) {
+    if (row.LA_PHU_LUC === 'Có' || row.TRANG_THAI !== 'Hiệu lực') return;
+    var k = key_(row.MA_NHAN_VIEN); try { if (!latest[k] || dateKey_(row.NGAY_HIEU_LUC) > dateKey_(latest[k].NGAY_HIEU_LUC)) latest[k] = row; } catch (e) {}
+  });
+  var lines = [];
+  Object.keys(latest).forEach(function (k) {
+    var row = latest[k], person = people[k];
+    if (!row.NGAY_HET_HAN || !person || key_(person.TRANG_THAI) === key_('Nghỉ việc')) return;
+    var end; try { end = parseAttendanceDate_(row.NGAY_HET_HAN, 'Ngày hết hạn'); } catch (e) { return; }
+    var left = Math.round((end - today) / 86400000);
+    if (CONTRACT_REMIND_DAYS.indexOf(left) === -1) return;
+    lines.push('- ' + row.MA_NHAN_VIEN + ' ' + (person.HO_VA_TEN || '') + ': HĐ số ' + row.SO_HOP_DONG + ' (' + row.LOAI_HD + ') hết hạn ' + row.NGAY_HET_HAN + (left ? ' – còn ' + left + ' ngày' : ' – HẾT HẠN HÔM NAY'));
+  });
+  if (!lines.length) return 0;
+  var emails = [];
+  authAccountRows_(ss).forEach(function (item) {
+    var row = item.data, email = String(row.EMAIL || '').trim();
+    if (!email || !authActive_(row.TRANG_THAI)) return;
+    if (key_(row.MA_VAI_TRO) === 'role-admin' || (authCan_(ss, row.MA_VAI_TRO, 'NHAN_SU', 'SUA') && sensitiveLevel_(row.MA_VAI_TRO) >= 1)) emails.push(email);
+  });
+  var sent = formSendMail_(emails, '[PHI LONG HR] ' + lines.length + ' hợp đồng lao động sắp hết hạn',
+    'Các hợp đồng lao động sau sắp hết hạn, cần gia hạn, ký hợp đồng mới hoặc làm thủ tục chấm dứt (báo trước theo Điều 45 BLLĐ 2019):\n\n' + lines.join('\n') + '\n\nXem chi tiết: Tổng quan → Hợp đồng sắp hết hạn.');
+  if (sent) store.setProperty(mark, '1');
+  return lines.length;
 }
 
 /** Chạy một lần trong trình sửa Apps Script để cài lịch nhắc hạn lúc 8 giờ sáng mỗi ngày. */
@@ -2693,6 +2831,7 @@ function getAppData(input) {
     // Bổ sung mẫu mặc định theo kiểu không phá dữ liệu cũ; chỉ chạy khi danh mục trong mã nguồn đổi.
     if (['DM_BIEU_MAU', 'PHIEU_BIEU_MAU', 'DM_DIEU_KHOAN', 'DM_CONG_TY'].some(function (name) { return requested.indexOf(name) !== -1; })) ensureFormCatalog_(ss);
     if (['TUYEN_DUNG_NHU_CAU', 'TUYEN_DUNG_UNG_VIEN', 'TUYEN_DUNG_PHONG_VAN'].some(function (name) { return requested.indexOf(name) !== -1; })) { try { ensureRecruitSheets_(ss); } catch (error) {} }
+    if (requested.indexOf('HOP_DONG_LAO_DONG') !== -1) ensureContractSheet_(ss);
     var cachedNames = requested.filter(function (name) { return SHEET_CACHE_NAMES_.indexOf(name) !== -1; });
     if (cachedNames.length) {
       try {
@@ -2724,6 +2863,11 @@ function getAppData(input) {
     data.DM_NHAN_VIEN.rows = data.DM_NHAN_VIEN.rows.map(function (row) { return stripEmployeeRow_(row, level); });
     if (Array.isArray(data.DM_NHAN_VIEN.headers)) data.DM_NHAN_VIEN.headers = data.DM_NHAN_VIEN.headers.filter(function (header) { return !isFieldInList_(header, hidden); });
     delete data.DM_NHAN_VIEN.meta;
+  }
+  if (data.HOP_DONG_LAO_DONG && Array.isArray(data.HOP_DONG_LAO_DONG.rows)) {
+    if (level < 1) data.HOP_DONG_LAO_DONG.rows = [];
+    else if (level < 2) data.HOP_DONG_LAO_DONG.rows = data.HOP_DONG_LAO_DONG.rows.map(function (row) { var copy = {}; Object.keys(row).forEach(function (k) { if (CONTRACT_SALARY_FIELDS.indexOf(k) === -1) copy[k] = row[k]; }); return copy; });
+    delete data.HOP_DONG_LAO_DONG.meta;
   }
   // Lọc theo phạm vi dữ liệu của vai trò (Toàn công ty / Phòng ban / Bản thân). Tuyển dụng có bộ lọc riêng ở trên.
   var scopeCheck = authScope_(auth) === 'all' ? null : scopeChecker_(null, auth);

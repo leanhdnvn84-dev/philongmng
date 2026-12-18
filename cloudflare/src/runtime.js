@@ -98,6 +98,8 @@ class Range {
   setNumberFormats() { return this; }
   getRow() { return this.r; } getColumn() { return this.c; } getNumRows() { return this.nr; } getNumColumns() { return this.nc; }
   getA1Notation() { let n = this.c, t = ''; for (; n > 0; n = Math.floor((n - 1) / 26)) t = String.fromCharCode(65 + (n - 1) % 26) + t; return t + this.r; }
+  // Không lưu quy tắc chọn từ danh sách (D1 không có ô); đọc thì trả về "không có quy tắc" như ô trống của Sheets.
+  getDataValidations() { return Array.from({ length: this.nr }, () => Array(this.nc).fill(null)); } getDataValidation() { return null; } clearDataValidations() { return this; }
   setDataValidation() { return this; } setFontWeight() { return this; } setBackground() { return this; } setWrap() { return this; }
   clearContent() { return this.setValues(this._map(() => '')); }
 }

@@ -7,7 +7,7 @@ export WRANGLER_SEND_METRICS=false
 PORT=8790; TOKEN=$(grep ADMIN_TOKEN .dev.vars | cut -d= -f2); TMP=$(mktemp -d); FAIL=0
 [ -n "$TOKEN" ] || { echo "Thiếu ADMIN_TOKEN trong .dev.vars"; exit 2; }
 npm run build --silent
-for suite in ${SUITES:-e2e hr photo-ui forms forms-ui leave-recruit system system-ui catalog}; do
+for suite in ${SUITES:-e2e hr photo-ui forms forms-ui leave-recruit system system-ui catalog contracts}; do
   rm -rf "$TMP/db"; mkdir -p "$TMP/db"
   npx wrangler d1 migrations apply phi-long-hr-local --local --persist-to "$TMP/db" > /dev/null 2>&1
   npx wrangler dev --local --port $PORT --test-scheduled --persist-to "$TMP/db" > "$TMP/dev.log" 2>&1 &
