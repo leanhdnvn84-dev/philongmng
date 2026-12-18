@@ -26,6 +26,8 @@ node test/photo-ui.mjs <url> <adminToken>      # 5 kiểm thử giao diện tả
 node test/forms.mjs <url> <adminToken>         # 27 kiểm thử Biểu mẫu (Worker chạy với --test-scheduled)
 node test/forms-ui.mjs <url> <adminToken>      # 7 kiểm thử giao diện Biểu mẫu (soạn văn bản, bảng tính, lưu PDF)
 node test/leave-recruit.mjs <url> <adminToken>  # 33 kiểm thử Nghỉ phép + Tuyển dụng (trọn quy trình đến tiếp nhận)
+node test/system.mjs <url> <adminToken>        # 27 kiểm thử Hệ thống (phạm vi dữ liệu, leo quyền, mật khẩu, sao lưu)
+node test/system-ui.mjs <url> <adminToken>     # 5 kiểm thử giao diện vai trò
 bash scripts/test-all.sh                       # chạy MỌI bộ, mỗi bộ trên D1/R2 cục bộ sạch (SUITES="hr forms" để chọn bộ)
 node test/perf.mjs <url> <adminToken>          # đo thời gian với ~9.000 dòng (GHI ĐÈ dữ liệu – chỉ chạy trên bản thử)
 npm run deploy:test                # triển khai bản thử nghiệm (cần CLOUDFLARE_API_TOKEN)
@@ -109,6 +111,34 @@ npm run deploy:test                # triển khai bản thử nghiệm (cần CL
   - Kiểm tra quỹ phép năm, vì chưa có dữ liệu chính sách phép.
   - Trừ chủ nhật và ngày lễ khi tính số ngày nghỉ.
   - Cho nhân viên tự hủy đơn đang chờ duyệt.
+
+## Đợt 5 – Hệ thống (đã xong)
+
+- **Phạm vi dữ liệu theo vai trò** (cột `PHAM_VI_DU_LIEU` trong VAI_TRO, chọn trong form vai trò):
+  - Có 3 mức: **Toàn công ty**, **Phòng ban** (phòng ban của nhân viên gắn với tài khoản), **Bản thân**.
+  - Áp dụng ở mọi chỗ đọc và ghi: danh sách nhân viên, đơn nghỉ, lịch sử, phiếu, ảnh, sổ lao động, văn bản nhân sự, điều chuyển, duyệt đơn và phiếu.
+  - Vai trò gốc giữ cách xem cũ (Người sử dụng là "Bản thân", các vai trò gốc khác là "Toàn công ty").
+  - **Vai trò tự tạo mặc định là "Bản thân"** (SEC-06).
+  - Tài khoản không gắn nhân viên thì không thấy dữ liệu nhân viên nào (SEC-07).
+  - Đổi phạm vi có hiệu lực ngay, không cần đăng nhập lại.
+  - Phân hệ Tuyển dụng giữ quy tắc riêng theo phòng ban.
+- **SEC-13:** người không phải Quản trị không tạo, sửa, reset mật khẩu hay gán vai trò cho tài khoản có mức nhạy cảm cao hơn, phạm vi rộng hơn, hoặc có quyền sửa Hệ thống.
+- **SEC-14/15:** mọi lần đăng nhập sai dùng một thông báo chung. Khi tài khoản bị khóa, Nhật ký thao tác ghi một dòng "CANH_BAO".
+- **SEC-16:** mật khẩu tối thiểu 10 ký tự, có cả chữ và số, không chứa tên đăng nhập, không thuộc danh sách mật khẩu phổ biến.
+- **Sao lưu:**
+  - 02:00 hằng đêm, toàn bộ D1 (trừ phiên đăng nhập) được lưu vào R2 tại `backups/…json.gz`, giữ 30 bản.
+  - Sao lưu ngay: `/admin/backup`. Xem danh sách: `/admin/backups`.
+- **Khôi phục:**
+  ```
+  curl -X POST <url>/admin/restore -H "x-admin-token: <khóa>" \
+    -d '{"key":"backups/…json.gz","confirm":"KHOI PHUC"}'
+  ```
+  - Trước khi khôi phục, hệ thống tự sao lưu trạng thái hiện tại (`…-truoc-khoi-phuc`) và hủy mọi phiên đăng nhập.
+  - Ngoài ra D1 có **Time Travel**, khôi phục về bất kỳ thời điểm nào trong 30 ngày gần nhất (gói trả phí):
+    ```
+    npx wrangler d1 time-travel restore phi-long-hr-test --env test --timestamp=<ISO>
+    ```
+- **Chưa làm:** SEC-17 (tăng số vòng băm mật khẩu). Việc này cần đo tốc độ trên Apps Script thật trước. Trên Cloudflare, mã băm nằm trong D1, không ai đọc được qua Google Sheet.
 
 ## Giới hạn hiện tại (xử lý ở các đợt sau)
 

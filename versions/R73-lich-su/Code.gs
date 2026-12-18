@@ -401,7 +401,7 @@ const ATTENDANCE_SHEET_HEADERS = {
 /** Xác thực nội bộ: lưu mật khẩu dạng text trong MAT_KHAU theo yêu cầu bản nội bộ/test. */
 const AUTH_SHEET_HEADERS = {
   NGUOI_DUNG: ['ID_NGUOI_DUNG', 'TEN_DANG_NHAP', 'TEN_HIEN_THI', 'EMAIL', 'MA_NHAN_VIEN', 'MA_VAI_TRO', 'TRANG_THAI', 'MAT_KHAU', 'MAT_KHAU_CAP_NHAT_LUC', 'BAT_DOI_MAT_KHAU', 'SO_LAN_SAI', 'KHOA_DEN', 'LAN_DANG_NHAP_CUOI', 'NGAY_CAP_NHAT', 'GHI_CHU'],
-  VAI_TRO: ['MA_VAI_TRO', 'TEN_VAI_TRO', 'TRANG_THAI', 'GHI_CHU', 'CAP_BAO_MAT'],
+  VAI_TRO: ['MA_VAI_TRO', 'TEN_VAI_TRO', 'TRANG_THAI', 'GHI_CHU', 'CAP_BAO_MAT', 'PHAM_VI_DU_LIEU'],
   PHAN_QUYEN: ['ID_QUYEN', 'MA_VAI_TRO', 'MA_CHUC_NANG', 'TEN_CHUC_NANG', 'XEM', 'THEM', 'SUA', 'XOA', 'DUYET', 'XUAT_FILE', 'GHI_CHU'],
   NHAT_KY_DANG_NHAP: ['ID_NHAT_KY', 'THOI_GIAN', 'TEN_DANG_NHAP', 'MA_NHAN_VIEN', 'KET_QUA', 'LY_DO', 'THIET_BI'],
   NHAT_KY_HE_THONG: ['ID_NHAT_KY', 'THOI_GIAN', 'TEN_DANG_NHAP', 'MA_NHAN_VIEN', 'CHUC_NANG', 'HANH_DONG', 'KHOA_BAN_GHI', 'DU_LIEU_TRUOC', 'DU_LIEU_SAU', 'GHI_CHU']
@@ -409,7 +409,17 @@ const AUTH_SHEET_HEADERS = {
 
 const AUTH_MAX_FAILED_ATTEMPTS = 5;
 const AUTH_LOCK_MINUTES = 15;
-const AUTH_MIN_PASSWORD_LENGTH = 8;
+const AUTH_MIN_PASSWORD_LENGTH = 10;
+/** Mật khẩu quá phổ biến (so khớp không phân biệt hoa thường, đã bỏ dấu). */
+const AUTH_COMMON_PASSWORDS = ['123456789', '1234567890', 'qwertyuiop', 'password', 'password1', 'matkhau123', 'admin12345', 'abc1234567', '1111111111', '0123456789', 'philong123', 'phi long', 'iloveyou12', 'qwerty123'];
+/** Thông báo chung cho mọi lần đăng nhập không thành công: không để lộ tài khoản có tồn tại hay đang bị khóa. */
+const AUTH_LOGIN_FAILED = 'Tên đăng nhập hoặc mật khẩu không đúng, hoặc tài khoản đang bị khóa tạm thời.';
+/**
+ * Phạm vi dữ liệu của vai trò: Toàn công ty / Phòng ban (phòng ban của nhân viên gắn tài khoản) / Bản thân.
+ * Vai trò gốc giữ nguyên cách xem cũ; vai trò tự tạo mặc định "Bản thân" (an toàn khi chưa cấu hình).
+ */
+const DATA_SCOPES = ['Toàn công ty', 'Phòng ban', 'Bản thân'];
+const AUTH_DEFAULT_SCOPES = { 'ROLE-ADMIN': 'Toàn công ty', 'ROLE-MANAGER': 'Toàn công ty', 'ROLE-IT': 'Toàn công ty', 'ROLE-VIEW': 'Toàn công ty', 'ROLE-USER': 'Bản thân' };
 /** Phiên đăng nhập: hết hạn khi không thao tác 8 giờ hoặc tối đa 7 ngày; mỗi tài khoản giữ tối đa 5 phiên. */
 const AUTH_SESSION_PREFIX = 'PHI_LONG_LOCAL_SESSION_';
 const AUTH_SESSION_IDLE_HOURS = 8;
@@ -491,6 +501,49 @@ function sensitiveLevel_(roleCode, snapshot) {
   var level = parseInt(row.CAP_BAO_MAT, 10);
   if (isNaN(level)) level = AUTH_DEFAULT_LEVELS[String(roleCode).trim().toUpperCase()] || 0;
   return Math.max(0, Math.min(2, level));
+}
+
+/** Phạm vi dữ liệu đã cấu hình của vai trò (ô trống: mặc định theo vai trò gốc, vai trò tự tạo là "Bản thân"). */
+function roleDataScope_(roleCode, snapshot) {
+  var role = key_(roleCode);
+  if (role === 'role-admin') return 'Toàn công ty';
+  var row = snapshot && snapshot.roleByKey ? snapshot.roleByKey[role] : readSheet_(SpreadsheetApp.openById(SPREADSHEET_ID), 'VAI_TRO').rows.find(function (item) { return key_(item.MA_VAI_TRO) === role; });
+  var value = String(row && row.PHAM_VI_DU_LIEU || '').trim();
+  if (DATA_SCOPES.indexOf(value) !== -1) return value;
+  return AUTH_DEFAULT_SCOPES[String(roleCode || '').trim().toUpperCase()] || 'Bản thân';
+}
+
+/** 'all' | 'dept' | 'self' của người đang gọi (lấy từ phiên). */
+function authScope_(auth) {
+  if (authIsAdmin_(auth)) return 'all';
+  var value = plain_(auth && auth.dataScope);
+  return value === 'toan cong ty' ? 'all' : value === 'phong ban' ? 'dept' : 'self';
+}
+
+function scopeRank_(scope) { return { all: 2, dept: 1, self: 0 }[scope] || 0; }
+
+/**
+ * Bộ kiểm tra phạm vi cho một lần gọi: canSee(mã NV) – tài khoản có được xem/thao tác dữ liệu của nhân viên đó.
+ * Tài khoản không gắn nhân viên mà phạm vi không phải Toàn công ty thì không thấy dữ liệu nhân viên nào.
+ */
+function scopeChecker_(ss, auth) {
+  var scope = authScope_(auth), own = key_(auth && auth.employeeCode), dept = key_(auth && auth.deptCode), deptOf = null;
+  var lookup = function (code) {
+    if (!deptOf) { deptOf = {}; readSheet_(ss || SpreadsheetApp.openById(SPREADSHEET_ID), 'DM_NHAN_VIEN').rows.forEach(function (row) { deptOf[key_(row.MA_NHAN_VIEN)] = key_(row.MA_PHONG_BAN); }); }
+    return deptOf[key_(code)] || '';
+  };
+  var one = function (code) {
+    code = key_(code);
+    if (scope === 'all') return true;
+    if (!own || !code) return false;
+    if (code === own) return true;
+    return scope === 'dept' && !!dept && lookup(code) === dept;
+  };
+  return {
+    scope: scope,
+    canSee: function (codes) { var list = String(codes == null ? '' : codes).split(',').map(function (c) { return c.trim(); }).filter(Boolean); return scope === 'all' || list.some(one); },
+    canSeeDept: function (deptCode) { return scope === 'all' || (scope === 'dept' && !!dept && key_(deptCode) === dept); }
+  };
 }
 
 /** Mức bảo mật của người đang gọi: lấy từ phiên (được làm mới 5 phút/lần). */
@@ -617,6 +670,16 @@ function hashLocalPasswords() {
   try { return { success: true, hashed: authMigratePasswords_(ss) }; } finally { lock.releaseLock(); }
 }
 
+/** Kiểm tra độ mạnh mật khẩu do người dùng/quản trị đặt (mật khẩu tạm do hệ thống sinh đã đủ mạnh). */
+function authCheckPassword_(password, username) {
+  password = String(password || '');
+  if (password.length < AUTH_MIN_PASSWORD_LENGTH) throw new Error('Mật khẩu phải có ít nhất ' + AUTH_MIN_PASSWORD_LENGTH + ' ký tự.');
+  if (!/[A-Za-zÀ-ỹ]/.test(password) || !/\d/.test(password)) throw new Error('Mật khẩu phải có cả chữ và số.');
+  var plain = plain_(password), user = plain_(username);
+  if (user.length >= 3 && plain.indexOf(user) !== -1) throw new Error('Mật khẩu không được chứa tên đăng nhập.');
+  if (/^(.)\1+$/.test(plain) || AUTH_COMMON_PASSWORDS.some(function (common) { return plain_(common) === plain; })) throw new Error('Mật khẩu quá dễ đoán, hãy chọn mật khẩu khác.');
+}
+
 function authFlag_(value) {
   return ['1', 'true', 'yes', 'y', 'co', 'x', 'có'].indexOf(key_(value)) !== -1;
 }
@@ -724,6 +787,8 @@ function authContext_(ss, account, snapshot) {
     roleName: authRoleName_(ss, roleCode, snapshot),
     forcePasswordChange: authFlag_(account.BAT_DOI_MAT_KHAU),
     sensitiveLevel: sensitiveLevel_(roleCode, snapshot),
+    dataScope: roleDataScope_(roleCode, snapshot),
+    deptCode: account.MA_NHAN_VIEN ? String((masterRowByCode_(ss, 'DM_NHAN_VIEN', 'MA_NHAN_VIEN', account.MA_NHAN_VIEN) || {}).MA_PHONG_BAN || '').trim() : '',
     menuAccess: {},
     permissions: {},
     menuDenied: []
@@ -791,7 +856,7 @@ function authSession_(token) {
   try { session = JSON.parse(raw); } catch (error) { store.deleteProperty(key); throw new Error(AUTH_SESSION_ENDED); }
   if (authSessionExpired_(session, now)) { store.deleteProperty(key); throw new Error(AUTH_SESSION_ENDED); }
   var version = store.getProperty(AUTH_VERSION_KEY) || '0', changed = false;
-  if (session.authVersion !== version || now - (Date.parse(session.checkedAt || '') || 0) > AUTH_SESSION_CHECK_MINUTES * 60000) {
+  if (session.authVersion !== version || !session.user || session.user.dataScope == null || now - (Date.parse(session.checkedAt || '') || 0) > AUTH_SESSION_CHECK_MINUTES * 60000) {
     // Đọc lại tài khoản: khoá/đổi vai trò/đổi quyền có hiệu lực ngay, không chờ đăng xuất.
     var ss = SpreadsheetApp.openById(SPREADSHEET_ID), snapshot = authSnapshot_(ss), wanted = key_(session.user && session.user.id), found = authAccountRows_(ss, snapshot).find(function (item) {
       return wanted ? key_(item.data.ID_NGUOI_DUNG) === wanted : key_(item.data.TEN_DANG_NHAP) === key_(session.user && session.user.username);
@@ -857,7 +922,7 @@ function authSeedRoles_(ss) {
   var sheet = ensureAuthSheet_(ss, 'VAI_TRO'), existing = readSheet_(ss, 'VAI_TRO').rows;
   AUTH_ROLE_SEEDS.forEach(function (seed) {
     if (existing.some(function (row) { return key_(row.MA_VAI_TRO) === key_(seed[0]); })) return;
-    appendAuthRecord_(sheet, { MA_VAI_TRO: seed[0], TEN_VAI_TRO: seed[1], TRANG_THAI: 'Đang hoạt động', GHI_CHU: '', CAP_BAO_MAT: AUTH_DEFAULT_LEVELS[seed[0]] || 0 });
+    appendAuthRecord_(sheet, { MA_VAI_TRO: seed[0], TEN_VAI_TRO: seed[1], TRANG_THAI: 'Đang hoạt động', GHI_CHU: '', CAP_BAO_MAT: AUTH_DEFAULT_LEVELS[seed[0]] || 0, PHAM_VI_DU_LIEU: AUTH_DEFAULT_SCOPES[seed[0]] || 'Bản thân' });
   });
 }
 
@@ -916,6 +981,7 @@ function authSyncPermissions_(ss) {
     var roleCode = String(role.MA_VAI_TRO || '').trim();
     if (!roleCode) return;
     if (String(role.CAP_BAO_MAT == null ? '' : role.CAP_BAO_MAT).trim() === '' && roleMeta.columns.CAP_BAO_MAT) authWriteField_(roleSheet, roleMeta, role.__row, 'CAP_BAO_MAT', AUTH_DEFAULT_LEVELS[roleCode.toUpperCase()] || 0, '@');
+    if (String(role.PHAM_VI_DU_LIEU || '').trim() === '' && roleMeta.columns.PHAM_VI_DU_LIEU) authWriteField_(roleSheet, roleMeta, role.__row, 'PHAM_VI_DU_LIEU', AUTH_DEFAULT_SCOPES[roleCode.toUpperCase()] || 'Bản thân', '@');
     modules.forEach(function (module) {
       var k = key_(roleCode) + '|' + key_(module.code);
       if (have[k]) return;
@@ -1158,6 +1224,21 @@ function getSystemData(input) {
   };
 }
 
+/**
+ * Người quản lý tài khoản (không phải Quản trị) chỉ được thao tác trên vai trò "không cao hơn" mình:
+ * mức xem dữ liệu nhạy cảm, phạm vi dữ liệu không rộng hơn, và không phải vai trò có quyền sửa Hệ thống.
+ * Chặn việc reset mật khẩu / gán vai trò để dùng quyền cao hơn (leo quyền).
+ */
+function systemGuardRole_(ss, auth, roleCode, snapshot) {
+  if (authIsAdmin_(auth)) return;
+  var name = authRoleName_(ss, roleCode, snapshot);
+  if (key_(roleCode) === 'role-admin') throw new Error('Chỉ Quản trị hệ thống được thao tác với tài khoản có vai trò Quản trị.');
+  if (sensitiveLevel_(roleCode, snapshot) > authLevel_(auth)) throw new Error('Không thể thao tác với vai trò "' + name + '" có mức xem dữ liệu nhạy cảm cao hơn tài khoản của bạn.');
+  var target = plain_(roleDataScope_(roleCode, snapshot)) === 'toan cong ty' ? 'all' : plain_(roleDataScope_(roleCode, snapshot)) === 'phong ban' ? 'dept' : 'self';
+  if (scopeRank_(target) > scopeRank_(authScope_(auth))) throw new Error('Không thể thao tác với vai trò "' + name + '" có phạm vi dữ liệu rộng hơn tài khoản của bạn.');
+  if (authCan_(ss, roleCode, 'HE_THONG', 'SUA', snapshot)) throw new Error('Chỉ Quản trị hệ thống được thao tác với tài khoản có quyền sửa Hệ thống.');
+}
+
 function saveSystemAccount(input) {
   input = input || {};
   var auth = requirePermission_(input._sessionToken, 'HE_THONG', 'THEM');
@@ -1166,7 +1247,7 @@ function saveSystemAccount(input) {
   var password = String(input.MAT_KHAU || ''), roleCode = String(input.MA_VAI_TRO || 'ROLE-VIEW').trim();
   if (!username) throw new Error('Vui lòng nhập tên đăng nhập.');
   if (!employeeCode) throw new Error('Vui lòng chọn nhân viên cho tài khoản (lấy từ DM_NHAN_VIEN).');
-  if (password && password.length < AUTH_MIN_PASSWORD_LENGTH) throw new Error('Mật khẩu phải có ít nhất ' + AUTH_MIN_PASSWORD_LENGTH + ' ký tự.');
+  if (password) authCheckPassword_(password, username);
   if (key_(roleCode) === 'role-admin' && !authIsAdmin_(auth)) throw new Error('Chỉ Quản trị hệ thống được tạo tài khoản có vai trò Quản trị.');
   var ss = SpreadsheetApp.openById(SPREADSHEET_ID), lock = LockService.getScriptLock();
   lock.waitLock(15000);
@@ -1175,6 +1256,7 @@ function saveSystemAccount(input) {
   if (authFindAccount_(ss, username)) throw new Error('Tên đăng nhập hoặc email đã tồn tại.');
   if (email && authFindAccount_(ss, email)) throw new Error('Tên đăng nhập hoặc email đã tồn tại.');
   if (!systemRole_(ss, roleCode)) throw new Error('Vai trò đã chọn không tồn tại.');
+  systemGuardRole_(ss, auth, roleCode);
   var employee = masterRowByCode_(ss, 'DM_NHAN_VIEN', 'MA_NHAN_VIEN', employeeCode);
   systemCheckEmployeeLink_(ss, employee, employeeCode, '', roleCode);
   // Tên hiển thị và email để trống thì lấy từ hồ sơ nhân viên.
@@ -1217,6 +1299,8 @@ function updateSystemAccount(input) {
   var roleChanged = !!roleCode && key_(roleCode) !== key_(found.data.MA_VAI_TRO);
   if (!authIsAdmin_(auth) && (targetAdmin || key_(roleCode) === 'role-admin')) throw new Error('Chỉ Quản trị hệ thống được sửa tài khoản Quản trị hoặc gán vai trò Quản trị.');
   if (self && roleChanged) throw new Error('Không thể tự đổi vai trò của tài khoản đang đăng nhập.');
+  if (!self) systemGuardRole_(ss, auth, found.data.MA_VAI_TRO);
+  if (roleChanged) systemGuardRole_(ss, auth, roleCode);
   if (targetAdmin && ((roleChanged && key_(roleCode) !== 'role-admin') || (status && status !== 'Đang hoạt động')) && !authActiveAdminCount_(ss, found.rowNumber)) throw new Error('Phải còn ít nhất một tài khoản Quản trị đang hoạt động.');
   var email = String(input.EMAIL || '').trim();
   if (email) {
@@ -1229,7 +1313,7 @@ function updateSystemAccount(input) {
   // Chỉ đổi vai trò của tài khoản gắn mã nhân viên cũ đã xóa khỏi danh bạ: không chặn.
   if (linkCode && (codeChanged || (roleChanged && linkEmployee))) systemCheckEmployeeLink_(ss, linkEmployee, linkCode, found.data.ID_NGUOI_DUNG, linkRole);
   var password = String(input.MAT_KHAU || ''), sheet = ensureAuthSheet_(ss, 'NGUOI_DUNG'), meta = headers_(sheet), before = systemSafeAccount_(ss, found.data), now = new Date();
-  if (password && password.length < AUTH_MIN_PASSWORD_LENGTH) throw new Error('Mật khẩu mới phải có ít nhất ' + AUTH_MIN_PASSWORD_LENGTH + ' ký tự.');
+  if (password) authCheckPassword_(password, found.data.TEN_DANG_NHAP);
   [['TEN_HIEN_THI', String(input.TEN_HIEN_THI || '').trim()], ['EMAIL', email], ['MA_NHAN_VIEN', employeeCode], ['MA_VAI_TRO', roleCode], ['TRANG_THAI', status]].forEach(function (pair) {
     if (pair[1] !== '') authWriteField_(sheet, meta, found.rowNumber, pair[0], pair[1], '@');
   });
@@ -1256,6 +1340,7 @@ function resetSystemAccountPassword(input) {
   var found = systemFindAccount_(ss, id);
   if (!found) throw new Error('Không tìm thấy tài khoản.');
   if (key_(found.data.MA_VAI_TRO) === 'role-admin' && !authIsAdmin_(auth)) throw new Error('Chỉ Quản trị hệ thống được reset mật khẩu tài khoản Quản trị.');
+  if (key_(found.data.TEN_DANG_NHAP) !== key_(auth.username)) systemGuardRole_(ss, auth, found.data.MA_VAI_TRO);
   var sheet = ensureAuthSheet_(ss, 'NGUOI_DUNG'), meta = headers_(sheet), now = new Date(), temporaryPassword = authTemporaryPassword_();
   authWriteField_(sheet, meta, found.rowNumber, 'MAT_KHAU', authPasswordHash_(temporaryPassword), '@');
   authWriteField_(sheet, meta, found.rowNumber, 'MAT_KHAU_CAP_NHAT_LUC', now, 'dd/MM/yyyy HH:mm:ss');
@@ -1391,6 +1476,8 @@ function saveSystemRole(input) {
   var auth = requirePermission_(input._sessionToken, 'HE_THONG', 'SUA');
   if (!authIsAdmin_(auth)) throw new Error('Chỉ Quản trị hệ thống được thêm hoặc sửa vai trò.');
   var name = String(input.TEN_VAI_TRO || '').trim(), level = Number(input.CAP_BAO_MAT), status = String(input.TRANG_THAI || 'Đang hoạt động').trim(), note = String(input.GHI_CHU || '').trim();
+  var scope = String(input.PHAM_VI_DU_LIEU || '').trim();
+  if (scope && DATA_SCOPES.indexOf(scope) === -1) throw new Error('Phạm vi dữ liệu không hợp lệ.');
   if (!name) throw new Error('Vui lòng nhập tên vai trò.');
   if ([0, 1, 2].indexOf(level) === -1) throw new Error('Mức bảo mật không hợp lệ.');
   if (['Đang hoạt động', 'Ngừng hoạt động'].indexOf(status) === -1) throw new Error('Trạng thái vai trò không hợp lệ.');
@@ -1404,16 +1491,17 @@ function saveSystemRole(input) {
       if (!code) code = 'ROLE-' + plain_(name).toUpperCase().replace(/[^A-Z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30);
       if (!/^ROLE-[A-Z0-9-]{2,30}$/.test(code)) throw new Error('Mã vai trò phải có dạng ROLE-XXX (chữ không dấu, số, gạch ngang).');
       if (roles.some(function (row) { return key_(row.MA_VAI_TRO) === key_(code); })) throw new Error('Mã vai trò đã tồn tại.');
-      appendAuthRecord_(sheet, { MA_VAI_TRO: code, TEN_VAI_TRO: name, TRANG_THAI: status, GHI_CHU: note, CAP_BAO_MAT: level }, meta);
+      appendAuthRecord_(sheet, { MA_VAI_TRO: code, TEN_VAI_TRO: name, TRANG_THAI: status, GHI_CHU: note, CAP_BAO_MAT: level, PHAM_VI_DU_LIEU: scope || 'Bản thân' }, meta);
     } else {
       var row = roles.find(function (item) { return key_(item.MA_VAI_TRO) === key_(code); });
       if (!row) throw new Error('Không tìm thấy vai trò.');
       if (key_(code) === 'role-admin' && (status !== 'Đang hoạt động' || level !== 2)) throw new Error('Không thể ngừng hoặc hạ mức bảo mật của vai trò Quản trị hệ thống.');
-      [['TEN_VAI_TRO', name], ['TRANG_THAI', status], ['CAP_BAO_MAT', level], ['GHI_CHU', note]].forEach(function (pair) { authWriteField_(sheet, meta, row.__row, pair[0], pair[1], '@'); });
+      if (key_(code) === 'role-admin') scope = 'Toàn công ty';
+      [['TEN_VAI_TRO', name], ['TRANG_THAI', status], ['CAP_BAO_MAT', level], ['GHI_CHU', note]].concat(scope ? [['PHAM_VI_DU_LIEU', scope]] : []).forEach(function (pair) { authWriteField_(sheet, meta, row.__row, pair[0], pair[1], '@'); });
     }
     SpreadsheetApp.flush();
     var sync = authSyncPermissions_(ss), users = authAccountRows_(ss).filter(function (item) { return key_(item.data.MA_VAI_TRO) === key_(code) && authActive_(item.data.TRANG_THAI); }).length;
-    writeSystemLog_(ss, auth, 'HE_THONG', isNew ? 'THEM' : 'SUA', code, null, { TEN_VAI_TRO: name, TRANG_THAI: status, CAP_BAO_MAT: level }, isNew ? 'Thêm vai trò.' : 'Sửa vai trò.');
+    writeSystemLog_(ss, auth, 'HE_THONG', isNew ? 'THEM' : 'SUA', code, null, { TEN_VAI_TRO: name, TRANG_THAI: status, CAP_BAO_MAT: level, PHAM_VI_DU_LIEU: scope || '(giữ nguyên)' }, isNew ? 'Thêm vai trò.' : 'Sửa vai trò.');
     SpreadsheetApp.flush();
     authBumpVersion_();
     return { success: true, code: code, created: isNew, addedPermissions: sync.added, activeUsers: users };
@@ -1433,15 +1521,15 @@ function loginLocal(input) {
     // Các sheet xác thực phải được khởi tạo trước bằng setupLocalAuth().
     // Login chỉ đọc một snapshot thay vì kiểm tra/đọc lại từng sheet nhiều lần.
     var authData = authSnapshot_(ss), found = authFindAccount_(ss, username, authData);
-    if (!found) { writeLoginLog_(ss, username, '', 'Thất bại', 'Không tồn tại tài khoản', device); throw new Error('Tên đăng nhập hoặc mật khẩu không đúng.'); }
+    if (!found) { writeLoginLog_(ss, username, '', 'Thất bại', 'Không tồn tại tài khoản', device); throw new Error(AUTH_LOGIN_FAILED); }
     var account = found.data, sheet = ss.getSheetByName('NGUOI_DUNG'), meta = authData.accountMeta || headers_(sheet), now = new Date(), lockedUntil = authDate_(account.KHOA_DEN);
     if (lockedUntil && lockedUntil.getTime() > now.getTime()) {
       writeLoginLog_(ss, username, account.MA_NHAN_VIEN, 'Thất bại', 'Tài khoản đang bị khóa tạm thời', device);
-      throw new Error('Tài khoản đang bị khóa tạm thời. Vui lòng thử lại sau.');
+      throw new Error(AUTH_LOGIN_FAILED);
     }
     if (!authActive_(account.TRANG_THAI)) {
       writeLoginLog_(ss, username, account.MA_NHAN_VIEN, 'Thất bại', 'Tài khoản đã bị khóa hoặc ngừng hoạt động', device);
-      throw new Error('Tài khoản đã bị khóa hoặc ngừng hoạt động.');
+      throw new Error(AUTH_LOGIN_FAILED);
     }
     var valid = authPasswordMatches_(account.MAT_KHAU, password), failed = Number(account.SO_LAN_SAI || 0);
     if (!valid) {
@@ -1449,7 +1537,9 @@ function loginLocal(input) {
       authWriteField_(sheet, meta, found.rowNumber, 'SO_LAN_SAI', failed, '@');
       if (failed >= AUTH_MAX_FAILED_ATTEMPTS) authWriteField_(sheet, meta, found.rowNumber, 'KHOA_DEN', new Date(now.getTime() + AUTH_LOCK_MINUTES * 60000), 'dd/MM/yyyy HH:mm');
       writeLoginLog_(ss, username, account.MA_NHAN_VIEN, 'Thất bại', failed >= AUTH_MAX_FAILED_ATTEMPTS ? 'Vượt số lần nhập sai; khóa tạm thời' : 'Mật khẩu không đúng', device);
-      throw new Error(failed >= AUTH_MAX_FAILED_ATTEMPTS ? 'Nhập sai quá số lần cho phép. Tài khoản đã bị khóa tạm thời.' : 'Tên đăng nhập hoặc mật khẩu không đúng.');
+      // Cảnh báo cho Quản trị trong Nhật ký thao tác khi một tài khoản bị khóa (có thể đang bị dò mật khẩu).
+      if (failed === AUTH_MAX_FAILED_ATTEMPTS) writeSystemLog_(ss, { username: 'Hệ thống', employeeCode: '' }, 'HE_THONG', 'CANH_BAO', account.ID_NGUOI_DUNG || username, null, { TEN_DANG_NHAP: account.TEN_DANG_NHAP, THIET_BI: device }, 'Tài khoản bị khóa ' + AUTH_LOCK_MINUTES + ' phút do nhập sai mật khẩu ' + failed + ' lần liên tiếp.');
+      throw new Error(AUTH_LOGIN_FAILED);
     }
     authWriteField_(sheet, meta, found.rowNumber, 'SO_LAN_SAI', 0, '@');
     authWriteField_(sheet, meta, found.rowNumber, 'KHOA_DEN', '');
@@ -1490,7 +1580,7 @@ function logoutLocal(token) {
 function changeLocalPassword(input) {
   input = input || {};
   var user = requireAuth_(input._sessionToken), current = String(input.currentPassword || ''), next = String(input.newPassword || '');
-  if (next.length < AUTH_MIN_PASSWORD_LENGTH) throw new Error('Mật khẩu mới phải có ít nhất ' + AUTH_MIN_PASSWORD_LENGTH + ' ký tự.');
+  authCheckPassword_(next, user.username);
   if (!current || !next) throw new Error('Vui lòng nhập đầy đủ mật khẩu hiện tại và mật khẩu mới.');
   if (current === next) throw new Error('Mật khẩu mới phải khác mật khẩu hiện tại.');
   var ss = SpreadsheetApp.openById(SPREADSHEET_ID), found = authFindAccount_(ss, user.username);
@@ -1964,8 +2054,8 @@ function saveFormRequest(input) {
   var template = formTemplateById_(ss, input.ID_BIEU_MAU);
   if (!template) throw new Error('Biểu mẫu đã chọn không tồn tại trong DM_BIEU_MAU.');
   var employeeCode = String(input.MA_NHAN_VIEN || '').trim(), employee = null;
-  // Người sử dụng chỉ lập phiếu cho chính mình (hoặc phiếu không gắn nhân viên).
-  if (employeeCode && key_(auth.roleCode) === 'role-user' && key_(employeeCode) !== key_(auth.employeeCode)) throw new Error('Tài khoản chỉ được lập phiếu cho chính mình.');
+  // Chỉ lập phiếu cho nhân viên trong phạm vi dữ liệu của mình (hoặc phiếu không gắn nhân viên).
+  if (employeeCode && !scopeChecker_(ss, auth).canSee(employeeCode)) throw new Error(authScope_(auth) === 'self' ? 'Tài khoản chỉ được lập phiếu cho chính mình.' : 'Nhân viên này ngoài phạm vi dữ liệu của tài khoản.');
   if (employeeCode) {
     employee = masterRowByCode_(ss, 'DM_NHAN_VIEN', 'MA_NHAN_VIEN', employeeCode);
     if (!employee) throw new Error('Không tìm thấy nhân viên liên quan.');
@@ -2026,11 +2116,11 @@ function columnLetter_(column) {
   return text;
 }
 
-/** Người sử dụng thấy phiếu của chính mình: phiếu đứng tên mình hoặc do mình lập. */
-function formRowVisible_(auth, row) {
-  if (!row || key_(auth.roleCode) !== 'role-user') return true;
+/** Phiếu xem được: Toàn công ty – mọi phiếu; còn lại – phiếu mình lập hoặc đứng tên nhân viên trong phạm vi. */
+function formRowVisible_(auth, row, check) {
+  if (!row || authScope_(auth) === 'all') return true;
   if (key_(row.NGUOI_TAO) && key_(row.NGUOI_TAO) === key_(auth.username)) return true;
-  return !!auth.employeeCode && key_(row.MA_NHAN_VIEN) === key_(auth.employeeCode);
+  return !!String(row.MA_NHAN_VIEN || '').trim() && (check || scopeChecker_(null, auth)).canSee(row.MA_NHAN_VIEN);
 }
 
 /** Người lập phiếu (hoặc Quản trị) mới được thao tác trên phiếu: hủy, trình, lưu PDF. */
@@ -2141,7 +2231,7 @@ function getEmployeePhotoData(input) {
     // Chỉ trả ảnh đang là ảnh đại diện của một nhân viên mà tài khoản được xem (không đọc tệp Drive bất kỳ theo mã).
     if (!authCanSheet_(auth, 'DM_NHAN_VIEN')) return '';
     var owner = readSheet_(SpreadsheetApp.openById(SPREADSHEET_ID), 'DM_NHAN_VIEN').rows.find(function (row) { return driveFileIdSafe_(row.ANH_DAI_DIEN) === id; });
-    if (!owner || (key_(auth.roleCode) === 'role-user' && key_(owner.MA_NHAN_VIEN) !== key_(auth.employeeCode))) return '';
+    if (!owner || !scopeChecker_(null, auth).canSee(owner.MA_NHAN_VIEN)) return '';
     var file = DriveApp.getFileById(id), mimeType = String(file.getMimeType() || '');
     if (!/^image\//i.test(mimeType)) return '';
     var blob = file.getSize() > 1500000 ? file.getThumbnail() : file.getBlob();
@@ -2171,6 +2261,7 @@ function updateFormRequestStatus(input) {
   // Trình/hủy: chỉ người lập (hoặc Quản trị). Duyệt/từ chối: không tự duyệt phiếu của mình (trừ Quản trị).
   if (rule.action === 'THEM' && !formIsOwner_(auth, found.data)) throw new Error('Chỉ người lập phiếu được ' + rule.label.toLowerCase() + '.');
   if (rule.action === 'DUYET' && !authIsAdmin_(auth) && formIsOwner_(auth, found.data)) throw new Error('Không được tự duyệt phiếu do mình lập.');
+  if (rule.action === 'DUYET' && !formRowVisible_(auth, found.data)) throw new Error('Phiếu ngoài phạm vi dữ liệu của tài khoản.');
   var current = String(found.data.TRANG_THAI || 'Nháp').trim() || 'Nháp';
   if (rule.from.map(key_).indexOf(key_(current)) === -1) throw new Error('Phiếu đang ở trạng thái "' + current + '", không thể chuyển sang "' + status + '".');
   var sheet = found.sheet, meta = found.meta, rowNumber = found.rowNumber, before = found.data, now = new Date();
@@ -2209,7 +2300,7 @@ function saveFormPdf(input) {
   if (pdfData && pdfData.length > 40000000) throw new Error('Tệp PDF quá lớn để lưu.');
   if (!pdfData && (!html || html.length > 2000000)) throw new Error('Nội dung in không hợp lệ hoặc quá lớn.');
   var ss = SpreadsheetApp.openById(SPREADSHEET_ID), found = formRequestFind_(ss, id), row = found.data;
-  if (!formIsOwner_(auth, row) && !authCan_(ss, auth.roleCode, 'BIEU_MAU', 'DUYET')) throw new Error('Chỉ người lập phiếu hoặc người có quyền duyệt được lưu PDF cho phiếu này.');
+  if (!formIsOwner_(auth, row) && !(authCan_(ss, auth.roleCode, 'BIEU_MAU', 'DUYET') && formRowVisible_(auth, row))) throw new Error('Chỉ người lập phiếu hoặc người có quyền duyệt được lưu PDF cho phiếu này.');
   // Phiếu dùng cho cá nhân từng tài khoản, không qua duyệt: lưu PDF được ngay, trừ phiếu đã hủy.
   if (key_(row.TRANG_THAI) === key_('Đã hủy')) throw new Error('Phiếu đã hủy, không lưu PDF.');
   var template = formTemplateById_(ss, row.ID_BIEU_MAU) || {}, folder = formDriveFolder_(template.PHAN_HE || FORM_TEMPLATE_MODULES[row.ID_BIEU_MAU]);
@@ -2297,8 +2388,8 @@ function saveLeaveRequest(input) {
   var leaveType = String(input.LOAI_NGHI || '').trim();
   var halfDay = String(input.BUOI_NGHI || 'Cả ngày').trim();
   if (!employeeCode) throw new Error('Vui lòng chọn nhân viên.');
-  // Người sử dụng chỉ gửi đơn nghỉ cho chính mình.
-  if (key_(auth.roleCode) === 'role-user' && key_(employeeCode) !== key_(auth.employeeCode)) throw new Error('Tài khoản chỉ được gửi đơn nghỉ cho chính mình.');
+  // Chỉ gửi đơn nghỉ cho nhân viên trong phạm vi dữ liệu (phạm vi Bản thân: chính mình).
+  if (!scopeChecker_(null, auth).canSee(employeeCode)) throw new Error(authScope_(auth) === 'self' ? 'Tài khoản chỉ được gửi đơn nghỉ cho chính mình.' : 'Nhân viên này ngoài phạm vi dữ liệu của tài khoản.');
   if (!leaveType) throw new Error('Vui lòng chọn loại nghỉ.');
   if (LEAVE_TYPES.indexOf(leaveType) === -1) throw new Error('Loại nghỉ không hợp lệ.');
   if (LEAVE_HALF_DAYS.indexOf(halfDay) === -1) throw new Error('Buổi nghỉ không hợp lệ.');
@@ -2358,6 +2449,7 @@ function updateLeaveRequestStatus(input) {
   var rowNumber = index + 2, actor = auth.username || auth.email || 'Hệ thống', before = objectFromRow_(meta, values[index]);
   // Chỉ xử lý đơn đang chờ duyệt (khớp các nút trên giao diện); đơn đã duyệt/từ chối/hủy không đổi lại được.
   if (plain_(before.TRANG_THAI) !== 'cho duyet') throw new Error('Đơn nghỉ đang ở trạng thái "' + (before.TRANG_THAI || 'chưa có') + '", không thể chuyển sang "' + status + '".');
+  if (!scopeChecker_(ss, auth).canSee(before.MA_NHAN_VIEN)) throw new Error('Đơn nghỉ của nhân viên ngoài phạm vi dữ liệu của tài khoản.');
   // Không tự duyệt đơn của mình (trừ Quản trị hệ thống).
   if (!authIsAdmin_(auth) && ((auth.employeeCode && key_(before.MA_NHAN_VIEN) === key_(auth.employeeCode)) || key_(before.NGUOI_TAO) === key_(auth.username))) throw new Error('Không được tự xử lý đơn nghỉ của mình hoặc do mình gửi.');
   sheet.getRange(rowNumber, meta.columns.TRANG_THAI).setValue(status);
@@ -2443,6 +2535,7 @@ function saveTransferProposal(input) {
   var values = employeeSheet.getDataRange().getDisplayValues();
   var row = values.slice(1).map(function (r, i) { return { row: r, number: i + 2 }; }).filter(function (item) { return key_(item.row[employeeMeta.columns.MA_NHAN_VIEN - 1]) === key_(code); })[0];
   if (!row) throw new Error('Không tìm thấy nhân viên.');
+  if (!scopeChecker_(ss, auth).canSee(code)) throw new Error('Nhân viên này ngoài phạm vi dữ liệu của tài khoản.');
   var before = objectFromRow_(employeeMeta, row.row), sheet = ensureWorkHistorySheet_(ss), meta = headers_(sheet), now = new Date();
   var record = { ID_LICH_SU:'LS_'+Utilities.getUuid(), MA_NHAN_VIEN:before.MA_NHAN_VIEN, HO_VA_TEN:before.HO_VA_TEN, NGAY_HIEU_LUC:(String(input.NGAY_HIEU_LUC||'').trim()?parseAttendanceDate_(input.NGAY_HIEU_LUC,'Ngày hiệu lực'):now), LOAI_BIEN_DONG:'Đề xuất điều chuyển', MA_PHONG_BAN_CU:before.MA_PHONG_BAN||'', MA_BO_PHAN_CU:before.MA_BO_PHAN||'', MA_NHOM_CU:before.MA_NHOM||'', MA_CHUC_VU_CU:before.MA_CHUC_VU||'', MA_PHONG_BAN_MOI:input.MA_PHONG_BAN||'', MA_BO_PHAN_MOI:input.MA_BO_PHAN||'', MA_NHOM_MOI:before.MA_NHOM||'', MA_CHUC_VU_MOI:input.MA_CHUC_VU||'', SO_QUYET_DINH:recruitText_(input.SO_QUYET_DINH,100), GHI_CHU:recruitText_(input.GHI_CHU_LICH_SU,1000), NGUOI_TAO:auth.username||auth.email||'Hệ thống', NGAY_TAO:now, TRANG_THAI:'Chờ duyệt' };
   sheet.getRange(Math.max(2,sheet.getLastRow()+1),1,1,meta.headers.length).setValues([meta.headers.map(function(h){return h ? (record[h]||'') : '';})]);
@@ -2569,12 +2662,15 @@ function getAppData(input) {
     if (Array.isArray(data.DM_NHAN_VIEN.headers)) data.DM_NHAN_VIEN.headers = data.DM_NHAN_VIEN.headers.filter(function (header) { return !isFieldInList_(header, hidden); });
     delete data.DM_NHAN_VIEN.meta;
   }
-  if (key_(auth.roleCode) === 'role-user' && auth.employeeCode) {
+  // Lọc theo phạm vi dữ liệu của vai trò (Toàn công ty / Phòng ban / Bản thân). Tuyển dụng có bộ lọc riêng ở trên.
+  var scopeCheck = authScope_(auth) === 'all' ? null : scopeChecker_(null, auth);
+  if (scopeCheck) {
     Object.keys(data).forEach(function (name) {
-      if (!data[name] || !Array.isArray(data[name].rows)) return;
+      if (!data[name] || !Array.isArray(data[name].rows) || /^TUYEN_DUNG_/.test(name)) return;
       data[name].rows = data[name].rows.filter(function (row) {
-        if (name === 'PHIEU_BIEU_MAU') return formRowVisible_(auth, row);
-        return !Object.prototype.hasOwnProperty.call(row, 'MA_NHAN_VIEN') || key_(row.MA_NHAN_VIEN) === key_(auth.employeeCode);
+        if (name === 'PHIEU_BIEU_MAU') return formRowVisible_(auth, row, scopeCheck);
+        if (name === 'DM_NHAN_VIEN') return scopeCheck.canSee(row.MA_NHAN_VIEN) || scopeCheck.canSeeDept(row.MA_PHONG_BAN);
+        return !Object.prototype.hasOwnProperty.call(row, 'MA_NHAN_VIEN') || scopeCheck.canSee(row.MA_NHAN_VIEN);
       });
     });
   }
@@ -2675,8 +2771,9 @@ function getEmployeeByKey(code, sessionToken) {
   var auth = requirePermission_(sessionToken, 'NHAN_SU', 'XEM');
   var rows = readSheet_(SpreadsheetApp.openById(SPREADSHEET_ID), 'DM_NHAN_VIEN').rows;
   var wanted = key_(code);
-  // Người sử dụng chỉ xem được hồ sơ của chính mình (cùng quy tắc với getAppData).
-  if (key_(auth.roleCode) === 'role-user' && (!auth.employeeCode || (wanted !== key_(auth.employeeCode) && !rows.some(function (row) { return key_(row.ID_NHAN_VIEN) === wanted && key_(row.MA_NHAN_VIEN) === key_(auth.employeeCode); })))) throw new Error('Không có quyền xem nhân viên này.');
+  // Chỉ xem hồ sơ trong phạm vi dữ liệu (cùng quy tắc với getAppData).
+  var target = rows.find(function (row) { return key_(row.MA_NHAN_VIEN) === wanted || key_(row.ID_NHAN_VIEN) === wanted; });
+  if (target && !scopeChecker_(null, auth).canSee(target.MA_NHAN_VIEN)) throw new Error('Không có quyền xem nhân viên này.');
   var found = rows.find(function (row) {
     return key_(row.MA_NHAN_VIEN) === wanted || key_(row.ID_NHAN_VIEN) === wanted;
   }) || null;
@@ -2731,6 +2828,10 @@ function issueHrDocuments(input) {
   if (!type) throw new Error('Loại văn bản không hợp lệ.');
   var docs = Array.isArray(input.docs) ? input.docs.slice(0, 200) : [];
   if (!docs.length) throw new Error('Chưa có văn bản nào để in.');
+  var scopeCheck = scopeChecker_(null, auth), outside = [];
+  docs.forEach(function (doc) { (doc && doc.codes || []).forEach(function (code) { if (String(code || '').trim() && !scopeCheck.canSee(code)) outside.push(code); }); });
+  [input.termination && input.termination.code].concat((input.salaries || []).map(function (item) { return item && item.code; })).forEach(function (code) { if (code && !scopeCheck.canSee(code)) outside.push(code); });
+  if (outside.length) throw new Error('Nhân viên ngoài phạm vi dữ liệu của tài khoản: ' + outside.slice(0, 5).join(', ') + '.');
   if (input.kind === 'raise' && authLevel_(auth) < 2) throw new Error('Quyết định nâng lương cần quyền xem lương (mức 2).');
   var signDate = parseAttendanceDate_(input.signDate, 'Ngày ký'), year = signDate.getFullYear();
   var effective = input.effectiveDate ? parseAttendanceDate_(input.effectiveDate, 'Ngày hiệu lực') : '';
@@ -2898,9 +2999,16 @@ function writeEmployee_(input, editing, skipSalaryHistory) {
       rowNumber = matches[0];
       var currentRange = sheet.getRange(rowNumber, 1, 1, meta.headers.length);
       before = objectFromRow_(meta, currentRange.getDisplayValues()[0]);
+      // Phạm vi dữ liệu: chỉ sửa hồ sơ trong phạm vi; phạm vi Phòng ban không chuyển nhân viên sang phòng khác.
+      var scopeCheck = scopeChecker_(ss, auth);
+      if (!scopeCheck.canSee(before.MA_NHAN_VIEN)) throw new Error('Nhân viên này ngoài phạm vi dữ liệu của tài khoản.');
+      if (input.MA_PHONG_BAN && !scopeCheck.canSeeDept(input.MA_PHONG_BAN) && key_(input.MA_PHONG_BAN) !== key_(before.MA_PHONG_BAN) && authScope_(auth) !== 'all') throw new Error('Không chuyển được nhân viên sang phòng ban ngoài phạm vi dữ liệu của tài khoản.');
       rowValues = currentRange.getValues()[0];
       currentFormulas = currentRange.getFormulas()[0];
     } else {
+      // Thêm mới: phạm vi Phòng ban chỉ thêm vào phòng của mình; phạm vi Bản thân không thêm hồ sơ người khác.
+      if (authScope_(auth) === 'self') throw new Error('Tài khoản có phạm vi dữ liệu "Bản thân" không thêm được hồ sơ nhân viên.');
+      if (authScope_(auth) === 'dept' && !scopeChecker_(ss, auth).canSeeDept(input.MA_PHONG_BAN)) throw new Error('Chỉ thêm được nhân viên vào phòng ban của mình.');
       var max = displayCodes.reduce(function (current, item) {
         var match = String(item).match(/^NV(\d+)$/i);
         return match ? Math.max(current, Number(match[1])) : current;
@@ -3006,8 +3114,9 @@ function getLaborRegister(input) {
   input=input||{};
   var auth=requirePermission_(input._sessionToken,'NHAN_SU','XEM'),ss=SpreadsheetApp.openById(SPREADSHEET_ID),code=String(input.code||'').trim(),level=authLevel_(auth);
   var supplements=readSheet_(ss,'DM_NHAN_VIEN').rows;
-  if(key_(auth.roleCode)==='role-user'&&(!auth.employeeCode||(code&&key_(code)!==key_(auth.employeeCode))))throw new Error('Không có quyền xem nhân viên này.');
-  if(!code)return {supplements:supplements.filter(function(r){return key_(auth.roleCode)!=='role-user'||!auth.employeeCode||key_(r.MA_NHAN_VIEN)===key_(auth.employeeCode);}).map(function(r){return {MA_NHAN_VIEN:r.MA_NHAN_VIEN,TRINH_DO_CHUYEN_MON:r.TRINH_DO_CHUYEN_MON||'',BAC_KY_NANG_NGHE:r.BAC_KY_NANG_NGHE||''};})};
+  var scopeCheck=scopeChecker_(ss,auth);
+  if(code&&!scopeCheck.canSee(code))throw new Error('Không có quyền xem nhân viên này.');
+  if(!code)return {supplements:supplements.filter(function(r){return scopeCheck.canSee(r.MA_NHAN_VIEN);}).map(function(r){return {MA_NHAN_VIEN:r.MA_NHAN_VIEN,TRINH_DO_CHUYEN_MON:r.TRINH_DO_CHUYEN_MON||'',BAC_KY_NANG_NGHE:r.BAC_KY_NANG_NGHE||''};})};
   var person=supplements.find(function(r){return key_(r.MA_NHAN_VIEN)===key_(code);});
   if(!person)throw new Error('Không tìm thấy nhân viên.');
   var events=[],historyAllowed=authCanSheet_(auth,'LICH_SU_CONG_VIEC'),docsAllowed=authCanSheet_(auth,'PHIEU_BIEU_MAU');
@@ -3029,7 +3138,7 @@ function getLaborRegister(input) {
 }
 function saveLaborRegister(input) {
   input=input||{};var auth=requirePermission_(input._sessionToken,'NHAN_SU','SUA'),code=String(input.code||'').trim();
-  if(key_(auth.roleCode)==='role-user'&&(!auth.employeeCode||key_(code)!==key_(auth.employeeCode)))throw new Error('Không có quyền sửa nhân viên này.');
+  if(!scopeChecker_(null,auth).canSee(code))throw new Error('Không có quyền sửa nhân viên này.');
   var lock=LockService.getScriptLock();lock.waitLock(15000);
   try{var ss=SpreadsheetApp.openById(SPREADSHEET_ID),sheet=ss.getSheetByName('DM_NHAN_VIEN');if(!sheet)throw new Error('Không tìm thấy DM_NHAN_VIEN.');
     ensureColumns_(sheet,LABOR_EMPLOYEE_FIELDS);var meta=headers_(sheet),values=sheet.getLastRow()>1?sheet.getRange(2,1,sheet.getLastRow()-1,meta.headers.length).getDisplayValues():[],matches=values.map(function(r,i){return key_(r[meta.columns.MA_NHAN_VIEN-1])===key_(code)?i+2:0;}).filter(Boolean);

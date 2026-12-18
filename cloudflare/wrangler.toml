@@ -23,8 +23,8 @@ binding = "FILES"
 bucket_name = "phi-long-hr-test-files"
 
 [env.test.triggers]
-# 01:00 UTC = 08:00 giờ Việt Nam: nhắc hạn biểu mẫu; ngày 1 hằng tháng: lưu trữ nhật ký.
-crons = ["0 1 * * *", "30 1 1 * *"]
+# 01:00 UTC = 08:00 giờ Việt Nam: nhắc hạn biểu mẫu; ngày 1 hằng tháng: lưu trữ nhật ký; 19:00 UTC = 02:00 VN: sao lưu.
+crons = ["0 1 * * *", "30 1 1 * *", "0 19 * * *"]
 
 # Chạy thử trên máy (wrangler dev --local) dùng cấu hình mặc định bên dưới.
 [[d1_databases]]

@@ -67,6 +67,9 @@ async function admin(request, env, action) {
   if (action === 'import') return json(await importSheets(env, body));
   if (action === 'migrate-photos') return json(await migratePhotos(env, body));
   if (action === 'put-files') return json(await putFiles(env, body));
+  if (action === 'backup') return json({ ok: await backup(env, 'thu-cong') });
+  if (action === 'backups') return json({ ok: await listBackups(env) });
+  if (action === 'restore') return json(await restore(env, body));
   if (action === 'relink-forms') return json(await relinkForms(env));
   if (action === 'outbox') return json({ ok: (await env.DB.prepare('SELECT id, created, recipients, subject, status FROM mail_outbox ORDER BY id DESC LIMIT 50').all()).results });
   if (action === 'export') { const s = await loadSnapshot(env.DB); return json({ ok: { sheets: s.sheets.map(x => ({ name: x.name, headers: x.headers, rows: x.rows.map(r => r.vals) })) } }); }
@@ -118,6 +121,51 @@ async function migratePhotos(env, body) {
     } catch (error) { report.failed.push(who + ': ' + (error && error.message || error)); }
   }
   return { ok: report };
+}
+
+// ---------------- Sao lưu / khôi phục ----------------
+// Sao lưu toàn bộ dữ liệu D1 (trừ phiên đăng nhập) thành JSON nén gzip trên R2: backups/<thời điểm>-<loại>.json.gz.
+// Giữ BACKUP_KEEP bản mới nhất. Nội dung tệp (ảnh, PDF) đã nằm trên R2 nên không chép lại.
+const BACKUP_TABLES = { sheets: 'name, headers, ver', rows: 'id, sheet, pos, ver, data', props: 'k, v', folders: 'id, name, parent', files: 'id, name, mime, size, folder, created', file_migrations: 'drive_id, file_id, kind, created', mail_outbox: 'id, created, recipients, subject, body, status' };
+const BACKUP_KEEP = 30, SESSION_PREFIX = 'PHI_LONG_LOCAL_SESSION_';
+async function gzip(text) { return new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer(); }
+async function gunzip(buf) { return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).text(); }
+async function backup(env, kind) {
+  const data = { version: 1, created: new Date().toISOString(), tables: {} };
+  for (const [table, cols] of Object.entries(BACKUP_TABLES)) {
+    let rows = (await env.DB.prepare('SELECT ' + cols + ' FROM ' + table).all()).results;
+    if (table === 'props') rows = rows.filter(r => !String(r.k).startsWith(SESSION_PREFIX));
+    data.tables[table] = rows;
+  }
+  const stamp = new Date(Date.now() + 7 * 3600000).toISOString().replace(/[:T]/g, '-').slice(0, 19);
+  const key = 'backups/' + stamp + '-' + kind + '.json.gz', body = await gzip(JSON.stringify(data));
+  await env.FILES.put(key, body, { httpMetadata: { contentType: 'application/gzip' }, customMetadata: { rows: String(data.tables.rows.length) } });
+  const list = await listBackups(env);
+  for (const old of list.slice(BACKUP_KEEP)) await env.FILES.delete(old.key);
+  return { key, size: body.byteLength, rows: data.tables.rows.length };
+}
+async function listBackups(env) {
+  const out = []; let cursor;
+  do { const page = await env.FILES.list({ prefix: 'backups/', cursor }); page.objects.forEach(o => out.push({ key: o.key, size: o.size, uploaded: o.uploaded })); cursor = page.truncated ? page.cursor : undefined; } while (cursor);
+  return out.sort((a, b) => (a.key < b.key ? 1 : -1));
+}
+/** Khôi phục từ một bản sao lưu: tự sao lưu trạng thái hiện tại trước, thay toàn bộ dữ liệu, xóa mọi phiên đăng nhập. */
+async function restore(env, body) {
+  if (body.confirm !== 'KHOI PHUC') return { err: 'Cần gửi confirm: "KHOI PHUC" để xác nhận thay toàn bộ dữ liệu.' };
+  const obj = await env.FILES.get(String(body.key || ''));
+  if (!obj || !String(body.key).startsWith('backups/')) return { err: 'Không tìm thấy bản sao lưu.' };
+  const data = JSON.parse(await gunzip(await obj.arrayBuffer()));
+  if (!data || data.version !== 1 || !data.tables) return { err: 'Tệp sao lưu không hợp lệ.' };
+  const before = await backup(env, 'truoc-khoi-phuc'), db = env.DB, st = [];
+  for (const table of Object.keys(BACKUP_TABLES)) st.push(db.prepare('DELETE FROM ' + table));
+  for (const [table, cols] of Object.entries(BACKUP_TABLES)) {
+    const names = cols.split(', ');
+    for (const row of data.tables[table] || []) st.push(db.prepare('INSERT INTO ' + table + '(' + cols + ') VALUES (' + names.map(() => '?').join(', ') + ')').bind(...names.map(n => row[n] === undefined ? null : row[n])));
+  }
+  // Một lô D1 là một giao dịch; dữ liệu lớn chia lô – bản "truoc-khoi-phuc" dùng để quay lại nếu bị gián đoạn.
+  for (let i = 0; i < st.length; i += 500) await db.batch(st.slice(i, i + 500));
+  await db.prepare("INSERT INTO props(k, v) VALUES ('PHI_LONG_AUTH_VERSION', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(String(Date.now())).run();
+  return { ok: { restored: body.key, rows: (data.tables.rows || []).length, safetyBackup: before.key } };
 }
 
 /** Nhận tệp Drive cũ (base64) do exportFormFiles() xuất: lưu R2 + bảng files; bỏ qua tệp đã chuyển. */
@@ -218,6 +266,7 @@ export default {
     return staticAsset(request, path);
   },
   async scheduled(event, env, ctx) {
+    if (event.cron === '0 19 * * *') { ctx.waitUntil(backup(env, 'hang-ngay').catch(error => console.error('backup', error))); return; }
     const fn = event.cron === '30 1 1 * *' ? 'archiveSystemLogs' : 'remindFormExpiry';
     ctx.waitUntil(runFunction(env, app, fn, [{ triggerUid: 'cron:' + event.cron }]).catch(error => console.error(fn, error)));
   }
