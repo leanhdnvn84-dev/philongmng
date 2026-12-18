@@ -1688,6 +1688,69 @@ function uploadEmployeePhoto(input) {
 }
 
 /** Bắt buộc mã liên kết phải tồn tại trong danh mục nguồn. */
+/**
+ * Danh mục dùng chung: thêm hoặc sửa một dòng (không xóa; ngừng dùng thì đặt "Ngừng hoạt động").
+ * Mã không đổi sau khi tạo vì hồ sơ nhân viên tham chiếu theo mã.
+ */
+const CATALOG_DEFS = {
+  DM_PHONG_BAN: { id: 'ID_PHONG_BAN', prefix: 'PB', code: 'MA_PHONG_BAN', name: 'TEN_PHONG_BAN', fields: ['NGUOI_PHU_TRACH', 'GHI_CHU'] },
+  DM_BO_PHAN: { id: 'ID_BO_PHAN', prefix: 'BP', code: 'MA_BO_PHAN', name: 'TEN_BO_PHAN', fields: ['MA_PHONG_BAN', 'GHI_CHU'], refs: { MA_PHONG_BAN: ['DM_PHONG_BAN', 'MA_PHONG_BAN', 'phòng ban'] } },
+  DM_NHOM: { id: 'ID_NHOM', prefix: 'NH', code: 'MA_NHOM', name: 'TEN_NHOM', fields: ['MA_BO_PHAN', 'GHI_CHU'], refs: { MA_BO_PHAN: ['DM_BO_PHAN', 'MA_BO_PHAN', 'bộ phận'] } },
+  DM_CHUC_VU: { id: 'ID_CHUC_VU', prefix: 'CV', code: 'MA_CHUC_VU', name: 'TEN_CHUC_VU', fields: ['CAP_BAC', 'NHOM_CHUC_VU', 'GHI_CHU'] },
+  DM_CHI_NHANH: { id: 'ID_CHI_NHANH', prefix: 'CN', code: 'MA_CHI_NHANH', name: 'TEN_CHI_NHANH', fields: ['GHI_CHU'] },
+  DM_DIA_DIEM: { id: 'ID_DIA_DIEM', prefix: 'DD', code: 'MA_DIA_DIEM', name: 'TEN_DIA_DIEM', fields: ['MA_CHI_NHANH', 'DIA_CHI', 'GHI_CHU'], refs: { MA_CHI_NHANH: ['DM_CHI_NHANH', 'MA_CHI_NHANH', 'chi nhánh'] } },
+  DM_LOAI_HOP_DONG: { id: 'ID_LOAI_HOP_DONG', prefix: 'LHD', code: 'MA_LOAI_HOP_DONG', name: 'TEN_LOAI_HOP_DONG', fields: ['THOI_HAN_MAC_DINH_THANG', 'GHI_CHU'], numbers: ['THOI_HAN_MAC_DINH_THANG'] },
+  DM_CHINH_SACH_PHEP: { id: 'ID_CHINH_SACH_PHEP', prefix: 'CSP', code: 'MA_CHINH_SACH_PHEP', name: 'TEN_CHINH_SACH_PHEP', fields: ['SO_NGAY_PHEP_NAM', 'DOI_TUONG_AP_DUNG', 'GHI_CHU'], numbers: ['SO_NGAY_PHEP_NAM'] }
+};
+const CATALOG_STATUSES = ['Hoạt động', 'Ngừng hoạt động'];
+
+function saveCatalogItem(input) {
+  input = input || {};
+  var def = CATALOG_DEFS[String(input.sheet || '')];
+  if (!def) throw new Error('Danh mục không hợp lệ.');
+  var isNew = !!input.isNew, data = input.data || {};
+  var auth = requirePermission_(input._sessionToken, 'DANH_MUC', isNew ? 'THEM' : 'SUA');
+  var code = String(data[def.code] || '').trim(), name = String(data[def.name] || '').trim(), status = String(data.TRANG_THAI || 'Hoạt động').trim();
+  if (!name) throw new Error('Vui lòng nhập tên.');
+  if (name.length > 120) throw new Error('Tên quá dài (tối đa 120 ký tự).');
+  if (CATALOG_STATUSES.indexOf(status) === -1) throw new Error('Trạng thái không hợp lệ.');
+  if (isNew && !/^[A-Za-z0-9_.-]{2,40}$/.test(code)) throw new Error('Mã chỉ gồm chữ không dấu, số, dấu gạch (2–40 ký tự).');
+  var record = {}, ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+  def.fields.forEach(function (field) {
+    var value = String(data[field] == null ? '' : data[field]).trim();
+    if (value.length > 500) throw new Error('Nội dung quá dài.');
+    if ((def.numbers || []).indexOf(field) !== -1 && value && !/^\d{1,3}(\.\d)?$/.test(value)) throw new Error('Số không hợp lệ.');
+    if (def.refs && def.refs[field] && value) requireMasterCode_(ss, def.refs[field][0], def.refs[field][1], value, def.refs[field][2]);
+    record[field] = value;
+  });
+  record[def.name] = name; record.TRANG_THAI = status; record.NGAY_CAP_NHAT = Utilities.formatDate(new Date(), Session.getScriptTimeZone() || 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy');
+  var lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    var sheet = ss.getSheetByName(input.sheet);
+    if (!sheet) throw new Error('Chưa có bảng ' + input.sheet + '.');
+    var meta = headers_(sheet), table = readSheet_(ss, input.sheet), before = null;
+    if (!meta.columns[def.code] || !meta.columns[def.name]) throw new Error(input.sheet + ' thiếu cột mã hoặc tên.');
+    var existing = table.rows.find(function (row) { return key_(row[def.code]) === key_(code); });
+    if (isNew) {
+      if (existing) throw new Error('Mã ' + code + ' đã tồn tại.');
+      if (table.rows.some(function (row) { return key_(row[def.name]) === key_(name); })) throw new Error('Tên "' + name + '" đã có trong danh mục.');
+      record[def.code] = code; record[def.id] = def.prefix + '-' + Utilities.getUuid().slice(0, 8).toUpperCase();
+      appendFormRecord_(sheet, meta, record);
+    } else {
+      if (!existing) throw new Error('Không tìm thấy mục cần sửa.');
+      if (table.rows.some(function (row) { return row !== existing && key_(row[def.name]) === key_(name); })) throw new Error('Tên "' + name + '" đã có trong danh mục.');
+      before = {}; Object.keys(record).forEach(function (field) { before[field] = existing[field]; });
+      Object.keys(record).forEach(function (field) { authWriteField_(sheet, meta, existing.__row, field, sheetText_(record[field]), '@'); });
+    }
+    SpreadsheetApp.flush();
+    writeSystemLog_(ss, auth, 'DANH_MUC', isNew ? 'THEM' : 'SUA', input.sheet + ':' + code, before, record, isNew ? 'Thêm danh mục.' : 'Sửa danh mục.');
+  } finally {
+    lock.releaseLock();
+  }
+  return { ok: true, sheet: input.sheet, code: code };
+}
+
 function requireMasterCode_(ss, sheetName, codeHeader, value, label) {
   var code = String(value == null ? '' : value).trim();
   if (!code) throw new Error('Vui lòng chọn ' + label + ' từ danh mục.');
