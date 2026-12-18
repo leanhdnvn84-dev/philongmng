@@ -27,8 +27,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   // nhóm Hệ thống (gồm cả danh mục dùng chung) chỉ hiện trên menu cho Super Admin
   const groups: NavGroup[] = NAV
-    .filter((g) => g.group !== 'Hệ thống' || auth.superAdmin)
-    .map((g) => ({ group: g.group, items: g.items.filter((i) => i.module === '*' || can(auth, i.module, 'view')).map(({ label, href }) => ({ label, href })) }))
+    .filter((g) => g.parent !== 'Hệ thống' || auth.superAdmin)
+    .map((g) => ({ group: g.group, parent: g.parent, items: g.items.filter((i) => i.module === '*' || can(auth, i.module, 'view')).map(({ label, href }) => ({ label, href })) }))
     .filter((g) => g.items.length)
 
   return (

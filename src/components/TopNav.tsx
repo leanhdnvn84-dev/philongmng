@@ -20,10 +20,10 @@ import Logo from '@/components/Logo'
 import ChatPanel from '@/components/ChatPanel'
 import { useDockSide, useSideThu } from '@/lib/dock'
 
-export interface NavGroup { group: string; items: { label: string; href: string }[] }
+export interface NavGroup { group: string; parent?: string; items: { label: string; href: string }[] }
 
 const ICONS: Record<string, string> = {
-  'Công việc': '🗂️', 'Bảo trì': '🔧', 'Đề xuất': '📝', 'Thiết bị & kho': '📦', 'Cho thuê': '🏠', 'Hệ thống': '🔒',
+  'Công việc': '🗂️', 'Bảo trì': '🔧', 'Đề xuất': '📝', 'Thiết bị & kho': '📦', 'Cho thuê': '🏠', 'Quản trị': '🔒', 'Danh mục': '📁',
 }
 
 // icon + one-line hint for each menu entry (shown in the dropdown cards)

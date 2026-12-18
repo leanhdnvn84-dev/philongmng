@@ -925,7 +925,8 @@ export const RESOURCES: Resource[] = [
 export const getResource = (key: string) => RESOURCES.find((r) => r.key === key)
 
 export interface NavItem { label: string; href: string; resource?: string; module: string }
-export const NAV: { group: string; items: NavItem[] }[] = [
+// parent: nhóm cha trên sidebar (Hệ thống gồm hai mục con Quản trị và Danh mục)
+export const NAV: { group: string; parent?: string; items: NavItem[] }[] = [
   { group: 'Công việc', items: [
     { label: 'Công việc', href: '/cong_viec', resource: 'cong_viec', module: 'CONG_VIEC' },
     { label: 'Công việc hằng ngày', href: '/cong_viec_hang_ngay', resource: 'cong_viec_hang_ngay', module: 'CVHN' },
@@ -959,7 +960,7 @@ export const NAV: { group: string; items: NavItem[] }[] = [
     { label: 'Khách hàng tiềm năng', href: '/khach_hang_tiem_nang', resource: 'khach_hang_tiem_nang', module: 'KHACH_HANG_TIEM_NANG' },
     { label: 'Tiền điện', href: '/tien_dien', resource: 'tien_dien', module: 'TIEN_DIEN' },
   ] },
-  { group: 'Hệ thống', items: [
+  { group: 'Quản trị', parent: 'Hệ thống', items: [
     { label: 'Người dùng', href: '/users', resource: 'users', module: 'NGUOI_SU_DUNG' },
     { label: 'Vai trò & phân quyền', href: '/vai-tro-phan-quyen', module: 'PHAN_QUYEN' },
     { label: 'Lịch sử đăng nhập', href: '/lich_su_dang_nhap', resource: 'lich_su_dang_nhap', module: 'NGUOI_SU_DUNG' },
@@ -969,7 +970,9 @@ export const NAV: { group: string; items: NavItem[] }[] = [
     { label: 'Bảo trì dữ liệu & sao lưu', href: '/kiem-tra-du-lieu', module: 'NGUOI_SU_DUNG' },
     { label: 'Thùng rác', href: '/thung-rac', module: 'NGUOI_SU_DUNG' },
     { label: 'Cài đặt hệ thống', href: '/cai-dat-he-thong', module: 'NGUOI_SU_DUNG' },
-    // danh mục dùng chung (gộp vào Hệ thống: menu chỉ hiện cho Super Admin, quyền mở trang vẫn theo phân quyền)
+  ] },
+  // danh mục dùng chung: menu chỉ hiện cho Super Admin, quyền mở trang vẫn theo phân quyền
+  { group: 'Danh mục', parent: 'Hệ thống', items: [
     { label: 'Đội PCCC', href: '/nhan_vien?doi_pccc=true', resource: 'nhan_vien', module: 'DANH_MUC' },
     { label: 'Danh bạ nhân viên', href: '/nhan_vien', resource: 'nhan_vien', module: 'DANH_MUC' },
     { label: 'Danh bạ nhà thầu', href: '/nha_thau', resource: 'nha_thau', module: 'DANH_MUC' },
