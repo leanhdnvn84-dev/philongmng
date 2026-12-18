@@ -23,7 +23,7 @@ import { useDockSide, useSideThu } from '@/lib/dock'
 export interface NavGroup { group: string; parent?: string; items: { label: string; href: string }[] }
 
 const ICONS: Record<string, string> = {
-  'Công việc': '🗂️', 'Bảo trì': '🔧', 'Đề xuất': '📝', 'Thiết bị & kho': '📦', 'Cho thuê': '🏠', 'Quản trị': '🔒', 'Danh mục': '📁',
+  'Công việc': '🗂️', 'Bảo trì': '🔧', 'Đề xuất': '📝', 'Thiết bị & kho': '📦', 'Cho thuê': '🏠', 'Vận hành': '⚙️', 'Quản trị': '🔒', 'Danh mục': '📁',
 }
 
 // icon + one-line hint for each menu entry (shown in the dropdown cards)

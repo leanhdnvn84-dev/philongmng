@@ -960,6 +960,12 @@ export const NAV: { group: string; parent?: string; items: NavItem[] }[] = [
     { label: 'Khách hàng tiềm năng', href: '/khach_hang_tiem_nang', resource: 'khach_hang_tiem_nang', module: 'KHACH_HANG_TIEM_NANG' },
     { label: 'Tiền điện', href: '/tien_dien', resource: 'tien_dien', module: 'TIEN_DIEN' },
   ] },
+  // vận hành tòa nhà hằng ngày: hiện cho mọi người có quyền
+  { group: 'Vận hành', items: [
+    { label: 'Chi tiết vận hành', href: '/chi_tiet_van_hanh', resource: 'chi_tiet_van_hanh', module: 'DANH_MUC' },
+    { label: 'Đội PCCC', href: '/nhan_vien?doi_pccc=true', resource: 'nhan_vien', module: 'DANH_MUC' },
+    { label: 'Danh mục vị trí', href: '/khu_vuc', resource: 'khu_vuc', module: 'DANH_MUC' },
+  ] },
   { group: 'Quản trị', parent: 'Hệ thống', items: [
     { label: 'Người dùng', href: '/users', resource: 'users', module: 'NGUOI_SU_DUNG' },
     { label: 'Vai trò & phân quyền', href: '/vai-tro-phan-quyen', module: 'PHAN_QUYEN' },
@@ -973,14 +979,11 @@ export const NAV: { group: string; parent?: string; items: NavItem[] }[] = [
   ] },
   // danh mục dùng chung: menu chỉ hiện cho Super Admin, quyền mở trang vẫn theo phân quyền
   { group: 'Danh mục', parent: 'Hệ thống', items: [
-    { label: 'Đội PCCC', href: '/nhan_vien?doi_pccc=true', resource: 'nhan_vien', module: 'DANH_MUC' },
     { label: 'Danh bạ nhân viên', href: '/nhan_vien', resource: 'nhan_vien', module: 'DANH_MUC' },
     { label: 'Danh bạ nhà thầu', href: '/nha_thau', resource: 'nha_thau', module: 'DANH_MUC' },
     { label: 'Danh bạ nhà cung cấp', href: '/nha_cung_cap', resource: 'nha_cung_cap', module: 'DANH_MUC' },
     { label: 'Tòa nhà', href: '/toa_nha', resource: 'toa_nha', module: 'DANH_MUC' },
-    { label: 'Danh mục vị trí', href: '/khu_vuc', resource: 'khu_vuc', module: 'DANH_MUC' },
     { label: 'Chu kỳ bảo trì', href: '/hang_muc_bao_tri', resource: 'hang_muc_bao_tri', module: 'DANH_MUC' },
-    { label: 'Chi tiết vận hành', href: '/chi_tiet_van_hanh', resource: 'chi_tiet_van_hanh', module: 'DANH_MUC' },
   ] },
 ]
 
