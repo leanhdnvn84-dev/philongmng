@@ -118,7 +118,12 @@ async function migratePhotos(env, body) {
       ]);
       if (!r[1].meta.changes) throw new Error('Hồ sơ vừa được sửa, chạy lại để chuyển ảnh này.');
       report.moved++;
-    } catch (error) { report.failed.push(who + ': ' + (error && error.message || error)); report.failedIds.push(m[1]); }
+    } catch (error) {
+      const msg = String(error && error.message || error);
+      report.failed.push(who + ': ' + msg);
+      // Ảnh chưa chia sẻ (Drive trả trang HTML) thì lần sau thử lại; lỗi khác mới bỏ qua hẳn.
+      if (!/text\/html/.test(msg)) report.failedIds.push(m[1]);
+    }
   }
   return { ok: report };
 }
@@ -135,8 +140,10 @@ async function runJobs(env) {
       // Ảnh lỗi ở lượt trước được bỏ qua ở lượt sau (không chặn các ảnh khác); danh sách lỗi cộng dồn trong kết quả.
       const prev = JSON.parse((await db.prepare("SELECT v FROM props WHERE k = 'JOB_MIGRATE_PHOTOS_KET_QUA'").first() || {}).v || '{"moved":0,"failed":[],"failedIds":[]}');
       const r = await migratePhotos(env, { limit: 50, skip: prev.failedIds || [] });
-      const done = !r.err && r.ok.remaining === 0;
-      await save('JOB_MIGRATE_PHOTOS_KET_QUA', JSON.stringify({ at: new Date().toISOString(), moved: prev.moved + (r.ok ? r.ok.moved : 0), failed: (prev.failed || []).concat(r.ok ? r.ok.failed : [r.err]).slice(0, 300), failedIds: (prev.failedIds || []).concat(r.ok ? r.ok.failedIds : []), remaining: r.ok ? r.ok.remaining : null, done }));
+      // Xong khi không còn ảnh chờ và không còn ảnh chưa chia sẻ (loại lỗi được thử lại); "failed" là lỗi của lượt này.
+      const retry = r.ok ? r.ok.failed.length - r.ok.failedIds.length : 0;
+      const done = !r.err && r.ok.remaining === 0 && retry === 0;
+      await save('JOB_MIGRATE_PHOTOS_KET_QUA', JSON.stringify({ at: new Date().toISOString(), moved: prev.moved + (r.ok ? r.ok.moved : 0), failed: (r.ok ? r.ok.failed : [r.err]).slice(0, 300), retry, failedIds: (prev.failedIds || []).concat(r.ok ? r.ok.failedIds : []), remaining: r.ok ? r.ok.remaining : null, done }));
       if (done) await save('JOB_MIGRATE_PHOTOS', 'xong');
     }
     if (f.k === 'JOB_RELINK_FORMS') { const r = await relinkForms(env); await save('JOB_RELINK_FORMS_KET_QUA', JSON.stringify(Object.assign({ at: new Date().toISOString() }, r.ok || r))); await save('JOB_RELINK_FORMS', 'xong'); }

@@ -7,7 +7,7 @@ Ngày lập: 18/12/2026. Các quyết định ở mục 7 đã được chốt t
 - Sheet: giữ ở chế độ chỉ đọc làm lưu trữ.
 - Dữ liệu: chuyển bằng hàm `exportAllData()`.
 
-**Tiến độ:** Đợt 0–1, Đợt 2 (Nhân sự), Đợt 3 (Biểu mẫu) Đợt 4 (Nghỉ phép + Tuyển dụng) và Đợt 5 (Hệ thống: phạm vi dữ liệu, sao lưu) đã xong. Còn Đợt 6: chuyển dữ liệu thật, chạy song song, chuyển chính thức. Bản thử nghiệm chạy tại https://philong-hr.leanhdnvn84.workers.dev với dữ liệu mẫu; chi tiết trong `cloudflare/README.md`.
+**Tiến độ:** Đợt 0–1, Đợt 2 (Nhân sự), Đợt 3 (Biểu mẫu) Đợt 4 (Nghỉ phép + Tuyển dụng) và Đợt 5 (Hệ thống: phạm vi dữ liệu, sao lưu) đã xong. Đợt 6: dữ liệu thật đã chuyển và **đã chuyển chính thức ngày 18/12/2026**: https://hcns.philong.cloud chạy bản Cloudflare (bỏ qua giai đoạn chạy song song theo quyết định của chủ hệ thống). Google Sheets chỉ còn để lưu trữ. Chi tiết và cách quay lại trong `cloudflare/README.md`.
 
 **Điều chỉnh so với bản nháp:** ở Đợt 1, máy chủ **không viết lại** mà chạy nguyên bản Code.gs qua lớp tương thích Apps Script (`cloudflare/src/runtime.js`). Dữ liệu D1 lưu theo đúng mô hình sheet. Nhờ vậy:
 - giao diện và nghiệp vụ giống hệt bản cũ;

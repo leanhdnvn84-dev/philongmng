@@ -37,7 +37,7 @@ npm run deploy:test                # triển khai bản thử nghiệm (cần CL
 
 | Thành phần | Giá trị |
 |---|---|
-| Worker | `philong-hr` (trước là `phi-long-hr-test`), URL https://philong-hr.leanhdnvn84.workers.dev |
+| Worker | `philong-hr` (trước là `phi-long-hr-test`). Tên miền chính thức **https://hcns.philong.cloud** (từ 18/12/2026, chuyển từ Worker `hcns` cũ; Worker `hcns` vẫn giữ để quay lại). Địa chỉ phụ https://philong-hr.leanhdnvn84.workers.dev |
 | D1 | `phi-long-hr-test` (vùng APAC) |
 | R2 | `phi-long-hr-test-files` |
 | Lịch chạy | 08:00 hằng ngày (giờ VN): nhắc hạn biểu mẫu; ngày 1 hằng tháng: lưu trữ nhật ký |
@@ -157,3 +157,16 @@ Script Properties của Apps Script không xuất được qua Excel. Chỉ cầ
 - Ảnh nhân viên cũ là mã Google Drive: vẫn hiển thị (tải thẳng từ Drive) cho tới khi chạy `migrate-photos`. Thiệp sinh nhật dùng chữ viết tắt thay ảnh cho tới lúc đó.
 - Lưu PDF chỉ nhận PDF do trình duyệt tạo. Nhánh HTML→PDF của bản cũ báo lỗi rõ ràng.
 - Các lỗi phân quyền trong báo cáo rà soát vẫn còn, vì Code.gs chưa đổi. Chúng được sửa trong Code.gs ở các đợt tương ứng, và áp dụng cho cả hai nền tảng.
+
+## Quay lại bản cũ (rollback tên miền)
+
+Gắn `hcns.philong.cloud` trở lại Worker `hcns` cũ (bản Apps Script):
+
+```
+curl -X PUT -H "Authorization: Bearer <token>" -H "content-type: application/json" \
+  https://api.cloudflare.com/client/v4/accounts/<account>/workers/domains \
+  -d '{"hostname":"hcns.philong.cloud","service":"hcns","environment":"production","zone_id":"28df031047b2b3ca670603197d2c768b","override_existing_origin":true}'
+```
+
+Đồng thời bỏ dòng `routes` trong `[env.test]` của `wrangler.toml`, nếu không lần triển khai sau sẽ gắn lại tên miền.
+Dữ liệu nhập trên Cloudflare sau khi chuyển sẽ KHÔNG có trong Google Sheets.

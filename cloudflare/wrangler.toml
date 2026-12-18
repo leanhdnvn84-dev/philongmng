@@ -12,6 +12,8 @@ enabled = true
 name = "philong-hr"
 workers_dev = true
 preview_urls = false
+# Tên miền chính thức (chuyển từ Worker "hcns" cũ ngày 18/12/2026). Worker "hcns" vẫn còn để quay lại nếu cần.
+routes = [{ pattern = "hcns.philong.cloud", custom_domain = true }]
 
 [[env.test.d1_databases]]
 binding = "DB"
