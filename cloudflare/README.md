@@ -45,6 +45,17 @@ npm run deploy:test                # triển khai bản thử nghiệm (cần CL
 
 Đổi khóa quản trị: `npx wrangler secret put ADMIN_TOKEN --env test`. Ai có quyền Cloudflare của tài khoản đều đổi được.
 
+## Chuyển dữ liệu thật – cách đã dùng (18/12/2026, qua kết nối Google Drive)
+
+Hàm Apps Script báo "lỗi không xác định" của Google, nên dữ liệu được lấy trực tiếp như sau:
+1. Tải bảng tính QL_HC_NS dạng Excel qua kết nối Drive.
+2. Chạy `python3 -I scripts/xlsx2json.py QL_HC_NS.xlsx du-lieu.json`. Công cụ đổi sang giá trị hiển thị giống `getDisplayValues`, xử lý các định dạng `dd/MM/yyyy`, `mm-dd-yy`, `d/m`, `#,##0`…
+3. Kiểm tra trên Worker cục bộ: nhập bằng `scripts/import.mjs`, mở đủ 34 màn hình, không lỗi.
+4. Nạp lên D1 thử nghiệm bằng SQL (`wrangler d1 execute --remote`). Tải PDF lên R2 bằng `wrangler r2 object put --remote`.
+5. Ảnh và liên kết phiếu: bật cờ `JOB_MIGRATE_PHOTOS=1` và `JOB_RELINK_FORMS=1` trong bảng `props`. Lịch 10 phút của Worker tự xử lý và ghi kết quả vào `<cờ>_KET_QUA`. Ảnh lỗi được bỏ qua ở các lượt sau.
+
+Script Properties của Apps Script không xuất được qua Excel. Chỉ cần đặt `PHI_LONG_PERM_V2=1` để không chạy lại bước đổi quyền một lần; các khóa còn lại tự tạo lại.
+
 ## Chuyển dữ liệu thật (khi bắt đầu chạy song song)
 
 1. Trong trình soạn thảo Apps Script, dán bản `Code.gs` mới, chọn hàm **`exportAllData`** và bấm **Run**. Tệp JSON được tạo trong Drive của chủ dự án; nhật ký thực thi ghi đường dẫn.

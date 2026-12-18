@@ -96,11 +96,11 @@ async function migratePhotos(env, body) {
   }
   const rows = (await db.prepare("SELECT id, ver, data FROM rows WHERE sheet = 'DM_NHAN_VIEN'").all()).results;
   const limit = Math.max(1, Math.min(100, Number(body.limit) || 25)), tpl = env.DRIVE_PHOTO_URL || 'https://drive.google.com/thumbnail?id={id}&sz=w800';
-  const report = { moved: 0, failed: [], remaining: 0 };
+  const report = { moved: 0, failed: [], failedIds: [], remaining: 0 }, skip = new Set(Array.isArray(body.skip) ? body.skip : []);
   for (const row of rows) {
     const vals = JSON.parse(row.data), raw = String(vals[col] || '').trim();
     const m = raw.match(/(?:\/d\/|[?&]id=)([A-Za-z0-9_-]{15,})/) || raw.match(/^([A-Za-z0-9_-]{15,})$/);
-    if (!m || /^f_[0-9a-f]{32}$/.test(m[1])) continue;
+    if (!m || /^f_[0-9a-f]{32}$/.test(m[1]) || skip.has(m[1])) continue;
     if (report.moved + report.failed.length >= limit) { report.remaining++; continue; }
     const who = vals[codeCol] || ('dòng ' + row.id);
     try {
@@ -118,9 +118,29 @@ async function migratePhotos(env, body) {
       ]);
       if (!r[1].meta.changes) throw new Error('Hồ sơ vừa được sửa, chạy lại để chuyển ảnh này.');
       report.moved++;
-    } catch (error) { report.failed.push(who + ': ' + (error && error.message || error)); }
+    } catch (error) { report.failed.push(who + ': ' + (error && error.message || error)); report.failedIds.push(m[1]); }
   }
   return { ok: report };
+}
+
+// ---------------- Việc chạy nền (bật bằng cờ trong bảng props) ----------------
+// Dùng khi chuyển dữ liệu mà không gọi được /admin trực tiếp: đặt cờ bằng SQL (wrangler d1 execute), lịch 10 phút tự xử lý
+// và ghi kết quả vào props <cờ>_KET_QUA.  JOB_MIGRATE_PHOTOS=1: chuyển ảnh Drive → R2;  JOB_RELINK_FORMS=1: sửa liên kết phiếu.
+async function runJobs(env) {
+  const db = env.DB, flags = (await db.prepare("SELECT k, v FROM props WHERE k IN ('JOB_MIGRATE_PHOTOS', 'JOB_RELINK_FORMS')").all()).results;
+  const save = (k, v) => db.prepare('INSERT INTO props(k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v').bind(k, v).run();
+  for (const f of flags) {
+    if (f.v !== '1') continue;
+    if (f.k === 'JOB_MIGRATE_PHOTOS') {
+      // Ảnh lỗi ở lượt trước được bỏ qua ở lượt sau (không chặn các ảnh khác); danh sách lỗi cộng dồn trong kết quả.
+      const prev = JSON.parse((await db.prepare("SELECT v FROM props WHERE k = 'JOB_MIGRATE_PHOTOS_KET_QUA'").first() || {}).v || '{"moved":0,"failed":[],"failedIds":[]}');
+      const r = await migratePhotos(env, { limit: 50, skip: prev.failedIds || [] });
+      const done = !r.err && r.ok.remaining === 0;
+      await save('JOB_MIGRATE_PHOTOS_KET_QUA', JSON.stringify({ at: new Date().toISOString(), moved: prev.moved + (r.ok ? r.ok.moved : 0), failed: (prev.failed || []).concat(r.ok ? r.ok.failed : [r.err]).slice(0, 300), failedIds: (prev.failedIds || []).concat(r.ok ? r.ok.failedIds : []), remaining: r.ok ? r.ok.remaining : null, done }));
+      if (done) await save('JOB_MIGRATE_PHOTOS', 'xong');
+    }
+    if (f.k === 'JOB_RELINK_FORMS') { const r = await relinkForms(env); await save('JOB_RELINK_FORMS_KET_QUA', JSON.stringify(Object.assign({ at: new Date().toISOString() }, r.ok || r))); await save('JOB_RELINK_FORMS', 'xong'); }
+  }
 }
 
 // ---------------- Sao lưu / khôi phục ----------------
@@ -267,6 +287,7 @@ export default {
   },
   async scheduled(event, env, ctx) {
     if (event.cron === '0 19 * * *') { ctx.waitUntil(backup(env, 'hang-ngay').catch(error => console.error('backup', error))); return; }
+    if (event.cron === '*/10 * * * *') { ctx.waitUntil(runJobs(env).catch(error => console.error('jobs', error))); return; }
     const fn = event.cron === '30 1 1 * *' ? 'archiveSystemLogs' : 'remindFormExpiry';
     ctx.waitUntil(runFunction(env, app, fn, [{ triggerUid: 'cron:' + event.cron }]).catch(error => console.error(fn, error)));
   }
