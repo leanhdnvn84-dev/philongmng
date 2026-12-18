@@ -1,7 +1,7 @@
 'use client'
 import { useTieuDe } from '@/lib/tieuDe'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Building2, DoorOpen, Handshake, CalendarClock, Pencil, Plus, RotateCw, UserRound, History, X, Loader2, Search, Trash2 } from 'lucide-react'
+import { Building2, DoorOpen, Handshake, CalendarClock, Pencil, Plus, RotateCw, UserRound, History, X, Loader2, Search, Trash2, MoreHorizontal, ChevronDown, ChevronRight, Layers } from 'lucide-react'
 import Portal from '@/components/Portal'
 import Attachments from '@/components/Attachments'
 import { useConfirm } from '@/components/ConfirmDialog'
@@ -31,7 +31,10 @@ export default function RentalPage() {
   const [loading, setLoading] = useState(true)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const [fBuilding, setFBuilding] = useState(''), [fState, setFState] = useState(''), [q, setQ] = useState('')
-  const [sel, setSel] = useState<{ floor: string; lease: string | null } | null>(null)
+  // menu thao tác của một dòng (nút ⋯ hoặc bấm vào dòng)
+  const [menu, setMenu] = useState<{ floor: Floor; lease: Lease | null; x: number; y: number } | null>(null)
+  const [moTrong, setMoTrong] = useState<Set<string>>(new Set()) // dải tầng trống đã mở ra
+  const [moToa, setMoToa] = useState<Record<string, boolean>>({}) // tòa đã bấm mở/thu (mặc định: tòa toàn tầng trống thì thu)
   const [modal, setModal] = useState<Modal>(null)
   const [form, setForm] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
@@ -79,8 +82,6 @@ export default function RentalPage() {
       .sort((a, b) => (a.id === '__none' ? 1 : b.id === '__none' ? -1 : natural(a.name, b.name)))
   }, [d, active, fBuilding, fState, q, stateOf, tenantOf, buildingOf, today])
 
-  const selFloor = d?.floors.find((f) => f.id === sel?.floor) ?? null
-  const selLease = active.find((l) => l.id === sel?.lease) ?? (selFloor && active.filter((l) => l.id_tang === selFloor.id).length === 1 ? active.find((l) => l.id_tang === selFloor.id)! : null)
   const open = (m: Modal, init: Record<string, string> = {}) => { setForm(init); setModal(m) }
   const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setForm((s) => ({ ...s, [k]: e.target.value }))
 
@@ -106,6 +107,42 @@ export default function RentalPage() {
   const floorInit = (f: Floor | null) => ({ id_toa_nha: f?.id_toa_nha ?? (fBuilding && fBuilding !== '__none' ? fBuilding : d?.buildings[0]?.id ?? ''), ten_tang: f?.ten_tang ?? '', ma_tang_khu_vuc: f?.ma_tang_khu_vuc ?? '', dien_tich: f?.dien_tich == null ? '' : String(f.dien_tich), trang_thai_su_dung: f ? stateOf(f) : 'Trống', bao_gia: f?.bao_gia ?? '', ghi_chu: f?.ghi_chu ?? '' })
 
   const p = d?.perms
+  const choThue = (f: Floor) => open({ kind: 'thue', floor: f }, { id_khach_thue: '', ngay_bat_dau: today, dien_tich: f.dien_tich == null ? '' : String(f.dien_tich), gia_thue: f.bao_gia ?? '' })
+  // các lệnh dành đúng cho một tầng / một lượt thuê
+  const lenh = (f: Floor, l: Lease | null) => {
+    const t = l ? tenantOf.get(l.id_khach_thue) : null, st = stateOf(f)
+    return [
+      p?.lease && st !== 'Không cho thuê' && { k: 'thue', label: active.some((x) => x.id_tang === f.id) ? 'Cho thuê thêm' : 'Cho thuê', Icon: Handshake, c: 'text-green-700', run: () => choThue(f) },
+      p?.lease && l && { k: 'gia_han', label: 'Gia hạn', Icon: CalendarClock, c: 'text-blue-700', run: () => open({ kind: 'gia_han', lease: l }, { ngay_ket_thuc: l.ngay_ket_thuc ?? '' }) },
+      p?.lease && l && { k: 'sua_thue', label: 'Sửa thuê', Icon: Pencil, c: 'text-orange-600', run: () => open({ kind: 'sua_thue', lease: l }, leaseInit(l)) },
+      p?.lease && l && { k: 'tra', label: 'Trả mặt bằng', Icon: DoorOpen, c: 'text-[#c4121f]', run: () => open({ kind: 'tra', lease: l }, { ngay_tra: today }) },
+      t && { k: 'khach', label: 'Hồ sơ khách', Icon: UserRound, c: 'text-teal-700', run: () => open({ kind: 'khach', tenant: t }, tenantInit(t)) },
+      p?.floor && { k: 'tang', label: 'Sửa tầng', Icon: Building2, c: 'text-violet-700', run: () => open({ kind: 'tang', floor: f }, floorInit(f)) },
+      { k: 'lich_su', label: 'Lịch sử tầng', Icon: History, c: 'text-slate-600', run: () => open({ kind: 'lich_su', floor: f }) },
+    ].filter(Boolean) as { k: string; label: string; Icon: typeof History; c: string; run: () => void }[]
+  }
+  const moMenu = (e: React.MouseEvent, f: Floor, l: Lease | null) => { e.stopPropagation(); const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); setMenu({ floor: f, lease: l, x: e.detail === 0 || (e.currentTarget as HTMLElement).tagName === 'BUTTON' ? r.right : e.clientX, y: e.detail === 0 || (e.currentTarget as HTMLElement).tagName === 'BUTTON' ? r.bottom : e.clientY }) }
+  useEffect(() => { if (!menu) return; const c = () => setMenu(null); const k = (e: KeyboardEvent) => e.key === 'Escape' && setMenu(null); window.addEventListener('scroll', c, true); window.addEventListener('resize', c); window.addEventListener('keydown', k); return () => { window.removeEventListener('scroll', c, true); window.removeEventListener('resize', c); window.removeEventListener('keydown', k) } }, [menu])
+
+  // số liệu từng tòa (không theo bộ lọc) cho cột trái
+  const toaStats = useMemo(() => {
+    const m = new Map<string, { total: number; rented: number; empty: number }>()
+    for (const f of d?.floors ?? []) { const k = f.id_toa_nha ?? '__none', st = stateOf(f), v = m.get(k) ?? { total: 0, rented: 0, empty: 0 }; v.total++; if (st === ACTIVE) v.rented++; if (st === 'Trống') v.empty++; m.set(k, v) }
+    return m
+  }, [d, stateOf])
+  const toaList = useMemo(() => [...(d?.buildings ?? []).map((b) => ({ id: b.id, name: b.ten_toa_nha, address: b.dia_chi_toa_nha ?? '' })), ...(toaStats.has('__none') ? [{ id: '__none', name: 'Chưa gắn tòa nhà', address: '' }] : [])].sort((a, b) => (a.id === '__none' ? 1 : b.id === '__none' ? -1 : natural(a.name, b.name))), [d, toaStats])
+  const locDangDung = !!(q.trim() || fState)
+  const toaMo = (id: string) => moToa[id] ?? (locDangDung || (toaStats.get(id)?.rented ?? 0) > 0)
+  // gộp các tầng trống liền nhau (từ 2 tầng) thành một dòng, trừ khi đang lọc / tìm
+  type Khoi = { kind: 'tang'; f: Floor } | { kind: 'trong'; key: string; floors: Floor[] }
+  const khoi = (gid: string, floors: Floor[]): Khoi[] => {
+    const out: Khoi[] = []; let run: Floor[] = []
+    const flush = () => { if (run.length >= 2 && !locDangDung) { const key = `${gid}:${run[0].id}`; if (moTrong.has(key)) out.push({ kind: 'trong', key, floors: run }, ...run.map((f) => ({ kind: 'tang' as const, f }))); else out.push({ kind: 'trong', key, floors: run }) } else out.push(...run.map((f) => ({ kind: 'tang' as const, f }))); run = [] }
+    for (const f of floors) { if (stateOf(f) === 'Trống' && !active.some((l) => l.id_tang === f.id)) run.push(f); else { flush(); out.push({ kind: 'tang', f }) } }
+    flush(); return out
+  }
+  const batTrong = (key: string) => setMoTrong((s0) => { const s1 = new Set(s0); if (s1.has(key)) s1.delete(key); else s1.add(key); return s1 })
+  const coBaoGia = groups.some((g) => g.floors.some((f) => f.bao_gia))
   const tile = 'inline-flex min-h-[54px] min-w-0 py-1.5 text-center leading-tight sm:h-[54px] sm:min-w-[76px] sm:py-0 flex-col items-center justify-center gap-0.5 rounded-[13px] border border-navy-200 bg-white px-3 text-[12.5px] font-bold text-navy-900 shadow-[0_3px_0_#d5deee] transition hover:-translate-y-px disabled:opacity-40 disabled:hover:translate-y-0'
   const inp = 'input h-10 lg:h-9'
 
@@ -118,102 +155,164 @@ export default function RentalPage() {
 
       <div className="flex flex-col gap-3 px-4 py-3 lg:min-h-0 lg:flex-1 lg:px-5">
         <div className="flex flex-wrap items-stretch gap-2">
-          <div className="grid w-full grid-cols-4 gap-2 pb-1 sm:flex sm:w-auto sm:overflow-x-auto">
-            {p?.lease && <button className={tile} disabled={!selFloor || stateOf(selFloor) === 'Không cho thuê'} onClick={() => selFloor && open({ kind: 'thue', floor: selFloor }, { id_khach_thue: '', ngay_bat_dau: today, dien_tich: selFloor.dien_tich == null ? '' : String(selFloor.dien_tich), gia_thue: selFloor.bao_gia ?? '' })}><Handshake className="h-[18px] w-[18px] text-green-700" />Cho thuê</button>}
-            {p?.lease && <button className={tile} disabled={!selLease} onClick={() => selLease && open({ kind: 'gia_han', lease: selLease }, { ngay_ket_thuc: selLease.ngay_ket_thuc ?? '' })}><CalendarClock className="h-[18px] w-[18px] text-blue-700" />Gia hạn</button>}
-            {p?.lease && <button className={tile} disabled={!selLease} onClick={() => selLease && open({ kind: 'tra', lease: selLease }, { ngay_tra: today })}><DoorOpen className="h-[18px] w-[18px] text-[#c4121f]" />Trả mặt bằng</button>}
-            {p?.lease && <button className={tile} disabled={!selLease} onClick={() => selLease && open({ kind: 'sua_thue', lease: selLease }, leaseInit(selLease))}><Pencil className="h-[18px] w-[18px] text-orange-600" />Sửa thuê</button>}
-            <button className={tile} disabled={!selLease} onClick={() => { const t = selLease && tenantOf.get(selLease.id_khach_thue); if (t) open({ kind: 'khach', tenant: t }, tenantInit(t)) }}><UserRound className="h-[18px] w-[18px] text-teal-700" />Hồ sơ khách</button>
-            {p?.floor && <button className={tile} disabled={!selFloor} onClick={() => selFloor && open({ kind: 'tang', floor: selFloor }, floorInit(selFloor))}><Building2 className="h-[18px] w-[18px] text-violet-700" />Sửa tầng</button>}
-            <button className={tile} disabled={!selFloor} onClick={() => selFloor && open({ kind: 'lich_su', floor: selFloor })}><History className="h-[18px] w-[18px] text-slate-600" />Lịch sử tầng</button>
+          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
             {p?.floorAdd && <button className={tile} onClick={() => open({ kind: 'tang', floor: null }, floorInit(null))}><Plus className="h-[18px] w-[18px] text-green-700" />Thêm tầng</button>}
             <button className={tile} onClick={load}><RotateCw className={`h-[18px] w-[18px] text-blue-700 ${loading ? 'animate-spin' : ''}`} />Làm mới</button>
           </div>
+          {/* bấm thẻ để lọc theo trạng thái */}
           <div className="grid w-full grid-cols-2 gap-2 sm:grid-cols-4 xl:ml-auto xl:w-auto">
-            {[['Tầng / khu', String(stats.total), `${stats.tenants} khách đang thuê`, 'border-b-navy-700'], ['Đang thuê', String(stats.rented), `lấp đầy ${stats.rate}%`, 'border-b-green-600'], ['Còn trống', String(stats.empty), stats.hold ? `${stats.hold} giữ chỗ` : 'sẵn sàng cho thuê', 'border-b-blue-600'], ['Sắp / quá hạn', String(stats.soon), 'trong 60 ngày', 'border-b-[#e11d2e]']].map(([l, v, s, c]) => (
-              <div key={l} className={`min-w-[128px] rounded-[13px] border border-navy-200 border-b-[3px] bg-white px-3 py-1.5 ${c}`}><div className="text-[11.5px] font-extrabold uppercase text-ink-mute">{l}</div><div className="text-[20px] font-black leading-tight tabular-nums text-navy-900">{v}</div><div className="truncate text-[11.5px] text-ink-mute">{s}</div></div>
+            {([['', 'Tầng / khu', String(stats.total), `${stats.tenants} khách đang thuê`, 'border-b-navy-700'], [ACTIVE, 'Đang thuê', String(stats.rented), `lấp đầy ${stats.rate}%`, 'border-b-green-600'], ['Trống', 'Còn trống', String(stats.empty), stats.hold ? `${stats.hold} giữ chỗ` : 'sẵn sàng cho thuê', 'border-b-blue-600'], ['__soon', 'Sắp / quá hạn', String(stats.soon), 'trong 60 ngày', 'border-b-[#e11d2e]']] as const).map(([v0, l, v, sub, c]) => (
+              <button type="button" key={l} onClick={() => setFState(fState === v0 ? '' : v0)} aria-pressed={fState === v0}
+                className={`min-w-[128px] rounded-[13px] border border-b-[3px] bg-white px-3 py-1.5 text-left transition hover:-translate-y-px ${c} ${fState === v0 && v0 ? 'border-[#2189e6] ring-2 ring-[#2189e6]/25' : 'border-navy-200'}`}>
+                <div className="text-[11.5px] font-extrabold uppercase text-ink-mute">{l}</div><div className="text-[20px] font-black leading-tight tabular-nums text-navy-900">{v}</div><div className="truncate text-[11.5px] text-ink-mute">{sub}</div>
+              </button>
             ))}
           </div>
         </div>
 
         {msg && <p role="status" className={`rounded-[9px] border px-3 py-2 text-[13.5px] font-semibold ${msg.ok ? 'border-green-200 bg-green-50 text-green-800' : 'border-red-200 bg-red-50 text-red-800'}`}>{msg.text}</p>}
 
-        <div className="card flex flex-col overflow-hidden lg:min-h-0 lg:flex-1">
-          <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-navy-100 p-2.5">
-            <select className="input h-9 min-w-0 flex-1 sm:w-auto sm:flex-none" value={fBuilding} onChange={(e) => setFBuilding(e.target.value)} aria-label="Tòa nhà"><option value="">Tất cả tòa nhà</option>{d?.buildings.map((b) => <option key={b.id} value={b.id}>{b.ten_toa_nha}</option>)}<option value="__none">Chưa gắn tòa nhà</option></select>
-            <select className="input h-9 min-w-0 flex-1 sm:w-auto sm:flex-none" value={fState} onChange={(e) => setFState(e.target.value)} aria-label="Trạng thái"><option value="">Tất cả trạng thái</option>{['Đang thuê', 'Trống', 'Giữ chỗ', 'Không cho thuê'].map((s) => <option key={s}>{s}</option>)}<option value="__soon">Sắp / quá hạn hợp đồng</option></select>
-            <label className="relative w-full sm:w-auto sm:min-w-[200px] sm:flex-1"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-mute" /><input className="input h-9 pl-9" placeholder="Tìm tầng, khách thuê, người liên hệ, điện thoại…" value={q} onChange={(e) => setQ(e.target.value)} /></label>
-            <span className="text-[12.5px] text-ink-mute">Bấm một dòng để chọn, rồi dùng các nút phía trên</span>
-          </div>
+        <div className="flex flex-col gap-3 lg:grid lg:min-h-0 lg:flex-1 lg:grid-cols-[272px_minmax(0,1fr)]">
+          {/* cột trái: danh sách tòa nhà */}
+          <nav aria-label="Tòa nhà" className="card hidden flex-col overflow-y-auto p-2 lg:flex">
+            {[{ id: '', name: 'Tất cả tòa nhà', address: '' }, ...toaList.filter((b) => toaStats.has(b.id))].map((b) => {
+              const v = b.id ? toaStats.get(b.id) ?? { total: 0, rented: 0, empty: 0 } : { total: stats.total, rented: stats.rented, empty: stats.empty }
+              const on = fBuilding === b.id, pct = v.total ? Math.round((v.rented / v.total) * 100) : 0
+              return (
+                <button key={b.id || 'all'} type="button" onClick={() => setFBuilding(b.id)} aria-pressed={on}
+                  className={`mb-1 rounded-xl border px-3 py-2.5 text-left transition ${on ? 'border-[#2189e6] bg-select shadow-[inset_3px_0_0_#2189e6]' : 'border-transparent hover:bg-navy-50'}`}>
+                  <div className="flex items-center gap-2"><Building2 className="h-4 w-4 shrink-0 text-navy-500" /><b className="flex-1 truncate text-[13.5px] text-navy-900">{b.name}</b><span className="text-[12px] font-bold tabular-nums text-ink-mute">{pct}%</span></div>
+                  {b.address && <div className="truncate pl-6 text-[12px] text-ink-mute">{b.address}</div>}
+                  <div className="mt-1.5 ml-6 h-1.5 overflow-hidden rounded-full bg-navy-100"><div className="h-full rounded-full bg-green-600" style={{ width: `${pct}%` }} /></div>
+                  <div className="mt-1 pl-6 text-[12px] text-ink-soft"><b className="text-navy-900">{v.rented}</b>/{v.total} đang thuê{v.empty ? <> · <b className="text-blue-700">{v.empty}</b> trống</> : null}</div>
+                </button>
+              )
+            })}
+          </nav>
 
-          {/* desktop table */}
-          <div className="tbl-scroll hidden lg:block lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
-            <table className="w-full table-fixed border-separate border-spacing-0 text-[13px]">
-              <colgroup>{[9, 6, 9, 22, 12, 9, 8, 8, 9, 8].map((w, i) => <col key={i} style={{ width: `${w}%` }} />)}</colgroup>
-              <thead><tr className="text-[12.5px] font-extrabold">{['Tầng / khu', 'Diện tích', 'Trạng thái', 'Khách thuê', 'Người liên hệ', 'Điện thoại', 'Bắt đầu', 'Kết thúc', 'Thời hạn', 'Báo giá'].map((h) => <th key={h} className="th3d sticky top-0 z-[1] border-b px-2.5 py-2.5 text-left">{h}</th>)}</tr></thead>
-              <tbody>
-                {loading && !d && <tr><td colSpan={10} className="px-4 py-12 text-center text-ink-mute"><Loader2 className="mr-2 inline h-4 w-4 animate-spin" />Đang tải…</td></tr>}
-                {d && !groups.length && <tr><td colSpan={10} className="px-4 py-12 text-center text-ink-mute">Không có tầng nào khớp bộ lọc.</td></tr>}
-                {groups.map((g) => (<FragmentRows key={g.id}>
-                  <tr><td colSpan={10} className="border-b border-navy-200 bg-navy-50 px-3 py-1.5 text-[13px] font-extrabold text-navy-900"><Building2 className="mr-1.5 inline h-4 w-4 text-navy-500" />{g.name}{g.address && <span className="ml-2 font-semibold text-ink-mute">{g.address}</span>}<span className="ml-2 font-semibold text-ink-mute">· {g.floors.length} tầng / khu</span></td></tr>
-                  {g.floors.map((f) => {
-                    const ls = active.filter((l) => l.id_tang === f.id), st = stateOf(f), rows: (Lease | null)[] = ls.length ? ls : [null]
-                    return rows.map((l, i) => {
-                      const t = l ? tenantOf.get(l.id_khach_thue) : null, al = l ? alertOf(l) : null
-                      const on = sel?.floor === f.id && (ls.length <= 1 || sel.lease === l?.id)
-                      const cell = `border-b border-navy-100 px-2.5 py-2 align-middle ${on ? 'bg-select' : ''}`
-                      return (
-                        <tr key={f.id + (l?.id ?? '')} tabIndex={0} aria-selected={on} onClick={() => setSel(on ? null : { floor: f.id, lease: l?.id ?? null })}
-                          onDoubleClick={() => { if (t) open({ kind: 'khach', tenant: t }, tenantInit(t)); else if (p?.lease && st !== 'Không cho thuê') open({ kind: 'thue', floor: f }, { id_khach_thue: '', ngay_bat_dau: today, dien_tich: f.dien_tich == null ? '' : String(f.dien_tich), gia_thue: f.bao_gia ?? '' }) }}
-                          className="cursor-pointer outline-none hover:brightness-[.98]">
-                          {i === 0 && <td rowSpan={rows.length} className={`border-b border-navy-100 px-2.5 py-2 align-middle font-extrabold text-navy-900 ${sel?.floor === f.id ? 'bg-select shadow-[inset_3px_0_0_#2189e6]' : ''}`}>{f.ten_tang}{f.ma_tang_khu_vuc && <span className="block text-[11.5px] font-semibold text-ink-mute">{f.ma_tang_khu_vuc}</span>}</td>}
-                          {i === 0 && <td rowSpan={rows.length} className={`border-b border-navy-100 px-2.5 py-2 align-middle tabular-nums ${sel?.floor === f.id ? 'bg-select' : ''}`}>{f.dien_tich == null ? '—' : `${num(f.dien_tich)} m²`}</td>}
-                          {i === 0 && <td rowSpan={rows.length} className={`border-b border-navy-100 px-2.5 py-2 align-middle ${sel?.floor === f.id ? 'bg-select' : ''}`}><span className={PILL[st] ?? 'pill-blue'}>{st}</span></td>}
-                          <td className={cell}>{t ? <><span className="line-clamp-2 font-semibold text-navy-900" title={t.ten_khach_thue}>{t.ten_khach_thue}</span>{l?.dien_tich != null && <span className="text-[11.5px] text-ink-mute">thuê {num(l.dien_tich)} m²</span>}</> : <span className="text-navy-300">—</span>}</td>
-                          <td className={`${cell} truncate`}>{t?.nguoi_lien_he || <span className="text-navy-300">—</span>}</td>
-                          <td className={`${cell} truncate tabular-nums`}>{t?.dien_thoai || <span className="text-navy-300">—</span>}</td>
-                          <td className={`${cell} tabular-nums`}>{l ? dmy(l.ngay_bat_dau) : <span className="text-navy-300">—</span>}</td>
-                          <td className={`${cell} tabular-nums`}>{l ? dmy(l.ngay_ket_thuc) : <span className="text-navy-300">—</span>}</td>
-                          <td className={`${cell} font-bold ${al?.c ?? ''}`}>{al ? al.t : l ? <span className="font-normal text-navy-300">chưa có hạn</span> : <span className="font-normal text-navy-300">—</span>}</td>
-                          {i === 0 && <td rowSpan={rows.length} className={`border-b border-navy-100 px-2.5 py-2 align-middle ${sel?.floor === f.id ? 'bg-select' : ''}`}><span className="line-clamp-2" title={f.bao_gia ?? ''}>{f.bao_gia || <span className="text-navy-300">—</span>}</span></td>}
-                        </tr>
-                      )
-                    })
-                  })}
-                </FragmentRows>))}
-              </tbody>
-            </table>
-          </div>
+          <div className="card flex flex-col overflow-hidden lg:min-h-0">
+            <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-navy-100 p-2.5">
+              <select className="input h-9 min-w-0 flex-1 sm:w-auto sm:flex-none lg:hidden" value={fBuilding} onChange={(e) => setFBuilding(e.target.value)} aria-label="Tòa nhà"><option value="">Tất cả tòa nhà</option>{toaList.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
+              <select className="input h-9 min-w-0 flex-1 sm:w-auto sm:flex-none" value={fState} onChange={(e) => setFState(e.target.value)} aria-label="Trạng thái"><option value="">Tất cả trạng thái</option>{['Đang thuê', 'Trống', 'Giữ chỗ', 'Không cho thuê'].map((s) => <option key={s}>{s}</option>)}<option value="__soon">Sắp / quá hạn hợp đồng</option></select>
+              <label className="relative w-full sm:w-auto sm:min-w-[200px] sm:flex-1"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-mute" /><input className="input h-9 pl-9" placeholder="Tìm tầng, khách thuê, người liên hệ, điện thoại…" value={q} onChange={(e) => setQ(e.target.value)} /></label>
+            </div>
 
-          {/* phone cards */}
-          <div className="space-y-3 p-3 lg:hidden">
-            {loading && !d && <p className="py-10 text-center text-ink-mute">Đang tải…</p>}
-            {groups.map((g) => (
-              <div key={g.id}>
-                <div className="mb-1.5 text-[13px] font-extrabold text-navy-900"><Building2 className="mr-1 inline h-4 w-4 text-navy-500" />{g.name}</div>
-                <div className="space-y-2">
-                  {g.floors.map((f) => {
-                    const ls = active.filter((l) => l.id_tang === f.id), st = stateOf(f), on = sel?.floor === f.id
-                    return (
-                      <div key={f.id} className={`rounded-2xl border p-3 ${on ? 'border-[#2189e6] bg-select' : 'border-navy-200 bg-white'}`}>
-                        <button type="button" className="flex w-full items-center gap-2 text-left" onClick={() => setSel(on ? null : { floor: f.id, lease: ls.length === 1 ? ls[0].id : null })}>
-                          <b className="flex-1 text-[15px] text-navy-900">{f.ten_tang}</b>{f.dien_tich != null && <span className="text-[12.5px] text-ink-mute">{num(f.dien_tich)} m²</span>}<span className={PILL[st] ?? 'pill-blue'}>{st}</span>
+            {/* desktop table */}
+            <div className="tbl-scroll hidden lg:block lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
+              <table className="w-full table-fixed border-separate border-spacing-0 text-[13px]">
+                <colgroup>{(coBaoGia ? [15, 11, 39, 21, 11] : [16, 12, 47, 22]).map((w, i) => <col key={i} style={{ width: `${w}%` }} />)}<col style={{ width: '48px' }} /></colgroup>
+                <thead><tr className="text-[12.5px] font-extrabold">{['Tầng / khu', 'Trạng thái', 'Khách thuê', 'Hợp đồng', ...(coBaoGia ? ['Báo giá'] : []), ''].map((h, i) => <th key={i} className="th3d sticky top-0 z-[1] border-b px-2.5 py-2.5 text-left">{h}</th>)}</tr></thead>
+                <tbody>
+                  {loading && !d && <tr><td colSpan={6} className="px-4 py-12 text-center text-ink-mute"><Loader2 className="mr-2 inline h-4 w-4 animate-spin" />Đang tải…</td></tr>}
+                  {d && !groups.length && <tr><td colSpan={6} className="px-4 py-12 text-center text-ink-mute">Không có tầng nào khớp bộ lọc.</td></tr>}
+                  {groups.map((g) => {
+                    const v = toaStats.get(g.id), mo = toaMo(g.id)
+                    return (<FragmentRows key={g.id}>
+                      <tr><td colSpan={6} className="border-b border-navy-200 bg-navy-50 p-0">
+                        <button type="button" onClick={() => setMoToa((m) => ({ ...m, [g.id]: !mo }))} aria-expanded={mo} className="flex w-full items-center gap-1.5 px-3 py-1.5 text-left text-[13px] font-extrabold text-navy-900 hover:bg-navy-100/60">
+                          {mo ? <ChevronDown className="h-4 w-4 text-navy-500" /> : <ChevronRight className="h-4 w-4 text-navy-500" />}<Building2 className="h-4 w-4 text-navy-500" />{g.name}{g.address && <span className="font-semibold text-ink-mute">{g.address}</span>}
+                          <span className="ml-auto font-semibold text-ink-soft"><b className="text-navy-900">{v?.rented ?? 0}</b>/{v?.total ?? g.floors.length} đang thuê{v?.empty ? <> · <b className="text-blue-700">{v.empty}</b> trống</> : null}</span>
                         </button>
-                        {ls.map((l) => { const t = tenantOf.get(l.id_khach_thue), al = alertOf(l); return (
-                          <button key={l.id} type="button" onClick={() => setSel({ floor: f.id, lease: l.id })} className={`mt-2 block w-full rounded-xl border px-2.5 py-2 text-left ${sel?.lease === l.id ? 'border-[#2189e6] bg-white' : 'border-navy-100 bg-navy-50'}`}>
-                            <div className="text-[13.5px] font-bold text-navy-900">{t?.ten_khach_thue ?? l.id_khach_thue}{l.ma_hop_dong && <span className="ml-1.5 text-[11.5px] font-semibold text-ink-mute">{l.ma_hop_dong}</span>}</div>
-                            <div className="text-[12.5px] text-ink-soft">{[t?.nguoi_lien_he, t?.dien_thoai].filter(Boolean).join(' · ') || 'Chưa có liên hệ'}</div>
-                            <div className="text-[12.5px] text-ink-mute">{l.ngay_bat_dau || l.ngay_ket_thuc ? `${dmy(l.ngay_bat_dau)} → ${dmy(l.ngay_ket_thuc)}` : "Chưa nhập thời hạn hợp đồng"}{al && <b className={`ml-2 ${al.c}`}>{al.t}</b>}</div>
-                          </button>) })}
-                      </div>
-                    )
+                      </td></tr>
+                      {mo && khoi(g.id, g.floors).map((k) => {
+                        if (k.kind === 'trong') {
+                          const da = moTrong.has(k.key)
+                          return <tr key={k.key}><td colSpan={6} className="border-b border-navy-100 p-0">
+                            <button type="button" onClick={() => batTrong(k.key)} aria-expanded={da} className="flex w-full items-center gap-2 px-2.5 py-2 text-left hover:bg-navy-50">
+                              <Layers className="h-4 w-4 text-blue-600" /><b className="text-navy-900">{k.floors[0].ten_tang} – {k.floors[k.floors.length - 1].ten_tang}</b><span className="pill-blue">Trống</span><span className="text-ink-mute">{k.floors.length} tầng sẵn sàng cho thuê</span>
+                              <span className="ml-auto inline-flex items-center gap-1 text-[12.5px] font-bold text-blue-700">{da ? 'Thu gọn' : 'Xem từng tầng'}{da ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}</span>
+                            </button>
+                          </td></tr>
+                        }
+                        const f = k.f, ls = active.filter((l) => l.id_tang === f.id), st = stateOf(f), rows: (Lease | null)[] = ls.length ? ls : [null]
+                        return rows.map((l, i) => {
+                          const t = l ? tenantOf.get(l.id_khach_thue) : null, al = l ? alertOf(l) : null
+                          const cell = 'border-b border-navy-100 px-2.5 py-2 align-middle'
+                          return (
+                            <tr key={f.id + (l?.id ?? '')} tabIndex={0} onClick={(e) => moMenu(e, f, l)} onKeyDown={(e) => { if (e.key === 'Enter') { const r = e.currentTarget.getBoundingClientRect(); setMenu({ floor: f, lease: l, x: r.right - 40, y: r.bottom }) } }}
+                              onDoubleClick={() => { setMenu(null); if (t) open({ kind: 'khach', tenant: t }, tenantInit(t)); else if (p?.lease && st !== 'Không cho thuê') choThue(f) }}
+                              className={`group cursor-pointer outline-none hover:bg-navy-50/70 focus-visible:bg-select ${menu?.floor.id === f.id && menu.lease?.id === l?.id ? 'bg-select' : ''}`}>
+                              {i === 0 && <td rowSpan={rows.length} className={`${cell} font-extrabold text-navy-900`}>{f.ten_tang}<span className="block text-[11.5px] font-semibold text-ink-mute">{[f.ma_tang_khu_vuc, f.dien_tich != null && `${num(f.dien_tich)} m²`].filter(Boolean).join(' · ')}</span></td>}
+                              {i === 0 && <td rowSpan={rows.length} className={cell}><span className={PILL[st] ?? 'pill-blue'}>{st}</span></td>}
+                              <td className={cell}>{t ? <>
+                                <span className="line-clamp-2 font-semibold text-navy-900" title={t.ten_khach_thue}>{t.ten_khach_thue}</span>
+                                <span className="block truncate text-[12px] text-ink-soft">{[t.nguoi_lien_he, t.dien_thoai].filter(Boolean).join(' · ') || 'Chưa có liên hệ'}{l?.dien_tich != null && <span className="text-ink-mute"> · thuê {num(l.dien_tich)} m²</span>}</span>
+                              </> : <span className="text-navy-300">—</span>}</td>
+                              <td className={`${cell} tabular-nums`}>{l ? (l.ngay_bat_dau || l.ngay_ket_thuc ? <>
+                                <span className="block">{dmy(l.ngay_bat_dau)} → {dmy(l.ngay_ket_thuc)}</span>{al && <b className={`text-[12px] ${al.c}`}>{al.t}</b>}
+                              </> : <span className="text-navy-300">Chưa nhập thời hạn</span>) : <span className="text-navy-300">—</span>}</td>
+                              {coBaoGia && i === 0 && <td rowSpan={rows.length} className={cell}><span className="line-clamp-2" title={f.bao_gia ?? ''}>{f.bao_gia || <span className="text-navy-300">—</span>}</span></td>}
+                              <td className={`${cell} !px-1 text-right`}><button type="button" aria-label={`Thao tác ${f.ten_tang}`} onClick={(e) => moMenu(e, f, l)} className="grid h-8 w-8 place-items-center rounded-lg text-ink-mute hover:bg-navy-100 hover:text-navy-900"><MoreHorizontal className="h-4 w-4" /></button></td>
+                            </tr>
+                          )
+                        })
+                      })}
+                    </FragmentRows>)
                   })}
-                </div>
-              </div>
-            ))}
+                </tbody>
+              </table>
+            </div>
+
+            {/* phone cards */}
+            <div className="space-y-3 p-3 lg:hidden">
+              {loading && !d && <p className="py-10 text-center text-ink-mute">Đang tải…</p>}
+              {d && !groups.length && <p className="py-10 text-center text-ink-mute">Không có tầng nào khớp bộ lọc.</p>}
+              {groups.map((g) => {
+                const v = toaStats.get(g.id), mo = toaMo(g.id)
+                return (
+                  <div key={g.id}>
+                    <button type="button" onClick={() => setMoToa((m) => ({ ...m, [g.id]: !mo }))} aria-expanded={mo} className="mb-1.5 flex w-full items-center gap-1 text-left text-[13px] font-extrabold text-navy-900">
+                      {mo ? <ChevronDown className="h-4 w-4 text-navy-500" /> : <ChevronRight className="h-4 w-4 text-navy-500" />}<Building2 className="h-4 w-4 text-navy-500" /><span className="flex-1 truncate">{g.name}</span><span className="font-semibold text-ink-soft">{v?.rented ?? 0}/{v?.total ?? g.floors.length} thuê</span>
+                    </button>
+                    {mo && <div className="space-y-2">
+                      {khoi(g.id, g.floors).map((k) => {
+                        if (k.kind === 'trong') { const da = moTrong.has(k.key); return (
+                          <button key={k.key} type="button" onClick={() => batTrong(k.key)} className="flex w-full items-center gap-2 rounded-2xl border border-dashed border-blue-300 bg-blue-50/60 p-3 text-left">
+                            <Layers className="h-4 w-4 text-blue-600" /><b className="flex-1 text-[14px] text-navy-900">{k.floors[0].ten_tang} – {k.floors[k.floors.length - 1].ten_tang}<span className="block text-[12.5px] font-semibold text-ink-mute">{k.floors.length} tầng trống</span></b><span className="text-[12.5px] font-bold text-blue-700">{da ? 'Thu gọn' : 'Xem'}</span>
+                          </button>) }
+                        const f = k.f, ls = active.filter((l) => l.id_tang === f.id), st = stateOf(f)
+                        return (
+                          <div key={f.id} className="rounded-2xl border border-navy-200 bg-white p-3">
+                            <div className="flex items-center gap-2">
+                              <b className="flex-1 text-[15px] text-navy-900">{f.ten_tang}</b>{f.dien_tich != null && <span className="text-[12.5px] text-ink-mute">{num(f.dien_tich)} m²</span>}<span className={PILL[st] ?? 'pill-blue'}>{st}</span>
+                              {!ls.length && <button type="button" aria-label={`Thao tác ${f.ten_tang}`} onClick={(e) => moMenu(e, f, null)} className="grid h-9 w-9 place-items-center rounded-full border border-navy-200 text-navy-700"><MoreHorizontal className="h-4 w-4" /></button>}
+                            </div>
+                            {ls.map((l) => { const t = tenantOf.get(l.id_khach_thue), al = alertOf(l); return (
+                              <div key={l.id} className="mt-2 flex items-start gap-2 rounded-xl border border-navy-100 bg-navy-50 px-2.5 py-2">
+                                <div className="min-w-0 flex-1">
+                                  <div className="text-[13.5px] font-bold text-navy-900">{t?.ten_khach_thue ?? l.id_khach_thue}{l.ma_hop_dong && <span className="ml-1.5 text-[11.5px] font-semibold text-ink-mute">{l.ma_hop_dong}</span>}</div>
+                                  <div className="text-[12.5px] text-ink-soft">{[t?.nguoi_lien_he, t?.dien_thoai].filter(Boolean).join(' · ') || 'Chưa có liên hệ'}</div>
+                                  <div className="text-[12.5px] text-ink-mute">{l.ngay_bat_dau || l.ngay_ket_thuc ? `${dmy(l.ngay_bat_dau)} → ${dmy(l.ngay_ket_thuc)}` : 'Chưa nhập thời hạn hợp đồng'}{al && <b className={`ml-2 ${al.c}`}>{al.t}</b>}</div>
+                                </div>
+                                <button type="button" aria-label={`Thao tác ${t?.ten_khach_thue ?? ''}`} onClick={(e) => moMenu(e, f, l)} className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-navy-200 bg-white text-navy-700"><MoreHorizontal className="h-4 w-4" /></button>
+                              </div>) })}
+                          </div>
+                        )
+                      })}
+                    </div>}
+                  </div>
+                )
+              })}
+            </div>
           </div>
         </div>
       </div>
+
+      {/* menu thao tác của dòng */}
+      {menu && (
+        <Portal>
+          <div className="fixed inset-0 z-[80]" onMouseDown={() => setMenu(null)} />
+          <div role="menu" aria-label={`Thao tác ${menu.floor.ten_tang}`} className="fixed z-[81] w-[220px] rounded-2xl border border-navy-200 bg-white p-1.5 shadow-[0_18px_40px_rgba(11,31,69,.22)]"
+            style={{ left: Math.max(8, Math.min(menu.x - 220, (typeof window !== 'undefined' ? window.innerWidth : 1200) - 228)), top: Math.min(menu.y + 4, (typeof window !== 'undefined' ? window.innerHeight : 800) - 340) }}>
+            <div className="truncate px-2.5 pb-1 pt-1.5 text-[12px] font-extrabold uppercase text-ink-mute">{menu.floor.ten_tang}{menu.lease ? ` · ${tenantOf.get(menu.lease.id_khach_thue)?.ten_khach_thue ?? ''}` : ''}</div>
+            {lenh(menu.floor, menu.lease).map(({ k, label, Icon, c, run }) => (
+              <button key={k} role="menuitem" type="button" onClick={() => { setMenu(null); run() }} className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-[13.5px] font-semibold text-navy-900 hover:bg-navy-50">
+                <Icon className={`h-4 w-4 ${c}`} />{label}
+              </button>
+            ))}
+          </div>
+        </Portal>
+      )}
 
       {/* ── dialogs ── */}
       {modal && modal.kind !== 'khach' && modal.kind !== 'lich_su' && (
