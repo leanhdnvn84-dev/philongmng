@@ -2286,6 +2286,10 @@ function dateKey_(value) {
   return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
 }
 
+/** Loại nghỉ và buổi nghỉ hợp lệ (trùng danh sách trên giao diện). */
+const LEAVE_TYPES = ['Nghỉ phép năm', 'Nghỉ ốm đau', 'Nghỉ thai sản', 'Nghỉ không lương', 'Nghỉ việc riêng', 'Khác'];
+const LEAVE_HALF_DAYS = ['Cả ngày', 'Buổi sáng', 'Buổi chiều'];
+
 function saveLeaveRequest(input) {
   input = input || {};
   var auth = requirePermission_(input._sessionToken, 'NGHI_PHEP', 'THEM');
@@ -2293,7 +2297,11 @@ function saveLeaveRequest(input) {
   var leaveType = String(input.LOAI_NGHI || '').trim();
   var halfDay = String(input.BUOI_NGHI || 'Cả ngày').trim();
   if (!employeeCode) throw new Error('Vui lòng chọn nhân viên.');
+  // Người sử dụng chỉ gửi đơn nghỉ cho chính mình.
+  if (key_(auth.roleCode) === 'role-user' && key_(employeeCode) !== key_(auth.employeeCode)) throw new Error('Tài khoản chỉ được gửi đơn nghỉ cho chính mình.');
   if (!leaveType) throw new Error('Vui lòng chọn loại nghỉ.');
+  if (LEAVE_TYPES.indexOf(leaveType) === -1) throw new Error('Loại nghỉ không hợp lệ.');
+  if (LEAVE_HALF_DAYS.indexOf(halfDay) === -1) throw new Error('Buổi nghỉ không hợp lệ.');
   var fromDate = parseAttendanceDate_(input.TU_NGAY, 'Từ ngày');
   var toDate = parseAttendanceDate_(input.DEN_NGAY, 'Đến ngày');
   if (toDate.getTime() < fromDate.getTime()) throw new Error('Đến ngày phải bằng hoặc sau Từ ngày.');
@@ -2321,7 +2329,7 @@ function saveLeaveRequest(input) {
     var meta = headers_(sheet), days = Math.round((toDate.getTime() - fromDate.getTime()) / 86400000) + 1;
     if (halfDay !== 'Cả ngày') days = 0.5;
     var actor = auth.username || auth.email || 'Hệ thống';
-    var record = { ID_DON_NGHI:'NP_'+Utilities.getUuid(), MA_NHAN_VIEN:employeeCode, HO_VA_TEN:employee.HO_VA_TEN||'', LOAI_NGHI:leaveType, TU_NGAY:fromDate, DEN_NGAY:toDate, BUOI_NGHI:halfDay, SO_NGAY_NGHI:days, LY_DO:String(input.LY_DO||'').trim(), TEP_DINH_KEM:String(input.TEP_DINH_KEM||'').trim(), TRANG_THAI:'Chờ duyệt', NGUOI_TAO:actor, NGAY_TAO:new Date(), NGUOI_DUYET:'', NGAY_DUYET:'', GHI_CHU_DUYET:'' };
+    var record = { ID_DON_NGHI:'NP_'+Utilities.getUuid(), MA_NHAN_VIEN:employeeCode, HO_VA_TEN:employee.HO_VA_TEN||'', LOAI_NGHI:leaveType, TU_NGAY:fromDate, DEN_NGAY:toDate, BUOI_NGHI:halfDay, SO_NGAY_NGHI:days, LY_DO:sheetText_(String(input.LY_DO||'').trim().slice(0,2000)), TEP_DINH_KEM:sheetText_(String(input.TEP_DINH_KEM||'').trim().slice(0,500)), TRANG_THAI:'Chờ duyệt', NGUOI_TAO:actor, NGAY_TAO:new Date(), NGUOI_DUYET:'', NGAY_DUYET:'', GHI_CHU_DUYET:'' };
     var rowNumber = Math.max(2, sheet.getLastRow() + 1);
     sheet.getRange(rowNumber, 1, 1, meta.headers.length).setValues([meta.headers.map(function (header) { return header ? (record[header] == null ? '' : record[header]) : ''; })]);
     ['ID_DON_NGHI', 'MA_NHAN_VIEN'].forEach(function (field) { if (meta.columns[field]) sheet.getRange(rowNumber, meta.columns[field]).setNumberFormat('@'); });
@@ -2340,16 +2348,26 @@ function updateLeaveRequestStatus(input) {
   var id = String(input.ID_DON_NGHI || '').trim(), status = String(input.TRANG_THAI || '').trim();
   if (!id) throw new Error('Thiếu đơn nghỉ cần xử lý.');
   if (['Đã duyệt', 'Từ chối', 'Đã hủy'].indexOf(status) === -1) throw new Error('Trạng thái đơn nghỉ không hợp lệ.');
-  var ss = SpreadsheetApp.openById(SPREADSHEET_ID), sheet = ensureAttendanceSheet_(ss, 'CC_NGHI_PHEP'), meta = headers_(sheet);
+  var ss = SpreadsheetApp.openById(SPREADSHEET_ID), lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+  var sheet = ensureAttendanceSheet_(ss, 'CC_NGHI_PHEP'), meta = headers_(sheet);
   var values = sheet.getLastRow() > 1 ? sheet.getRange(2, 1, sheet.getLastRow() - 1, meta.headers.length).getDisplayValues() : [];
   var index = values.findIndex(function (row) { return key_(row[meta.columns.ID_DON_NGHI - 1]) === key_(id); });
   if (index === -1) throw new Error('Không tìm thấy đơn nghỉ.');
   var rowNumber = index + 2, actor = auth.username || auth.email || 'Hệ thống', before = objectFromRow_(meta, values[index]);
+  // Chỉ xử lý đơn đang chờ duyệt (khớp các nút trên giao diện); đơn đã duyệt/từ chối/hủy không đổi lại được.
+  if (plain_(before.TRANG_THAI) !== 'cho duyet') throw new Error('Đơn nghỉ đang ở trạng thái "' + (before.TRANG_THAI || 'chưa có') + '", không thể chuyển sang "' + status + '".');
+  // Không tự duyệt đơn của mình (trừ Quản trị hệ thống).
+  if (!authIsAdmin_(auth) && ((auth.employeeCode && key_(before.MA_NHAN_VIEN) === key_(auth.employeeCode)) || key_(before.NGUOI_TAO) === key_(auth.username))) throw new Error('Không được tự xử lý đơn nghỉ của mình hoặc do mình gửi.');
   sheet.getRange(rowNumber, meta.columns.TRANG_THAI).setValue(status);
   if (meta.columns.NGUOI_DUYET) sheet.getRange(rowNumber, meta.columns.NGUOI_DUYET).setValue(actor);
   if (meta.columns.NGAY_DUYET) sheet.getRange(rowNumber, meta.columns.NGAY_DUYET).setValue(new Date()).setNumberFormat('dd/MM/yyyy HH:mm');
-  if (meta.columns.GHI_CHU_DUYET) sheet.getRange(rowNumber, meta.columns.GHI_CHU_DUYET).setValue(String(input.GHI_CHU_DUYET || '').trim());
+  if (meta.columns.GHI_CHU_DUYET) sheet.getRange(rowNumber, meta.columns.GHI_CHU_DUYET).setValue(sheetText_(String(input.GHI_CHU_DUYET || '').trim().slice(0, 1000)));
   var after = objectFromRow_(meta, sheet.getRange(rowNumber, 1, 1, meta.headers.length).getDisplayValues()[0]);
+  } finally {
+    lock.releaseLock();
+  }
   writeSystemLog_(ss, auth, 'NGHI_PHEP', 'DUYET', id, before, after, 'Cập nhật trạng thái đơn nghỉ.');
   return { success:true };
 }
@@ -3216,6 +3234,7 @@ function decideRecruitmentNeed(input) {
     var status = String(before.TRANG_THAI || '').trim(), note = recruitText_(input.note, 1000);
     if (rule.from.indexOf(status) === -1) throw new Error('Đề nghị đang ở trạng thái "' + (status || 'chưa có') + '", không thể ' + rule.label.toLowerCase() + '.');
     if (rule.note && !note) throw new Error('Vui lòng ghi lý do từ chối.');
+    if (rule.action === 'DUYET' && !authIsAdmin_(auth) && (key_(before.NGUOI_TAO) === key_(auth.username) || (auth.employeeCode && key_(before.MA_NV_DE_NGHI) === key_(auth.employeeCode)))) throw new Error('Không được tự duyệt đề nghị tuyển dụng do mình lập.');
     var record = { TRANG_THAI: rule.to, NGAY_CAP_NHAT: new Date() };
     if (rule.action === 'DUYET') { record.NGUOI_DUYET = auth.displayName || auth.username; record.NGAY_DUYET = new Date(); record.Y_KIEN_DUYET = note; }
     recruitWriteRow_(sheet, before.__row, record);

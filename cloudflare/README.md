@@ -25,7 +25,8 @@ node test/hr.mjs   <url> <adminToken>          # 29 kiểm thử phân hệ Nhâ
 node test/photo-ui.mjs <url> <adminToken>      # 5 kiểm thử giao diện tải ảnh
 node test/forms.mjs <url> <adminToken>         # 27 kiểm thử Biểu mẫu (Worker chạy với --test-scheduled)
 node test/forms-ui.mjs <url> <adminToken>      # 7 kiểm thử giao diện Biểu mẫu (soạn văn bản, bảng tính, lưu PDF)
-bash scripts/test-all.sh                       # chạy MỌI bộ, mỗi bộ trên D1/R2 cục bộ sạch
+node test/leave-recruit.mjs <url> <adminToken>  # 33 kiểm thử Nghỉ phép + Tuyển dụng (trọn quy trình đến tiếp nhận)
+bash scripts/test-all.sh                       # chạy MỌI bộ, mỗi bộ trên D1/R2 cục bộ sạch (SUITES="hr forms" để chọn bộ)
 node test/perf.mjs <url> <adminToken>          # đo thời gian với ~9.000 dòng (GHI ĐÈ dữ liệu – chỉ chạy trên bản thử)
 npm run deploy:test                # triển khai bản thử nghiệm (cần CLOUDFLARE_API_TOKEN)
 ```
@@ -93,6 +94,21 @@ npm run deploy:test                # triển khai bản thử nghiệm (cần CL
 - **Nhãn theo nền tảng:** trên bản Cloudflare, nút và thông báo ghi "hệ thống" thay vì "Google Drive".
 - **Lịch 08:00:** nhắc hạn biểu mẫu; thư được lưu vào hộp chờ gửi (xem bằng `/admin/outbox`).
 - **Chưa đổi (chờ quyết định nghiệp vụ):** BIZ-04 – phiếu mới ở trạng thái "Đã lập", quy trình trình/duyệt không có nút trên giao diện.
+
+## Đợt 4 – Nghỉ phép + Tuyển dụng (đã xong)
+
+- **Nghỉ phép, đã sửa trong Code.gs:**
+  - SEC-08: Người sử dụng chỉ gửi đơn cho chính mình.
+  - BIZ-01: không tự duyệt đơn của mình hoặc đơn do mình gửi; Quản trị là ngoại lệ.
+  - BIZ-02: chỉ xử lý đơn đang "Chờ duyệt", khớp với các nút trên giao diện; ghi trong khóa.
+  - BIZ-03: loại nghỉ và buổi nghỉ phải thuộc danh mục.
+  - Lý do, tệp đính kèm, ý kiến duyệt được chặn chèn công thức.
+- **Tuyển dụng:** thêm quy tắc không tự duyệt đề nghị tuyển dụng của mình. Phạm vi theo phòng ban, ẩn cột lương và các ràng buộc Bộ luật Lao động (thử việc ≤ 180 ngày, lương thử việc ≥ 85%) đã có sẵn và đã được kiểm thử.
+- **Đã kiểm thử trên Worker:** trọn quy trình đề nghị → duyệt → ứng viên (cảnh báo trùng số điện thoại, bắt buộc đồng ý xử lý dữ liệu cá nhân) → phỏng vấn (đặt / hủy / chấm điểm) → thư mời → phản hồi → tiếp nhận thành nhân viên (hồ sơ, lịch sử "Tiếp nhận", số đã tuyển).
+- **Chưa làm, chờ quyết định nghiệp vụ:**
+  - Kiểm tra quỹ phép năm, vì chưa có dữ liệu chính sách phép.
+  - Trừ chủ nhật và ngày lễ khi tính số ngày nghỉ.
+  - Cho nhân viên tự hủy đơn đang chờ duyệt.
 
 ## Giới hạn hiện tại (xử lý ở các đợt sau)
 
