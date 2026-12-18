@@ -2456,6 +2456,37 @@ function getAppData(input) {
   return data;
 }
 
+/**
+ * Chuyển sang Cloudflare: chạy MỘT LẦN trong trình soạn thảo Apps Script (Run → exportAllData).
+ * Xuất mọi sheet (giá trị hiển thị) ra một tệp JSON trong Drive của chủ dự án, KHÔNG chia sẻ.
+ * Tệp chứa dữ liệu nhân sự và mã băm mật khẩu: tải về để nhập vào Cloudflare rồi XÓA khỏi Drive.
+ * Không xuất phiên đăng nhập; ghi kèm danh sách tệp ảnh/PDF trên Drive để chuyển ở đợt sau.
+ */
+function exportAllData() {
+  requireEditorRun_();
+  var ss = SpreadsheetApp.openById(SPREADSHEET_ID), sheets = [], files = {};
+  ss.getSheets().forEach(function (sheet) {
+    var values = sheet.getLastRow() ? sheet.getDataRange().getDisplayValues() : [];
+    var headers = values.length ? values[0] : [];
+    sheets.push({ name: sheet.getName(), headers: headers, rows: values.slice(1) });
+    headers.forEach(function (header, index) {
+      if (['ANH_DAI_DIEN', 'LINK_PDF', 'LINK_CV', 'TEP_DINH_KEM'].indexOf(String(header).trim()) === -1) return;
+      values.slice(1).forEach(function (row) {
+        var match = String(row[index] || '').match(/(?:\/d\/|[?&]id=)([A-Za-z0-9_-]{15,})/) || String(row[index] || '').match(/^([A-Za-z0-9_-]{25,})$/);
+        if (match) files[match[1]] = sheet.getName() + '.' + header;
+      });
+    });
+  });
+  var props = PropertiesService.getScriptProperties().getProperties(), keep = {};
+  Object.keys(props).forEach(function (key) { if (key.indexOf(AUTH_SESSION_PREFIX) !== 0) keep[key] = props[key]; });
+  var payload = JSON.stringify({ exportedAt: new Date().toISOString(), spreadsheet: ss.getName(), sheets: sheets, props: keep, driveFiles: files });
+  var name = 'PHI LONG HR - xuat du lieu ' + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH-mm') + '.json';
+  var file = DriveApp.createFile(Utilities.newBlob(payload, 'application/json', name));
+  var summary = sheets.map(function (item) { return item.name + ': ' + item.rows.length; }).join(', ');
+  Logger.log('Đã xuất ' + sheets.length + ' sheet (' + summary + '). Tệp: ' + file.getUrl() + ' — tải về rồi xóa khỏi Drive.');
+  return { success: true, file: file.getUrl(), sheets: sheets.length, driveFiles: Object.keys(files).length };
+}
+
 /** Chạy hàm này một lần trong Apps Script để kiểm tra kết nối bảng dữ liệu. */
 function testConnection() {
   requireEditorRun_();

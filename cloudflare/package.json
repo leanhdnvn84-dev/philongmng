@@ -1,0 +1,15 @@
+{
+  "name": "phi-long-hr-cloudflare",
+  "private": true,
+  "type": "module",
+  "description": "PHI LONG HR chạy trên Cloudflare Workers + D1 + R2 (Code.gs chạy qua lớp tương thích Apps Script).",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "npm run build && wrangler dev --local --port 8787",
+    "test": "node --test test/",
+    "deploy:test": "npm run build && wrangler deploy --env test"
+  },
+  "devDependencies": {
+    "wrangler": "4.169.1"
+  }
+}

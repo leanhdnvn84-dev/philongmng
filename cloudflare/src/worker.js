@@ -1,0 +1,128 @@
+// PHI LONG HR trên Cloudflare Workers.
+//  POST /api/<hàm>      ← google.script.run từ giao diện (gas-shim.js)
+//  GET  /files/<id>     ← tệp trên R2 (ảnh, PDF, văn bản soạn tự do), cần phiên đăng nhập (cookie)
+//  POST /admin/<việc>   ← việc quản trị (cài đặt, nhập/xuất dữ liệu), cần khóa ADMIN_TOKEN
+//  scheduled            ← lịch nhắc hạn biểu mẫu và lưu trữ nhật ký
+import { app, publicFunctions } from '../gen/code.mjs';
+import { runFunction, loadSnapshot } from './runtime.js';
+import { assets } from '../gen/assets.mjs';
+
+const PUBLIC = new Set(publicFunctions);
+const BLOCKED = new Set(['doGet']);
+const COOKIE = 'plhr_session';
+const json = (data, status = 200, headers = {}) => new Response(JSON.stringify(data), { status, headers: Object.assign({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }, headers) });
+
+function cookieToken(request) {
+  const m = (request.headers.get('Cookie') || '').match(new RegExp('(?:^|;\\s*)' + COOKIE + '=([A-Za-z0-9-]+)'));
+  return m ? m[1] : '';
+}
+function sessionCookie(token, remember) {
+  return COOKIE + '=' + token + '; Path=/; HttpOnly; Secure; SameSite=Strict' + (remember ? '; Max-Age=' + 30 * 86400 : '');
+}
+
+async function api(request, env, fn) {
+  if (request.method !== 'POST') return json({ err: 'Phương thức không hợp lệ.' }, 405);
+  if (!PUBLIC.has(fn) || BLOCKED.has(fn)) return json({ err: 'Script function not found: ' + fn }, 404);
+  let body;
+  try { body = await request.json(); } catch (error) { return json({ err: 'Dữ liệu gửi lên không hợp lệ.' }, 400); }
+  const args = Array.isArray(body && body.args) ? body.args : [];
+  try {
+    const { result } = await runFunction(env, app, fn, args);
+    const headers = {};
+    // Cookie phiên chỉ dùng để mở tệp (/files); API vẫn xác thực bằng token như bản Apps Script.
+    if (fn === 'loginLocal' && result && result.token) headers['Set-Cookie'] = sessionCookie(result.token, !!result.remember);
+    if (fn === 'logoutLocal') headers['Set-Cookie'] = COOKIE + '=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0';
+    return json({ ok: result === undefined ? null : result }, 200, headers);
+  } catch (error) {
+    return json({ err: String(error && error.message || error) });
+  }
+}
+
+async function file(request, env, id) {
+  const token = cookieToken(request);
+  try { await runFunction(env, app, 'getSessionContext', [token]); }
+  catch (error) { return new Response('Vui lòng đăng nhập PHI LONG HR để xem tệp này.', { status: 401, headers: { 'Content-Type': 'text/plain; charset=utf-8' } }); }
+  const meta = await env.DB.prepare('SELECT name, mime FROM files WHERE id = ?').bind(id).first();
+  const obj = meta && await env.FILES.get(id);
+  if (!obj) return new Response('Không tìm thấy tệp.', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+  const mime = meta.mime || 'application/octet-stream';
+  // HTML do người dùng soạn: tải về, không hiển thị trên tên miền ứng dụng.
+  const inline = /^(application\/pdf|image\/(png|jpeg|gif|webp))$/i.test(mime);
+  return new Response(obj.body, { headers: {
+    'Content-Type': mime, 'Cache-Control': 'private, max-age=300', 'X-Content-Type-Options': 'nosniff',
+    'Content-Disposition': (inline ? 'inline' : 'attachment') + "; filename*=UTF-8''" + encodeURIComponent(meta.name || id)
+  } });
+}
+
+async function admin(request, env, action) {
+  const key = request.headers.get('x-admin-token') || '';
+  if (!env.ADMIN_TOKEN || env.ADMIN_TOKEN.length < 32 || key !== env.ADMIN_TOKEN) return json({ err: 'Không có quyền.' }, 403);
+  const body = await request.json().catch(() => ({}));
+  if (action === 'run') {
+    // Hàm cài đặt (setupLocalAuth, resetLocalAdminPassword…) chạy như "chủ dự án" trong trình soạn thảo Apps Script.
+    if (!app[body.fn] || body.fn.endsWith('_')) return json({ err: 'Không có hàm ' + body.fn }, 404);
+    try { const r = await runFunction(env, app, body.fn, body.args || [], { activeUser: 'owner@phi-long-hr' }); return json({ ok: r.result, logs: r.logs }); }
+    catch (error) { return json({ err: String(error && error.message || error) }); }
+  }
+  if (action === 'import') return json(await importSheets(env, body));
+  if (action === 'export') { const s = await loadSnapshot(env.DB); return json({ ok: { sheets: s.sheets.map(x => ({ name: x.name, headers: x.headers, rows: x.rows.map(r => r.vals) })) } }); }
+  if (action === 'stats') {
+    const r = await env.DB.prepare('SELECT s.name, s.ver, (SELECT COUNT(*) FROM rows r WHERE r.sheet = s.name) AS n FROM sheets s ORDER BY s.name').all();
+    return json({ ok: r.results });
+  }
+  return json({ err: 'Việc không hợp lệ.' }, 404);
+}
+
+/** Nhập dữ liệu (thay toàn bộ các sheet được gửi): { sheets: [{ name, headers, rows: [[...]] }], props?: {k: v} }. */
+async function importSheets(env, body) {
+  const db = env.DB, sheets = Array.isArray(body.sheets) ? body.sheets : [];
+  if (!sheets.length && !body.props) return { err: 'Không có dữ liệu để nhập.' };
+  const report = [];
+  for (const s of sheets) {
+    if (!s || !s.name || !Array.isArray(s.headers)) return { err: 'Sheet không hợp lệ.' };
+    const st = [
+      db.prepare('DELETE FROM rows WHERE sheet = ?').bind(s.name),
+      db.prepare('INSERT INTO sheets(name, headers, ver) VALUES (?, ?, 1) ON CONFLICT(name) DO UPDATE SET headers = excluded.headers, ver = sheets.ver + 1').bind(s.name, JSON.stringify(s.headers.map(String)))
+    ];
+    let n = 0;
+    (s.rows || []).forEach(row => {
+      const vals = (row || []).map(v => (v == null ? '' : String(v)));
+      while (vals.length && vals[vals.length - 1] === '') vals.pop();
+      if (!vals.length) return;
+      n++; st.push(db.prepare('INSERT INTO rows(sheet, pos, data) VALUES (?, ?, ?)').bind(s.name, n, JSON.stringify(vals)));
+    });
+    for (let i = 0; i < st.length; i += 200) await db.batch(st.slice(i, i + 200));
+    report.push({ name: s.name, rows: n });
+  }
+  if (body.props && typeof body.props === 'object') {
+    const st = Object.keys(body.props).map(k => db.prepare('INSERT INTO props(k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v').bind(k, String(body.props[k])));
+    for (let i = 0; i < st.length; i += 200) await db.batch(st.slice(i, i + 200));
+  }
+  return { ok: report };
+}
+
+const SECURITY = {
+  'X-Frame-Options': 'DENY', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=()', 'Strict-Transport-Security': 'max-age=31536000'
+};
+const decoded = new Map();
+function staticAsset(request, path) {
+  const a = assets[path];
+  if (!a || (request.method !== 'GET' && request.method !== 'HEAD')) return new Response('Không tìm thấy.', { status: 404, headers: Object.assign({ 'Content-Type': 'text/plain; charset=utf-8' }, SECURITY) });
+  if (!a.text && !decoded.has(path)) decoded.set(path, Uint8Array.from(atob(a.body), c => c.charCodeAt(0)));
+  return new Response(a.text ? a.body : decoded.get(path), { headers: Object.assign({ 'Content-Type': a.type, 'Cache-Control': a.type.startsWith('text/html') ? 'no-cache' : 'public, max-age=86400' }, SECURITY) });
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url), path = url.pathname;
+    if (path.startsWith('/api/')) return api(request, env, decodeURIComponent(path.slice(5)));
+    if (path.startsWith('/files/')) return file(request, env, decodeURIComponent(path.slice(7)));
+    if (path.startsWith('/admin/')) return admin(request, env, path.slice(7));
+    return staticAsset(request, path);
+  },
+  async scheduled(event, env, ctx) {
+    const fn = event.cron === '30 1 1 * *' ? 'archiveSystemLogs' : 'remindFormExpiry';
+    ctx.waitUntil(runFunction(env, app, fn, [{ triggerUid: 'cron:' + event.cron }]).catch(error => console.error(fn, error)));
+  }
+};

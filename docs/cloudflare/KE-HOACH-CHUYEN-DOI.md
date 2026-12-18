@@ -1,6 +1,19 @@
 # Kế hoạch chuyển PHI LONG HR sang Cloudflare (Workers + D1 + R2)
 
-Phiên bản nháp, 18/12/2026. Chưa thay đổi code ứng dụng. Kế hoạch này cần bạn duyệt và chốt các quyết định ở mục 7 trước khi bắt đầu.
+Ngày lập: 18/12/2026. Các quyết định ở mục 7 đã được chốt theo đề xuất:
+- Gói Workers Paid.
+- Tên miền: tạm dùng địa chỉ workers.dev; gắn tên miền riêng sau.
+- Email: tạm tắt, thư được lưu lại.
+- Sheet: giữ ở chế độ chỉ đọc làm lưu trữ.
+- Dữ liệu: chuyển bằng hàm `exportAllData()`.
+
+**Tiến độ:** Đợt 0–1 đã xong. Bản thử nghiệm chạy tại https://phi-long-hr-test.leanhdnvn84.workers.dev với dữ liệu mẫu; chi tiết trong `cloudflare/README.md`.
+
+**Điều chỉnh so với bản nháp:** ở Đợt 1, máy chủ **không viết lại** mà chạy nguyên bản Code.gs qua lớp tương thích Apps Script (`cloudflare/src/runtime.js`). Dữ liệu D1 lưu theo đúng mô hình sheet. Nhờ vậy:
+- giao diện và nghiệp vụ giống hệt bản cũ;
+- trong thời gian chạy song song, một bản Code.gs dùng chung cho cả hai nền tảng.
+
+Các đợt sau chuyển dần từng phân hệ sang bảng D1 chuẩn hóa.
 
 ## 1. Mục tiêu
 
