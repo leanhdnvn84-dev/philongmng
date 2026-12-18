@@ -37,7 +37,7 @@ npm run deploy:test                # triển khai bản thử nghiệm (cần CL
 
 | Thành phần | Giá trị |
 |---|---|
-| Worker | `phi-long-hr-test`, URL https://phi-long-hr-test.leanhdnvn84.workers.dev |
+| Worker | `philong-hr` (trước là `phi-long-hr-test`), URL https://philong-hr.leanhdnvn84.workers.dev |
 | D1 | `phi-long-hr-test` (vùng APAC) |
 | R2 | `phi-long-hr-test-files` |
 | Lịch chạy | 08:00 hằng ngày (giờ VN): nhắc hạn biểu mẫu; ngày 1 hằng tháng: lưu trữ nhật ký |

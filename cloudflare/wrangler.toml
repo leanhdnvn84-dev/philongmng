@@ -6,9 +6,10 @@ compatibility_flags = ["nodejs_compat"]
 [observability]
 enabled = true
 
-# Môi trường thử nghiệm (Đợt 0–1). Bản chính thức khai báo sau khi chốt dữ liệu thật.
+# Bản đang chạy với dữ liệu thật (chạy song song với Apps Script): https://philong-hr.leanhdnvn84.workers.dev
+# (khối cấu hình vẫn tên "test" để giữ lệnh triển khai; D1/R2 giữ tên cũ phi-long-hr-test vì đã chứa dữ liệu)
 [env.test]
-name = "phi-long-hr-test"
+name = "philong-hr"
 workers_dev = true
 preview_urls = false
 
