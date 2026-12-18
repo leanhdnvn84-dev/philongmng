@@ -23,6 +23,9 @@ node test/seed.mjs <url> <adminToken>          # dữ liệu MẪU (giả) + cà
 node test/e2e.mjs  <url> <adminToken> [ảnh/]   # 21 kiểm thử đầu-cuối (Chromium + Playwright)
 node test/hr.mjs   <url> <adminToken>          # 29 kiểm thử phân hệ Nhân sự (cần DRIVE_PHOTO_URL trỏ máy chủ ảnh giả, xem đầu tệp)
 node test/photo-ui.mjs <url> <adminToken>      # 5 kiểm thử giao diện tải ảnh
+node test/forms.mjs <url> <adminToken>         # 27 kiểm thử Biểu mẫu (Worker chạy với --test-scheduled)
+node test/forms-ui.mjs <url> <adminToken>      # 7 kiểm thử giao diện Biểu mẫu (soạn văn bản, bảng tính, lưu PDF)
+bash scripts/test-all.sh                       # chạy MỌI bộ, mỗi bộ trên D1/R2 cục bộ sạch
 node test/perf.mjs <url> <adminToken>          # đo thời gian với ~9.000 dòng (GHI ĐÈ dữ liệu – chỉ chạy trên bản thử)
 npm run deploy:test                # triển khai bản thử nghiệm (cần CLOUDFLARE_API_TOKEN)
 ```
@@ -52,7 +55,14 @@ npm run deploy:test                # triển khai bản thử nghiệm (cần CL
    - Worker tải ảnh từ Google Drive (ảnh cũ đã được chia sẻ theo liên kết).
    - Ảnh lỗi được liệt kê trong `failed`, các ảnh khác vẫn chạy tiếp.
    - Chạy lại không bị chuyển trùng.
-5. PDF và văn bản soạn tự do cũ trên Drive được chuyển ở Đợt 3 (Biểu mẫu).
+5. Chuyển văn bản soạn tự do và PDF cũ:
+   - Trong Apps Script, chạy **`exportFormFiles`**, lặp lại cho tới khi nhật ký ghi "ĐÃ XONG". Mỗi lần xuất tối đa khoảng 20 MB.
+   - Tải các tệp JSON về rồi chạy:
+     ```
+     node scripts/import-files.mjs <url> <khóa> <tệp…>
+     ```
+     Lệnh lưu tệp lên R2 và tự sửa liên kết trong phiếu. Chạy lại không tạo bản trùng.
+   - Xóa các tệp JSON trên Drive sau khi nhập.
 
 ## Đợt 2 – Nhân sự (đã xong)
 
@@ -68,6 +78,21 @@ npm run deploy:test                # triển khai bản thử nghiệm (cần CL
   - DB-01: đề xuất điều chuyển ghi trong khóa và kiểm tra mã phòng ban/chức vụ.
   - Chặn chèn công thức `= + - @` ở hồ sơ và điều chuyển.
 - **Đã kiểm thử trên Worker:** thêm/sửa nhân viên, lịch sử công việc tự ghi, nhập Excel, ảnh, điều chuyển, sổ lao động, quyết định nâng lương / chấm dứt HĐLĐ (ghi ngược hồ sơ, khóa tài khoản, cấp số đồng thời không trùng), chuyển ảnh cũ.
+
+## Đợt 3 – Biểu mẫu (đã xong)
+
+- **Đã sửa trong Code.gs, áp dụng cho cả hai nền tảng:**
+  - SEC-05: phiếu được chặn chèn công thức.
+  - SEC-09: chỉ người lập hoặc người có quyền duyệt được lưu PDF.
+  - SEC-10: chỉ người lập được trình/hủy phiếu, không tự duyệt phiếu của mình; ghi trong khóa.
+  - SEC-11: Người sử dụng chỉ lập phiếu cho chính mình.
+  - SEC-22: máy chủ từ chối văn bản soạn tự do có thẻ hoặc thuộc tính chạy được mã.
+  - BIZ-05: Người sử dụng thấy phiếu do mình lập.
+  - DB-01: lưu phiếu trong khóa.
+- **Chuyển tệp cũ:** hàm `exportFormFiles()` (Apps Script) kết hợp `/admin/put-files` và `/admin/relink-forms` (bảng `file_migrations`).
+- **Nhãn theo nền tảng:** trên bản Cloudflare, nút và thông báo ghi "hệ thống" thay vì "Google Drive".
+- **Lịch 08:00:** nhắc hạn biểu mẫu; thư được lưu vào hộp chờ gửi (xem bằng `/admin/outbox`).
+- **Chưa đổi (chờ quyết định nghiệp vụ):** BIZ-04 – phiếu mới ở trạng thái "Đã lập", quy trình trình/duyệt không có nút trên giao diện.
 
 ## Giới hạn hiện tại (xử lý ở các đợt sau)
 

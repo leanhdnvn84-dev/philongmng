@@ -7,7 +7,7 @@ Ngày lập: 18/12/2026. Các quyết định ở mục 7 đã được chốt t
 - Sheet: giữ ở chế độ chỉ đọc làm lưu trữ.
 - Dữ liệu: chuyển bằng hàm `exportAllData()`.
 
-**Tiến độ:** Đợt 0–1 và Đợt 2 (Nhân sự) đã xong. Bản thử nghiệm chạy tại https://phi-long-hr-test.leanhdnvn84.workers.dev với dữ liệu mẫu; chi tiết trong `cloudflare/README.md`.
+**Tiến độ:** Đợt 0–1, Đợt 2 (Nhân sự) và Đợt 3 (Biểu mẫu) đã xong. Bản thử nghiệm chạy tại https://phi-long-hr-test.leanhdnvn84.workers.dev với dữ liệu mẫu; chi tiết trong `cloudflare/README.md`.
 
 **Điều chỉnh so với bản nháp:** ở Đợt 1, máy chủ **không viết lại** mà chạy nguyên bản Code.gs qua lớp tương thích Apps Script (`cloudflare/src/runtime.js`). Dữ liệu D1 lưu theo đúng mô hình sheet. Nhờ vậy:
 - giao diện và nghiệp vụ giống hệt bản cũ;

@@ -66,6 +66,9 @@ async function admin(request, env, action) {
   }
   if (action === 'import') return json(await importSheets(env, body));
   if (action === 'migrate-photos') return json(await migratePhotos(env, body));
+  if (action === 'put-files') return json(await putFiles(env, body));
+  if (action === 'relink-forms') return json(await relinkForms(env));
+  if (action === 'outbox') return json({ ok: (await env.DB.prepare('SELECT id, created, recipients, subject, status FROM mail_outbox ORDER BY id DESC LIMIT 50').all()).results });
   if (action === 'export') { const s = await loadSnapshot(env.DB); return json({ ok: { sheets: s.sheets.map(x => ({ name: x.name, headers: x.headers, rows: x.rows.map(r => r.vals) })) } }); }
   if (action === 'stats') {
     const r = await env.DB.prepare('SELECT s.name, s.ver, (SELECT COUNT(*) FROM rows r WHERE r.sheet = s.name) AS n FROM sheets s ORDER BY s.name').all();
@@ -115,6 +118,55 @@ async function migratePhotos(env, body) {
     } catch (error) { report.failed.push(who + ': ' + (error && error.message || error)); }
   }
   return { ok: report };
+}
+
+/** Nhận tệp Drive cũ (base64) do exportFormFiles() xuất: lưu R2 + bảng files; bỏ qua tệp đã chuyển. */
+async function putFiles(env, body) {
+  const db = env.DB, files = Array.isArray(body.files) ? body.files : [], report = { stored: 0, skipped: 0, failed: [] };
+  let folder = (await db.prepare("SELECT v FROM props WHERE k = 'FORM_DRIVE_FOLDER_ID'").first() || {}).v;
+  if (!folder || !(await db.prepare('SELECT id FROM folders WHERE id = ?').bind(folder).first())) {
+    folder = 'd_' + crypto.randomUUID().replace(/-/g, '');
+    await db.batch([db.prepare('INSERT INTO folders(id, name, parent) VALUES (?, ?, NULL)').bind(folder, 'PHI LONG HR - Văn bản biểu mẫu'),
+      db.prepare("INSERT INTO props(k, v) VALUES ('FORM_DRIVE_FOLDER_ID', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(folder)]);
+  }
+  for (const f of files) {
+    try {
+      if (!f || !/^[A-Za-z0-9_-]{15,}$/.test(String(f.driveId || ''))) throw new Error('mã tệp không hợp lệ');
+      if (await db.prepare('SELECT file_id FROM file_migrations WHERE drive_id = ?').bind(f.driveId).first()) { report.skipped++; continue; }
+      const bytes = Uint8Array.from(atob(String(f.base64 || '')), c => c.charCodeAt(0)), mime = String(f.mime || 'application/octet-stream');
+      if (f.kind === 'pdf' && String.fromCharCode(...bytes.slice(0, 4)) !== '%PDF') throw new Error('không phải PDF');
+      const id = 'f_' + crypto.randomUUID().replace(/-/g, '');
+      await env.FILES.put(id, bytes, { httpMetadata: { contentType: mime } });
+      await db.batch([
+        db.prepare('INSERT INTO files(id, name, mime, size, folder, created) VALUES (?, ?, ?, ?, ?, ?)').bind(id, String(f.name || id).slice(0, 200), mime, bytes.length, folder, new Date().toISOString()),
+        db.prepare('INSERT INTO file_migrations(drive_id, file_id, kind, created) VALUES (?, ?, ?, ?)').bind(f.driveId, id, String(f.kind || ''), new Date().toISOString())
+      ]);
+      report.stored++;
+    } catch (error) { report.failed.push((f && (f.phieu || f.driveId)) + ': ' + (error && error.message || error)); }
+  }
+  return { ok: report };
+}
+
+/** Thay mã tệp Drive trong PHIEU_BIEU_MAU (văn bản soạn tự do, LINK_PDF) bằng tệp R2 đã chuyển. Chạy lại an toàn. */
+async function relinkForms(env) {
+  const db = env.DB, sheet = await db.prepare("SELECT headers FROM sheets WHERE name = 'PHIEU_BIEU_MAU'").first();
+  if (!sheet) return { ok: { updated: 0 } };
+  const headers = JSON.parse(sheet.headers), cJson = headers.indexOf('DU_LIEU_MAU_JSON'), cPdf = headers.indexOf('LINK_PDF');
+  const map = new Map((await db.prepare('SELECT drive_id, file_id FROM file_migrations').all()).results.map(r => [r.drive_id, r.file_id]));
+  const rows = (await db.prepare("SELECT id, ver, data FROM rows WHERE sheet = 'PHIEU_BIEU_MAU'").all()).results, st = [];
+  for (const row of rows) {
+    const vals = JSON.parse(row.data); let changed = false;
+    if (cJson >= 0 && vals[cJson]) {
+      try { const d = JSON.parse(vals[cJson]); if (d && d.free && d.free.file && map.has(d.free.file)) { d.free.file = map.get(d.free.file); vals[cJson] = JSON.stringify(d); changed = true; } } catch (error) {}
+    }
+    if (cPdf >= 0 && vals[cPdf]) {
+      const m = String(vals[cPdf]).match(/(?:\/d\/|[?&]id=)([A-Za-z0-9_-]{15,})/);
+      if (m && map.has(m[1])) { vals[cPdf] = '/files/' + map.get(m[1]); changed = true; }
+    }
+    if (changed) st.push(db.prepare('UPDATE rows SET data = ?, ver = ver + 1 WHERE id = ? AND ver = ?').bind(JSON.stringify(vals), row.id, row.ver));
+  }
+  for (let i = 0; i < st.length; i += 100) await db.batch(st.slice(i, i + 100));
+  return { ok: { updated: st.length, known: map.size } };
 }
 
 /** Nhập dữ liệu (thay toàn bộ các sheet được gửi): { sheets: [{ name, headers, rows: [[...]] }], props?: {k: v} }. */

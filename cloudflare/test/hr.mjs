@@ -12,7 +12,15 @@ const srv = http.createServer((q, s) => { if (q.url.includes('id=GONE')) { s.wri
 
 const temp = (await admin('run', { fn: 'resetLocalAdminPassword' })).ok.temporaryPassword;
 const A = (await api('loginLocal', { username: 'admin', password: temp })).ok.token;
-const mk = async (u, role, emp) => { await admin('run', { fn: 'testConnection' }); const r = await api('saveSystemAccount', { _sessionToken: A, TEN_DANG_NHAP: u + Date.now() % 100000, MA_NHAN_VIEN: emp, MA_VAI_TRO: role }); if (r.err) throw new Error(r.err); const l = await api('loginLocal', { username: r.ok.username, password: r.ok.temporaryPassword }); return { tok: l.ok.token, cookie: l.cookie, name: r.ok.username }; };
+const mk = async (u, role, emp) => {
+  // Dùng lại tài khoản đã có (một nhân viên không có 2 tài khoản cùng vai trò): đặt lại mật khẩu tạm.
+  let r = await api('saveSystemAccount', { _sessionToken: A, TEN_DANG_NHAP: u + (Date.now() % 100000), MA_NHAN_VIEN: emp, MA_VAI_TRO: role }), name, pw;
+  const dup = /tài khoản "([^"]+)"/.exec(r.err || '');
+  if (dup) { const x = await api('resetSystemAccountPassword', { _sessionToken: A, ID_NGUOI_DUNG: dup[1] }); if (x.err) throw new Error(x.err); name = dup[1]; pw = x.ok.temporaryPassword; }
+  else if (r.err) throw new Error(r.err); else { name = r.ok.username; pw = r.ok.temporaryPassword; }
+  const l = await api('loginLocal', { username: name, password: pw }); if (l.err) throw new Error(l.err);
+  return { tok: l.ok.token, cookie: l.cookie, name };
+};
 const M = await mk('ql', 'ROLE-MANAGER', 'NV002'), U = await mk('nv', 'ROLE-USER', 'NV001'), IT = await mk('kt', 'ROLE-IT', 'NV003');
 t(M.tok && U.tok && IT.tok, 'tạo tài khoản Quản lý / Người sử dụng / Kỹ thuật');
 

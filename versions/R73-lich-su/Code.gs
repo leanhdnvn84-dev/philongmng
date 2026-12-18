@@ -1735,10 +1735,15 @@ function formTemplateRecord_(seed) {
   };
 }
 
+/** Chuỗi người dùng nhập bắt đầu bằng = + - @ được ghi dạng chữ (dấu ' không hiển thị trên Sheet): chặn chèn công thức. */
+function sheetText_(value) {
+  return typeof value === 'string' && /^[=+@-]/.test(value) ? "'" + value : value;
+}
+
 function appendFormRecord_(sheet, meta, record) {
   var rowNumber = Math.max(2, sheet.getLastRow() + 1);
   sheet.getRange(rowNumber, 1, 1, meta.headers.length).setValues([meta.headers.map(function (header) {
-    return header ? (record[header] == null ? '' : record[header]) : '';
+    return header ? (record[header] == null ? '' : sheetText_(record[header])) : '';
   })]);
   return rowNumber;
 }
@@ -1959,6 +1964,8 @@ function saveFormRequest(input) {
   var template = formTemplateById_(ss, input.ID_BIEU_MAU);
   if (!template) throw new Error('Biểu mẫu đã chọn không tồn tại trong DM_BIEU_MAU.');
   var employeeCode = String(input.MA_NHAN_VIEN || '').trim(), employee = null;
+  // Người sử dụng chỉ lập phiếu cho chính mình (hoặc phiếu không gắn nhân viên).
+  if (employeeCode && key_(auth.roleCode) === 'role-user' && key_(employeeCode) !== key_(auth.employeeCode)) throw new Error('Tài khoản chỉ được lập phiếu cho chính mình.');
   if (employeeCode) {
     employee = masterRowByCode_(ss, 'DM_NHAN_VIEN', 'MA_NHAN_VIEN', employeeCode);
     if (!employee) throw new Error('Không tìm thấy nhân viên liên quan.');
@@ -1970,6 +1977,7 @@ function saveFormRequest(input) {
   }
   var freeHtml = String(input.FREE_HTML || '');
   if (freeHtml && (freeHtml.length > 1500000 || !detail.free)) throw new Error('Văn bản soạn tự do không hợp lệ hoặc quá lớn.');
+  if (freeHtml) formFreeHtmlCheck_(freeHtml);
   var shared = formSharedFields_(detail.fields || {});
   var sheet = ss.getSheetByName('PHIEU_BIEU_MAU') || ensureFormSheet_(ss, 'PHIEU_BIEU_MAU'), meta = headers_(sheet), now = new Date(), formDate = input.NGAY_LAP ? parseAttendanceDate_(input.NGAY_LAP, 'Ngày lập') : now;
   var record = {
@@ -1989,7 +1997,10 @@ function saveFormRequest(input) {
     detail.free.file = file.getId();
     record.DU_LIEU_MAU_JSON = JSON.stringify(detail);
   }
-  var rowNumber = appendFormRecord_(sheet, meta, record);
+  // Ghi dòng mới trong khóa: hai người lưu cùng lúc không ghi đè cùng một dòng.
+  var lock = LockService.getScriptLock(), rowNumber;
+  lock.waitLock(15000);
+  try { rowNumber = appendFormRecord_(sheet, meta, record); } finally { lock.releaseLock(); }
   // Gộp định dạng theo nhóm ô (một lệnh mỗi nhóm) thay vì từng ô.
   var a1 = function (fields, when) {
     return fields.filter(function (field) { return meta.columns[field] && (!when || record[field]); }).map(function (field) { return columnLetter_(meta.columns[field]) + rowNumber; });
@@ -2004,7 +2015,7 @@ function saveFormRequest(input) {
     var values = sheet.getRange(rowNumber, 1, 1, meta.headers.length).getDisplayValues()[0];
     saved = {};
     meta.headers.forEach(function (header, index) { if (header) saved[header] = values[index] || ''; });
-    if (key_(auth.roleCode) === 'role-user' && auth.employeeCode && saved.MA_NHAN_VIEN && key_(saved.MA_NHAN_VIEN) !== key_(auth.employeeCode)) saved = null;
+    if (!formRowVisible_(auth, saved)) saved = null;
   } catch (error) { saved = null; }
   return { success: true, id: record.ID_PHIEU, row: saved };
 }
@@ -2015,6 +2026,34 @@ function columnLetter_(column) {
   return text;
 }
 
+/** Người sử dụng thấy phiếu của chính mình: phiếu đứng tên mình hoặc do mình lập. */
+function formRowVisible_(auth, row) {
+  if (!row || key_(auth.roleCode) !== 'role-user') return true;
+  if (key_(row.NGUOI_TAO) && key_(row.NGUOI_TAO) === key_(auth.username)) return true;
+  return !!auth.employeeCode && key_(row.MA_NHAN_VIEN) === key_(auth.employeeCode);
+}
+
+/** Người lập phiếu (hoặc Quản trị) mới được thao tác trên phiếu: hủy, trình, lưu PDF. */
+function formIsOwner_(auth, row) {
+  return authIsAdmin_(auth) || (!!key_(row && row.NGUOI_TAO) && (key_(row.NGUOI_TAO) === key_(auth.username) || key_(row.NGUOI_TAO) === key_(auth.email)));
+}
+
+/**
+ * Kiểm tra lại văn bản soạn tự do ở máy chủ (trình duyệt đã lọc; đây là lớp chặn thứ hai):
+ * từ chối thẻ/thuộc tính có thể chạy mã thay vì cố "làm sạch" bằng biểu thức chính quy.
+ */
+function formFreeHtmlCheck_(html) {
+  // Bảng tính tự do được gửi dạng JSON (giao diện escape khi hiển thị), không phải HTML.
+  if (/^\s*\{/.test(String(html))) { try { JSON.parse(html); return; } catch (error) {} }
+  var tags = String(html).match(/<[^>]*>/g) || [], bad = '';
+  tags.some(function (tag) {
+    if (/^<\s*\/?\s*(script|style|iframe|frame|object|embed|svg|math|link|meta|base|form|input|button|textarea|select|option|template|noscript|canvas|video|audio|source|img|image|picture|a|area|map|applet|xml)\b/i.test(tag)) bad = tag;
+    else if (/\son[a-z]+\s*=|\s(src|href|srcdoc|action|formaction|xlink:href|background)\s*=|(javascript|vbscript)\s*:|expression\s*\(|url\s*\(|@import/i.test(tag)) bad = tag;
+    return !!bad;
+  });
+  if (bad) throw new Error('Văn bản soạn tự do chứa nội dung không được phép: ' + bad.slice(0, 60));
+}
+
 /** Đọc bản đầy đủ của văn bản soạn tự do đã cất trên Drive (khi quá dài để nằm trong ô Sheets). */
 function getFormFreeHtml(input) {
   input = input || {};
@@ -2022,7 +2061,7 @@ function getFormFreeHtml(input) {
   if (!id) throw new Error('Thiếu phiếu biểu mẫu.');
   if (!authCanSheet_(auth, 'PHIEU_BIEU_MAU')) throw new Error('Tài khoản không có quyền xem phiếu biểu mẫu.');
   var ss = SpreadsheetApp.openById(SPREADSHEET_ID), row = formRequestFind_(ss, id).data;
-  if (key_(auth.roleCode) === 'role-user' && auth.employeeCode && key_(row.MA_NHAN_VIEN) !== key_(auth.employeeCode)) throw new Error('Tài khoản không có quyền xem phiếu này.');
+  if (!formRowVisible_(auth, row)) throw new Error('Tài khoản không có quyền xem phiếu này.');
   var detail = {};
   try { detail = JSON.parse(String(row.DU_LIEU_MAU_JSON || '{}')) || {}; } catch (error) { detail = {}; }
   var fileId = detail.free && detail.free.file;
@@ -2124,7 +2163,14 @@ function updateFormRequestStatus(input) {
   }, rule = rules[status];
   if (!id) throw new Error('Thiếu phiếu biểu mẫu cần xử lý.');
   if (!rule) throw new Error('Trạng thái phiếu không hợp lệ.');
-  var auth = requirePermission_(input._sessionToken, 'BIEU_MAU', rule.action), ss = SpreadsheetApp.openById(SPREADSHEET_ID), found = formRequestFind_(ss, id);
+  var auth = requirePermission_(input._sessionToken, 'BIEU_MAU', rule.action), ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+  var lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+  var found = formRequestFind_(ss, id);
+  // Trình/hủy: chỉ người lập (hoặc Quản trị). Duyệt/từ chối: không tự duyệt phiếu của mình (trừ Quản trị).
+  if (rule.action === 'THEM' && !formIsOwner_(auth, found.data)) throw new Error('Chỉ người lập phiếu được ' + rule.label.toLowerCase() + '.');
+  if (rule.action === 'DUYET' && !authIsAdmin_(auth) && formIsOwner_(auth, found.data)) throw new Error('Không được tự duyệt phiếu do mình lập.');
   var current = String(found.data.TRANG_THAI || 'Nháp').trim() || 'Nháp';
   if (rule.from.map(key_).indexOf(key_(current)) === -1) throw new Error('Phiếu đang ở trạng thái "' + current + '", không thể chuyển sang "' + status + '".');
   var sheet = found.sheet, meta = found.meta, rowNumber = found.rowNumber, before = found.data, now = new Date();
@@ -2133,9 +2179,12 @@ function updateFormRequestStatus(input) {
     if (meta.columns.NGUOI_DUYET) sheet.getRange(rowNumber, meta.columns.NGUOI_DUYET).setValue(auth.username || auth.email || 'Hệ thống');
     if (meta.columns.NGAY_DUYET) sheet.getRange(rowNumber, meta.columns.NGAY_DUYET).setValue(now).setNumberFormat('dd/MM/yyyy HH:mm');
   }
-  if (meta.columns.GHI_CHU && Object.prototype.hasOwnProperty.call(input, 'GHI_CHU')) sheet.getRange(rowNumber, meta.columns.GHI_CHU).setValue(String(input.GHI_CHU || '').trim());
+  if (meta.columns.GHI_CHU && Object.prototype.hasOwnProperty.call(input, 'GHI_CHU')) sheet.getRange(rowNumber, meta.columns.GHI_CHU).setValue(sheetText_(String(input.GHI_CHU || '').trim()));
   formHistoryWrite_(found, formHistoryEntry_(auth, rule.label, reason));
   var after = objectFromRow_(meta, sheet.getRange(rowNumber, 1, 1, meta.headers.length).getDisplayValues()[0]);
+  } finally {
+    lock.releaseLock();
+  }
   writeSystemLog_(ss, auth, 'BIEU_MAU', rule.action, id, formLogSlim_(before), formLogSlim_(after), rule.label + (reason ? ': ' + reason : '') + '.');
   var title = (before.TIEU_DE || before.TEN_BIEU_MAU || 'Phiếu biểu mẫu') + (before.SO_VAN_BAN ? ' (' + before.SO_VAN_BAN + ')' : ''), sent = 0;
   if (status === 'Chờ duyệt') sent = formSendMail_(formNotifyEmails_(ss, { approvers: true }), '[PHI LONG HR] Phiếu chờ duyệt: ' + title, (auth.displayName || auth.username || 'Người dùng') + ' đã trình duyệt phiếu "' + title + '".\nVui lòng mở PHI LONG HR > Biểu mẫu để xem và duyệt.');
@@ -2160,6 +2209,7 @@ function saveFormPdf(input) {
   if (pdfData && pdfData.length > 40000000) throw new Error('Tệp PDF quá lớn để lưu.');
   if (!pdfData && (!html || html.length > 2000000)) throw new Error('Nội dung in không hợp lệ hoặc quá lớn.');
   var ss = SpreadsheetApp.openById(SPREADSHEET_ID), found = formRequestFind_(ss, id), row = found.data;
+  if (!formIsOwner_(auth, row) && !authCan_(ss, auth.roleCode, 'BIEU_MAU', 'DUYET')) throw new Error('Chỉ người lập phiếu hoặc người có quyền duyệt được lưu PDF cho phiếu này.');
   // Phiếu dùng cho cá nhân từng tài khoản, không qua duyệt: lưu PDF được ngay, trừ phiếu đã hủy.
   if (key_(row.TRANG_THAI) === key_('Đã hủy')) throw new Error('Phiếu đã hủy, không lưu PDF.');
   var template = formTemplateById_(ss, row.ID_BIEU_MAU) || {}, folder = formDriveFolder_(template.PHAN_HE || FORM_TEMPLATE_MODULES[row.ID_BIEU_MAU]);
@@ -2505,6 +2555,7 @@ function getAppData(input) {
     Object.keys(data).forEach(function (name) {
       if (!data[name] || !Array.isArray(data[name].rows)) return;
       data[name].rows = data[name].rows.filter(function (row) {
+        if (name === 'PHIEU_BIEU_MAU') return formRowVisible_(auth, row);
         return !Object.prototype.hasOwnProperty.call(row, 'MA_NHAN_VIEN') || key_(row.MA_NHAN_VIEN) === key_(auth.employeeCode);
       });
     });
@@ -2543,6 +2594,48 @@ function exportAllData() {
   var summary = sheets.map(function (item) { return item.name + ': ' + item.rows.length; }).join(', ');
   Logger.log('Đã xuất ' + sheets.length + ' sheet (' + summary + '). Tệp: ' + file.getUrl() + ' — tải về rồi xóa khỏi Drive.');
   return { success: true, file: file.getUrl(), sheets: sheets.length, driveFiles: Object.keys(files).length };
+}
+
+/**
+ * Chuyển sang Cloudflare (sau exportAllData): xuất nội dung tệp Drive của biểu mẫu (văn bản soạn tự do, PDF đã lưu)
+ * thành các tệp JSON (base64) trong Drive của chủ dự án. Mỗi lần chạy xuất tối đa ~20 MB / 4 phút;
+ * nhật ký ghi "CHẠY LẠI" khi còn tệp chưa xuất. Chạy resetExportFormFiles() để làm lại từ đầu.
+ */
+function exportFormFiles() {
+  requireEditorRun_();
+  var started = Date.now(), store = PropertiesService.getScriptProperties(), cursor = Number(store.getProperty('EXPORT_FORM_FILES_CURSOR') || 0);
+  var rows = readSheet_(SpreadsheetApp.openById(SPREADSHEET_ID), 'PHIEU_BIEU_MAU').rows, refs = [];
+  rows.forEach(function (row) {
+    var detail = {};
+    try { detail = JSON.parse(String(row.DU_LIEU_MAU_JSON || '{}')) || {}; } catch (error) { detail = {}; }
+    if (detail.free && detail.free.file) refs.push({ id: String(detail.free.file), phieu: row.ID_PHIEU, kind: 'free' });
+    var pdf = driveFileIdSafe_(row.LINK_PDF);
+    if (pdf) refs.push({ id: pdf, phieu: row.ID_PHIEU, kind: 'pdf' });
+  });
+  var out = [], size = 0, errors = [];
+  while (cursor < refs.length && size < 20 * 1024 * 1024 && Date.now() - started < 240000) {
+    var ref = refs[cursor++];
+    try {
+      var file = DriveApp.getFileById(ref.id), blob = file.getBlob(), data = Utilities.base64Encode(blob.getBytes());
+      out.push({ driveId: ref.id, phieu: ref.phieu, kind: ref.kind, name: file.getName(), mime: blob.getContentType() || file.getMimeType(), base64: data });
+      size += data.length;
+    } catch (error) { errors.push(ref.phieu + ' (' + ref.kind + '): ' + (error && error.message || error)); }
+  }
+  store.setProperty('EXPORT_FORM_FILES_CURSOR', String(cursor));
+  var url = '';
+  if (out.length) {
+    var name = 'PHI LONG HR - tep bieu mau ' + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH-mm-ss') + '.json';
+    url = DriveApp.createFile(Utilities.newBlob(JSON.stringify({ files: out }), 'application/json', name)).getUrl();
+  }
+  var done = cursor >= refs.length;
+  Logger.log('Đã xuất ' + out.length + ' tệp (' + cursor + '/' + refs.length + ')' + (url ? ': ' + url : '') + (errors.length ? '. Lỗi: ' + errors.join('; ') : '') + (done ? '. ĐÃ XONG.' : '. CHẠY LẠI exportFormFiles để xuất tiếp.'));
+  return { success: true, exported: out.length, progress: cursor + '/' + refs.length, done: done, file: url, errors: errors };
+}
+
+function resetExportFormFiles() {
+  requireEditorRun_();
+  PropertiesService.getScriptProperties().deleteProperty('EXPORT_FORM_FILES_CURSOR');
+  return { success: true };
 }
 
 /** Chạy hàm này một lần trong Apps Script để kiểm tra kết nối bảng dữ liệu. */
