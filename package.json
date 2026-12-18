@@ -16,6 +16,7 @@
     "cf:deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.22.0",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.38.0",
     "@types/qrcode": "1.5.5",

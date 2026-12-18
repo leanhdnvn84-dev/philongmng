@@ -2,13 +2,17 @@
 
 // "Thêm / Sửa đề xuất" popup (V191 layout): header fields + a table of items, saved together.
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Loader2, Plus, X } from 'lucide-react'
+import { Camera, Loader2, Plus, X } from 'lucide-react'
+import { shrink } from '@/components/Attachments'
 import Portal from '@/components/Portal'
 import { NV_NGHI, PROPOSAL_KINDS } from '@/lib/resources'
 import { dongThayDoi, type DongKeHoach } from '@/lib/deXuatSua'
 
 interface Opt { value: string; label: string; sub?: string; dvt?: string }
-interface Line { id_vat_tu: string | null; id_thiet_bi: string | null; ten: string; dvt: string; so_luong: string; don_gia: string; nha_cung_cap: string }
+interface Line { id_vat_tu: string | null; id_thiet_bi: string | null; ten: string; dvt: string; so_luong: string; don_gia: string; nha_cung_cap: string; nghi?: string[] }
+// ô AI đọc chưa chắc: tô vàng cho người dùng kiểm tra; sửa ô thì hết vàng
+const VANG = '!border-amber-400 !bg-amber-50'
+const vang = (l: Line, f: string) => (l.nghi?.includes(f) ? VANG : '')
 type Row = Record<string, any>
 
 const fold = (v: unknown) => String(v ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/gi, 'd').toLowerCase()
@@ -114,6 +118,10 @@ export default function ProposalForm({ kind: kindIn, row, onClose, onSaved }: { 
   const [plan, setPlan] = useState<DongKeHoach[] | null>(null)
   const bodyRef = useRef<HTMLDivElement>(null)
   const [fresh, setFresh] = useState<null | { line: number; ten: string; dvt: string; nhom: string; busy: boolean; err: string }>(null)
+  // Đọc từ ảnh (AI): ảnh được giữ lại để đính kèm vào đề xuất sau khi lưu
+  const [anhAi, setAnhAi] = useState<File[]>([])
+  const [ai, setAi] = useState<{ busy: boolean; msg: string; err: boolean }>({ busy: false, msg: '', err: false })
+  const anhRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     document.body.style.overflow = 'hidden'
@@ -157,23 +165,62 @@ export default function ProposalForm({ kind: kindIn, row, onClose, onSaved }: { 
   const total = lines.reduce((a, l) => a + (Number(l.so_luong) || 0) * (Number(l.don_gia) || 0), 0)
   const word = kind === 'MUA_VAT_TU' ? 'vật tư' : 'thiết bị'
   const title = `${isEdit ? 'Sửa' : 'Thêm'} đề xuất ${(PROPOSAL_KINDS[kind] ?? '').toLowerCase()}`
-  const upd = (i: number, p: Partial<Line>) => setLines((ls) => ls.map((l, x) => (x === i ? { ...l, ...p } : l)))
+  const upd = (i: number, p: Partial<Line>) => setLines((ls) => ls.map((l, x) => {
+    if (x !== i) return l
+    const sua = Object.keys(p).flatMap((k) => (k === 'id_vat_tu' || k === 'id_thiet_bi' ? ['ten'] : [k]))
+    return { ...l, ...p, nghi: l.nghi?.filter((f) => !sua.includes(f)) }
+  }))
   const addLine = () => { setLines((ls) => [...ls, blank()]); setTimeout(() => bodyRef.current?.scrollTo({ top: 99999, behavior: 'smooth' }), 50) }
 
   const lineTotal = (l: Line) => (Number(l.so_luong) || 0) * (Number(l.don_gia) || 0)
-  const itemInput = (l: Line, i: number) => (<>
+  const itemInput = (l: Line, i: number) => (<div className={l.nghi?.includes('ten') ? 'rounded-lg ring-2 ring-amber-300' : ''}>
     {kind === 'MUA_VAT_TU'
       ? <Picker options={items} value={l.id_vat_tu} text={l.ten} onPick={(o) => upd(i, o ? { id_vat_tu: o.value, ten: o.label, dvt: o.dvt ?? '' } : { id_vat_tu: null })} onCreate={(t) => openNew(i, t)} placeholder="Chọn vật tư trong danh mục kho…" ariaLabel={`Vật tư dòng ${i + 1}`} />
       : kind === 'MUA_THIET_BI'
         ? <input className="input" aria-label={`Thiết bị dòng ${i + 1}`} placeholder="Tên thiết bị cần mua…" value={l.ten} onChange={(e) => upd(i, { ten: e.target.value })} />
         : <Picker options={devices} value={l.id_thiet_bi} text={l.ten} onPick={(o) => upd(i, o ? { id_thiet_bi: o.value, ten: o.label } : { id_thiet_bi: null })} onText={(t) => upd(i, { ten: t })} placeholder="Gõ mã hoặc tên thiết bị…" ariaLabel={`Thiết bị dòng ${i + 1}`} />}
     {l.dvt && kind === 'MUA_VAT_TU' && <div className="mt-0.5 text-[11.5px] text-ink-mute">ĐVT: {l.dvt}</div>}
-  </>)
-  const nccInput = (l: Line, i: number) => <input className="input" aria-label={`Nhà cung cấp dòng ${i + 1}`} value={l.nha_cung_cap} onChange={(e) => upd(i, { nha_cung_cap: e.target.value })} />
-  const qtyInput = (l: Line, i: number) => <input className="input text-center" inputMode="decimal" aria-label={`Số lượng dòng ${i + 1}`} value={l.so_luong} onChange={(e) => upd(i, { so_luong: e.target.value.replace(',', '.') })} />
-  const priceInput = (l: Line, i: number) => <input className="input text-right" inputMode="numeric" aria-label={`Đơn giá dòng ${i + 1}`} value={l.don_gia} onChange={(e) => upd(i, { don_gia: e.target.value.replace(/[^\d.]/g, '') })} />
+    {kind === 'MUA_VAT_TU' && !l.id_vat_tu && l.ten && <div className="mt-0.5 text-[11.5px] font-semibold text-amber-700">Chưa khớp danh mục kho: chọn vật tư hoặc bấm “+ Thêm vật tư”</div>}
+  </div>)
+  const nccInput = (l: Line, i: number) => <input className={`input ${vang(l, 'nha_cung_cap')}`} aria-label={`Nhà cung cấp dòng ${i + 1}`} value={l.nha_cung_cap} onChange={(e) => upd(i, { nha_cung_cap: e.target.value })} />
+  const qtyInput = (l: Line, i: number) => <input className={`input text-center ${vang(l, 'so_luong')}`} inputMode="decimal" aria-label={`Số lượng dòng ${i + 1}`} value={l.so_luong} onChange={(e) => upd(i, { so_luong: e.target.value.replace(',', '.') })} />
+  const priceInput = (l: Line, i: number) => <input className={`input text-right ${vang(l, 'don_gia')}`} inputMode="numeric" aria-label={`Đơn giá dòng ${i + 1}`} value={l.don_gia} onChange={(e) => upd(i, { don_gia: e.target.value.replace(/[^\d.]/g, '') })} />
   const delBtn = (i: number) => <button type="button" aria-label={`Xóa dòng ${i + 1}`} onClick={() => setLines((ls) => (ls.length > 1 ? ls.filter((_, x) => x !== i) : [blank()]))} className="grid h-9 w-9 place-items-center rounded-lg border border-red-200 text-red-600 hover:bg-red-50"><X className="h-4 w-4" /></button>
-  const openNew = (line: number, ten = '') => setFresh({ line, ten, dvt: '', nhom: '', busy: false, err: '' })
+  const openNew = (line: number, ten = '') => setFresh({ line, ten, dvt: line >= 0 && !lines[line]?.id_vat_tu ? lines[line]?.dvt ?? '' : '', nhom: '', busy: false, err: '' })
+
+  const docAnh = async (files: File[]) => {
+    if (!files.length) return
+    setAi({ busy: true, msg: `Đang đọc ${files.length} ảnh…`, err: false })
+    try {
+      const nho = await Promise.all(files.slice(0, 4).map((f) => shrink(f, 2000)))
+      const fd = new FormData(); nho.forEach((f) => fd.append('anh', f))
+      const r = await fetch('/api/ai/doc_anh', { method: 'POST', body: fd })
+      const j = await r.json().catch(() => ({ success: false, error: 'Lỗi mạng' }))
+      if (!j.success) throw new Error(j.error || 'Không đọc được ảnh')
+      const kq = j.data as { nha_cung_cap: string | null; ngay: string | null; ghi_chu: string | null; dong: { ten: string; id_vat_tu: string | null; dvt: string | null; so_luong: number | null; don_gia: number | null; chua_chac: string[] }[] }
+      if (!kq.dong.length) throw new Error('Không thấy dòng hàng nào trong ảnh')
+      const moi: Line[] = kq.dong.map((d) => {
+        const kho = kind === 'MUA_VAT_TU' && d.id_vat_tu ? items.find((o) => o.value === d.id_vat_tu) : undefined
+        const nghi = [...d.chua_chac.filter((f) => f !== 'thanh_tien' && f !== 'dvt'), ...(kind === 'MUA_VAT_TU' && !kho ? ['ten'] : [])]
+        return { ...blank(), id_vat_tu: kho?.value ?? null, ten: kho?.label ?? d.ten, dvt: kho?.dvt ?? d.dvt ?? '', so_luong: d.so_luong != null ? String(d.so_luong) : '1', don_gia: d.don_gia != null ? String(d.don_gia) : '0', nha_cung_cap: kq.nha_cung_cap ?? '', nghi: [...new Set(nghi)] }
+      })
+      setLines((ls) => [...ls.filter((l) => l.id_vat_tu || l.id_thiet_bi || l.ten.trim()), ...moi])
+      if (!note.trim() && (kq.nha_cung_cap || kq.ngay)) setNote(['Theo chứng từ', kq.nha_cung_cap ? `của ${kq.nha_cung_cap}` : '', kq.ngay ? `ngày ${kq.ngay.slice(8, 10)}/${kq.ngay.slice(5, 7)}/${kq.ngay.slice(0, 4)}` : ''].filter(Boolean).join(' '))
+      setAnhAi((a) => [...a, ...nho].slice(0, 8))
+      const vangN = moi.filter((l) => l.nghi?.length).length
+      setAi({ busy: false, err: false, msg: `Đã điền ${moi.length} dòng từ ảnh.${vangN ? ` ${vangN} dòng có ô tô vàng cần kiểm tra.` : ''} Kiểm tra lại rồi mới lưu.${kq.ghi_chu ? ` Lưu ý: ${kq.ghi_chu}` : ''}` })
+    } catch (e: any) { setAi({ busy: false, err: true, msg: e.message }) }
+  }
+  // sau khi lưu: đính kèm ảnh chứng từ đã đọc vào đề xuất (lỗi đính kèm không chặn việc lưu)
+  const dinhKem = async (id: string) => {
+    let loi = 0
+    for (const f of anhAi) {
+      const fd = new FormData(); fd.append('bang', 'de_xuat'); fd.append('id', id); fd.append('file', f)
+      const j = await fetch('/api/tep_dinh_kem', { method: 'POST', body: fd }).then((r) => r.json()).catch(() => null)
+      if (!j?.success) loi++
+    }
+    return loi
+  }
   const saveNew = async () => {
     if (!fresh) return
     const name = fresh.ten.trim(), dvt = fresh.dvt.trim()
@@ -210,12 +257,16 @@ export default function ProposalForm({ kind: kindIn, row, onClose, onSaved }: { 
     try {
       const r = await fetch('/api/de_xuat/luu', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
         id: isEdit ? row!.id : undefined, loai_de_xuat: kind, ngay_de_xuat: date, id_nguoi_de_xuat: who, muc_dich_ly_do: purpose, ghi_chu: note,
-        lines: clean.map((l) => ({ ...l, so_luong: Number(l.so_luong), don_gia: Number(l.don_gia || 0) })),
+        lines: clean.map(({ nghi: _n, ...l }) => ({ ...l, so_luong: Number(l.so_luong), don_gia: Number(l.don_gia || 0) })),
         ...(approved ? { ly_do_sua: lyDo, xem_truoc: !plan } : {}),
       }) })
       const j = await r.json().catch(() => ({ success: false, error: 'Lỗi mạng' }))
       if (!j.success) throw new Error(j.error || 'Không lưu được')
       if (approved && !plan) { setPlan(j.data.ke_hoach ?? []); setBusy(false); return }
+      if (anhAi.length) {
+        const loi = await dinhKem(j.data.id)
+        if (loi) window.alert(`Đã lưu ${j.data.id}, nhưng ${loi} ảnh chứng từ chưa đính kèm được. Có thể đính kèm lại trong phần Tệp đính kèm.`)
+      }
       onSaved(j.data.id)
     } catch (e: any) { setError(e.message); setBusy(false) }
   }
@@ -246,7 +297,13 @@ export default function ProposalForm({ kind: kindIn, row, onClose, onSaved }: { 
               <label className="col-span-2 block"><span className="label">Ghi chú</span><textarea className="input" rows={2} value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} /></label>
             </div>
 
-            <div className="mt-4 flex items-center gap-2"><h3 className="text-[15px] font-extrabold text-navy-900">Danh sách {word}</h3><span className="h-px flex-1 bg-navy-200" /></div>
+            <div className="mt-4 flex items-center gap-2"><h3 className="text-[15px] font-extrabold text-navy-900">Danh sách {word}</h3><span className="h-px flex-1 bg-navy-200" />
+              {(kind === 'MUA_VAT_TU' || kind === 'MUA_THIET_BI') && !approved && (<>
+                <input ref={anhRef} type="file" accept="image/*" multiple hidden onChange={(e) => { const f = Array.from(e.target.files ?? []); e.target.value = ''; docAnh(f) }} />
+                <button type="button" className="btn-secondary !border-violet-300 !text-violet-700" disabled={ai.busy || loading} onClick={() => anhRef.current?.click()} title="Chụp hoặc chọn ảnh hóa đơn, báo giá, giấy viết tay (tối đa 4 ảnh)">
+                  {ai.busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}Đọc từ ảnh</button>
+              </>)}</div>
+            {ai.msg && <p role={ai.err ? 'alert' : 'status'} className={`mt-2 rounded-lg border px-3 py-2 text-[13px] ${ai.err ? 'border-red-200 bg-red-50 font-semibold text-red-700' : 'border-amber-300 bg-amber-50 text-amber-900'}`}>{ai.msg}{!ai.err && anhAi.length > 0 && <span className="block text-[12px] text-ink-mute">{anhAi.length} ảnh sẽ được đính kèm vào đề xuất khi lưu.</span>}</p>}
             {loading ? <p className="py-8 text-center text-sm text-ink-mute"><Loader2 className="mr-1 inline h-4 w-4 animate-spin" />Đang tải các dòng…</p> : (<>
               {/* phone / narrow: one card per line, nothing scrolls sideways */}
               <div className="mt-2 space-y-2.5 md:hidden">

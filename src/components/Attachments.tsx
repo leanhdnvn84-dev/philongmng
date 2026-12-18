@@ -9,7 +9,7 @@ const size = (n: number | null) => (!n ? '' : n > 1048576 ? `${(n / 1048576).toF
 const when = (iso: string) => new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(iso))
 const isImg = (t: Tep) => /^image\//.test(t.mime ?? '')
 
-async function shrink(file: File, max = 1600): Promise<File> {
+export async function shrink(file: File, max = 1600): Promise<File> {
   if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return file
   const bmp = await createImageBitmap(file).catch(() => null)
   if (!bmp) return file

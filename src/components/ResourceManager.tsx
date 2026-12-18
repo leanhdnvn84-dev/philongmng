@@ -11,10 +11,11 @@ import NghiViecDialog from '@/components/NghiViecDialog'
 import { ProposalStats } from '@/components/ProposalExtras'
 import RecordHistory from '@/components/RecordHistory'
 import { dedupeGet, clearDedupe } from '@/lib/getDedupe'
+import NghiemThu, { coNghiemThu } from '@/components/NghiemThu'
 import Attachments, { ATTACHABLE } from '@/components/Attachments'
 import { DeviceMaintenance, QrDialog, printQrLabels, type QrDevice } from '@/components/DeviceExtras'
 import { QrCode, Scale } from 'lucide-react'
-import { PackagePlus } from 'lucide-react'
+import { PackagePlus, ClipboardCheck } from 'lucide-react'
 import StockSide, { StockBatches } from '@/components/StockSide'
 import { DailyWorkSummary } from '@/components/ProposalExtras'
 import { useConfirm } from '@/components/ConfirmDialog'
@@ -324,6 +325,7 @@ export default function ResourceManager({
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
   const [editing, setEditing] = useState<Row | null>(null)
   const [viewing, setViewing] = useState<Row | null>(null)
+  const [nghiemThu, setNghiemThu] = useState<Row | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null) // V191: select a row, then use the toolbar
   const [acting, setActing] = useState<{ action: Action; row: Row | null } | null>(null)
   const [statusCounts, setStatusCounts] = useState<Record<string, number> | null>(null)
@@ -953,6 +955,9 @@ export default function ResourceManager({
             {rowActions.filter((a) => !a.show || a.show(viewing)).map((a) => (
               <button key={a.key} className="btn-primary" onClick={() => doAction(a, viewing)}><Zap className="h-4 w-4" />{a.label}</button>
             ))}
+            {!compact && perms.create && (res.key === 'cong_viec' || res.key === 'de_xuat') && coNghiemThu(res.key, viewing) && (
+              <button className="btn-secondary !border-violet-300 !text-violet-700" onClick={() => setNghiemThu(viewing)}><ClipboardCheck className="h-4 w-4" />Lập biên bản nghiệm thu</button>
+            )}
             {res.key === 'thiet_bi' && <button className="btn-secondary" onClick={() => setQr(qrOf(viewing))}><QrCode className="h-4 w-4" />Mã QR</button>}
             {res.key === 'de_xuat' && <>
               <button className="btn-secondary" onClick={() => phieu(viewing, 'print')}><Printer className="h-4 w-4" />In</button>
@@ -1048,6 +1053,7 @@ export default function ResourceManager({
   const sideList = sideField ? ['', ...(res.sideNone ? ['__NULL__'] : []), ...[...sideValues].filter((v) => !sideDay || v === side || sideDay[v] > 0).sort((a, b) => String(refLabel(sideField, a)).localeCompare(String(refLabel(sideField, b)), 'vi'))] : []
   return (
     <div className="flex flex-col flex-1 lg:min-h-0">
+      {nghiemThu && (res.key === 'cong_viec' || res.key === 'de_xuat') && <NghiemThu bang={res.key} row={nghiemThu} onClose={() => setNghiemThu(null)} />}
       {/* breadcrumb + red title */}
       <div className="shrink-0 flex items-center gap-2 lg:flex-wrap lg:items-baseline lg:gap-x-5 lg:gap-y-1 px-4 lg:px-5 py-2 bg-white border-b border-navy-200">
         <span className="hidden lg:inline text-[12.5px] text-ink-mute">PHI LONG / <b className="text-navy-800">{title ?? res.title}</b></span>

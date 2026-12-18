@@ -7,7 +7,7 @@ export interface Phieu { code: string; kind: string; date: string | null; reques
 const KIND_LABEL: Record<string, string> = {
   MUA_VAT_TU: 'Đề xuất mua vật tư', MUA_THIET_BI: 'Đề xuất mua thiết bị', BAO_TRI: 'Đề xuất bảo trì', THANH_LY: 'Đề xuất thanh lý',
 }
-const COMPANY = { address: '52 Nguyễn Văn Linh, Đà Nẵng', phone: '(0236) 3 888 000', email: 'philong@philong.com.vn', web: 'www.philong.com.vn' }
+export const COMPANY = { address: '52 Nguyễn Văn Linh, Đà Nẵng', phone: '(0236) 3 888 000', email: 'philong@philong.com.vn', web: 'www.philong.com.vn' }
 
 export const esc = (v: unknown) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!))
 const nl = (v: unknown) => esc(v).replace(/\n/g, '<br>')
@@ -42,7 +42,7 @@ export function fileName(p: Phieu) {
   return name.length > 150 ? name.slice(0, 150).trim() : name
 }
 
-const CSS = `
+export const CSS = `
 @page{size:A4;margin:11mm 12mm}
 @page WordSection1{size:21cm 29.7cm;margin:1.1cm 1.2cm 1.6cm 1.2cm;mso-header-margin:0;mso-footer-margin:.6cm}
 div.WordSection1{page:WordSection1}
@@ -68,8 +68,8 @@ hr{border:0;border-top:1.5px solid #111;margin:6px 0 8px}
 `
 
 // print: the footer sits at the bottom of every page; pdf: the page is exactly A4 with the footer at its bottom edge
-const PRINT_CSS = `.pfoot{position:fixed;left:0;right:0;bottom:0}body{padding-bottom:9mm}`
-const PDF_CSS = `td,th{line-height:1.35;box-sizing:content-box}.grid td,.grid th{padding:3px 6px 9px}body{width:794px;margin:0;background:#fff}.WordSection1{position:relative;min-height:1122px;padding:42px 45px 64px}.pfoot{position:absolute;left:0;right:0;bottom:24px}`
+export const PRINT_CSS = `.pfoot{position:fixed;left:0;right:0;bottom:0}body{padding-bottom:9mm}`
+export const PDF_CSS = `td,th{line-height:1.35;box-sizing:content-box}.grid td,.grid th{padding:3px 6px 9px}body{width:794px;margin:0;background:#fff}.WordSection1{position:relative;min-height:1122px;padding:42px 45px 64px}.pfoot{position:absolute;left:0;right:0;bottom:24px}`
 
 /** Full HTML document of the proposal form (one template per kind, as in V191). */
 export function phieuHtml(p: Phieu, origin = '', mode: 'print' | 'word' | 'pdf' = 'print') {
