@@ -22,3 +22,23 @@ export function useDockSide(): [DockSide, (s: DockSide) => void] {
   }, [])
   return [side, set]
 }
+
+const KEY_THU = 'pl_side_thu'
+const EVT_THU = 'pl-side-thu'
+
+/** Sidebar trên máy tính: thu gọn chỉ còn icon hay mở rộng (nhớ theo máy). */
+export function useSideThu(): [boolean, (v: boolean) => void] {
+  const [thu, setThu] = useState(false)
+  useEffect(() => {
+    try { setThu(localStorage.getItem(KEY_THU) === '1') } catch { /* private mode */ }
+    const on = (e: Event) => setThu((e as CustomEvent<boolean>).detail)
+    window.addEventListener(EVT_THU, on)
+    return () => window.removeEventListener(EVT_THU, on)
+  }, [])
+  const set = useCallback((v: boolean) => {
+    setThu(v)
+    try { localStorage.setItem(KEY_THU, v ? '1' : '0') } catch { /* ignore */ }
+    window.dispatchEvent(new CustomEvent(EVT_THU, { detail: v }))
+  }, [])
+  return [thu, set]
+}

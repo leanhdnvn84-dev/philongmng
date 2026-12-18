@@ -7,7 +7,7 @@ import { House, ArrowLeftRight, ArrowUp, BadgeCheck, BarChart3, Boxes, Building2
 import { supabaseBrowser } from '@/lib/supabase/browser'
 import GlobalSearch from '@/components/GlobalSearch'
 import NotificationBell from '@/components/NotificationBell'
-import { ExternalLink, Link2 } from 'lucide-react'
+import { ChevronRight, ExternalLink, Link2, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 
 /** other Phi Long sites (V191 "Liên kết"): opened in a new tab */
 const LINKS = [
@@ -18,16 +18,16 @@ const LINKS = [
 import Portal from '@/components/Portal'
 import Logo from '@/components/Logo'
 import ChatPanel from '@/components/ChatPanel'
-import { useDockSide } from '@/lib/dock'
+import { useDockSide, useSideThu } from '@/lib/dock'
 
 export interface NavGroup { group: string; items: { label: string; href: string }[] }
 
 const ICONS: Record<string, string> = {
-  'Công việc': '🗂️', 'Bảo trì': '🔧', 'Đề xuất': '📝', 'Thiết bị & kho': '📦', 'Cho thuê': '🏠', 'Danh mục': '📁', 'Hệ thống': '🔒',
+  'Công việc': '🗂️', 'Bảo trì': '🔧', 'Đề xuất': '📝', 'Thiết bị & kho': '📦', 'Cho thuê': '🏠', 'Hệ thống': '🔒',
 }
 
 // icon + one-line hint for each menu entry (shown in the dropdown cards)
-const META: Record<string, [LucideIcon, string]> = {
+export const META: Record<string, [LucideIcon, string]> = {
   'Công việc': [ClipboardCheck, 'Giao việc, theo dõi hạn'], 'Công việc hằng ngày': [CalendarClock, 'Việc lặp lại mỗi ngày'], 'Khách ra/vào': [Users, 'Đăng ký và theo dõi khách'],
   'Tiến độ công trình': [BarChart3, 'Tiến độ theo giai đoạn của từng công việc'], 'Báo cáo công việc': [FileText, 'Thống kê theo nhân sự'],
   'Nhật ký bảo trì': [Wrench, 'Việc đã bảo trì'], 'Kế hoạch bảo trì': [CalendarDays, 'Lịch và chu kỳ sắp tới'],
@@ -40,6 +40,8 @@ const META: Record<string, [LucideIcon, string]> = {
   'Chu kỳ bảo trì': [RefreshCw, 'Hạng mục và chu kỳ'], 'Danh mục vị trí': [MapPin, 'Vị trí theo tòa nhà, tầng'], 'Chi tiết vận hành': [ListChecks, 'Nội dung kiểm tra'], 'Danh mục giá trị': [Tags, 'Trạng thái, mức độ, loại'],
   'Người dùng': [User, 'Tài khoản đăng nhập'], 'Cài đặt hệ thống': [Settings2, 'Tích hợp và trạng thái'], 'Vai trò': [BadgeCheck, 'Nhóm quyền'], 'Phân quyền': [Lock, 'Quyền theo module'], 'Lịch sử đăng nhập': [LogIn, 'Ai đăng nhập, khi nào'],
   'Cấu hình email cảnh báo': [Mail, 'Bật tắt, giờ gửi, người nhận'], 'Nhật ký email cảnh báo': [MailCheck, 'Email đã gửi'], 'Bảo trì dữ liệu & sao lưu': [Database, 'Quét, sửa, đồng bộ và sao lưu dữ liệu'],
+  'Vai trò & phân quyền': [ShieldAlert, 'Vai trò và quyền từng chức năng'],
+  'Nhật ký thao tác': [ListChecks, 'Ai sửa gì, lúc nào'],
 }
 
 // icon tile colours, cycled per entry so every dropdown reads at a glance
@@ -47,14 +49,6 @@ const TILE = [
   'bg-blue-50 text-blue-600', 'bg-emerald-50 text-emerald-600', 'bg-amber-50 text-amber-600', 'bg-violet-50 text-violet-600',
   'bg-rose-50 text-rose-600', 'bg-sky-50 text-sky-600', 'bg-teal-50 text-teal-600', 'bg-orange-50 text-orange-600',
 ]
-
-function Brand() {
-  return (
-    <Link href="/" className="shrink-0" aria-label="Lịch tổng">
-      <Logo variant="white" height={40} />
-    </Link>
-  )
-}
 
 function TodayTile() {
   const now = new Date()
@@ -90,10 +84,6 @@ function ping() {
     setTimeout(() => ctx.close().catch(() => {}), 800)
   } catch { /* no audio */ }
 }
-
-const navBtn = (on: boolean) =>
-  `flex items-center gap-0.5 min-[1366px]:gap-1 h-9 px-1.5 min-[1366px]:px-2.5 min-[1440px]:px-3 2xl:px-3.5 rounded-[10px] text-[12px] min-[1366px]:text-[12.5px] 2xl:text-[13px] font-semibold whitespace-nowrap transition active:translate-y-px ${
-    on ? 'bg-white text-[#b4121f] font-extrabold shadow-[0_3px_0_#6e0a12]' : 'text-white hover:bg-white/15'}`
 
 export default function TopNav({ groups, name, role, avatar = null }: { groups: NavGroup[]; name: string; role: string; avatar?: string | null }) {
   const pathname = usePathname()
@@ -138,6 +128,9 @@ export default function TopNav({ groups, name, role, avatar = null }: { groups: 
   const here = decodeURIComponent(pathname + (search.toString() ? '?' + search.toString() : ''))
   const isActive = (href: string) => here === decodeURIComponent(href)
   const groupActive = (g: NavGroup) => g.items.some((i) => isActive(i.href))
+  const [thu, setThu] = useSideThu()
+  const crumb = groups.flatMap((g) => g.items.map((i) => ({ group: g.group, label: i.label, href: i.href }))).find((i) => isActive(i.href))
+    ?? groups.flatMap((g) => g.items.map((i) => ({ group: g.group, label: i.label, href: i.href }))).find((i) => i.href.split('?')[0] === pathname)
   // thanh menu dưới đáy (điện thoại): chỉ các mục người dùng được xem, cuối cùng là "Thêm" mở toàn bộ menu
   const coLink = (href: string) => groups.some((g) => g.items.some((i) => i.href === href))
   const TABS: { href: string; label: string; Icon: LucideIcon }[] = [
@@ -185,37 +178,17 @@ export default function TopNav({ groups, name, role, avatar = null }: { groups: 
         <NotificationBell className="shrink-0" />
       </div>
       <div className="hidden lg:flex h-[62px] px-3 min-[1366px]:px-5 items-center gap-2 min-[1366px]:gap-3 min-[1880px]:gap-5">
-        <Brand />
-
-        <nav className="hidden lg:flex items-center gap-0.5 rounded-[14px] bg-[#6e0a12]/55 p-1 min-w-0 shadow-[inset_0_2px_4px_rgba(0,0,0,.28)]" aria-label="Menu chính">
-          <Link href="/" className={navBtn(pathname === '/' && !open)}>Lịch tổng</Link>
-          {groups.map((g, gi) => (
-            <div key={g.group} className="relative" onMouseEnter={() => setOpen(g.group)} onMouseLeave={() => setOpen((o) => (o === g.group ? null : o))}>
-              <button type="button" aria-expanded={open === g.group} onClick={() => setOpen(open === g.group ? null : g.group)}
-                className={navBtn(open === g.group || (!open && groupActive(g)))}>
-                {g.group} <ChevronDown className={`h-3.5 w-3.5 transition-transform ${open === g.group ? 'rotate-180' : ''}`} />
-              </button>
-              {open === g.group && (
-                <div className={`absolute top-full pt-3 ${gi >= groups.length - 3 ? 'right-0' : 'left-0'}`}>
-                  <div className="max-h-[calc(100dvh-84px)] w-[320px] space-y-0.5 overflow-y-auto rounded-2xl border border-navy-200 bg-white p-2 shadow-[0_18px_40px_rgba(11,31,69,.2)]">
-                    {g.items.map((i, idx) => {
-                      const [Icon, sub] = META[i.label] ?? [FolderOpen, '']
-                      const on = isActive(i.href)
-                      return (
-                        <Link key={i.href} href={i.href} className={`flex items-center gap-3 rounded-xl px-2.5 py-2 transition-colors ${on ? 'bg-brand-50' : 'hover:bg-navy-50'}`}>
-                          <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-[10px] ${on ? 'bg-[#fde7e9] text-[#c4121f]' : TILE[idx % TILE.length]}`}><Icon className="h-[18px] w-[18px]" strokeWidth={1.9} /></span>
-                          <span className="min-w-0 flex-1">
-                            <span className={`block truncate text-[14px] font-semibold ${on ? 'text-[#c4121f]' : 'text-navy-900'}`}>{i.label}</span>
-                            {sub && <span className="block truncate text-[12px] text-ink-soft">{sub}</span>}
-                          </span>
-                        </Link>
-                      )
-                    })}
-                  </div>
-                </div>
-              )}
-            </div>
-          ))}
+        <button type="button" onClick={() => setThu(!thu)} aria-label={thu ? 'Mở rộng menu' : 'Thu gọn menu'} title={thu ? 'Mở rộng menu' : 'Thu gọn menu'}
+          className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/10 text-white ring-1 ring-white/20 hover:bg-white/20">
+          {thu ? <PanelLeftOpen className="h-5 w-5" /> : <PanelLeftClose className="h-5 w-5" />}
+        </button>
+        {/* đường dẫn: nhóm / trang đang xem */}
+        <nav aria-label="Đang xem" className="min-w-0 flex items-center gap-1.5 text-white">
+          {crumb ? (<>
+            {crumb.group !== crumb.label && (<><span className="hidden xl:inline truncate text-[13px] font-semibold text-white/75">{crumb.group}</span>
+            <ChevronRight className="hidden xl:block h-4 w-4 shrink-0 text-white/50" /></>)}
+            <span className="truncate text-[16px] font-extrabold tracking-[-.01em]">{crumb.label}</span>
+          </>) : <span className="truncate text-[16px] font-extrabold">{pathname === '/' ? 'Lịch tổng' : ''}</span>}
         </nav>
 
         <div className="ml-auto relative flex items-center gap-3 shrink-0">
@@ -246,12 +219,7 @@ export default function TopNav({ groups, name, role, avatar = null }: { groups: 
           </button>
           <button type="button" onClick={() => setUserMenu(!userMenu)} aria-expanded={userMenu} className="flex items-center gap-2 text-left text-white">
             <span className="grid place-items-center h-10 w-10 overflow-hidden rounded-full bg-white text-navy-900 text-[12px] font-black shadow-[0_0_0_3px_rgba(255,255,255,.25)]">{avatar ? <img src={avatar} alt="" className="h-full w-full object-cover" /> : (initials || 'U')}</span>
-            <span className="hidden 2xl:block leading-tight">
-              <span className="block text-[13px] font-extrabold max-w-[150px] truncate">{name}</span>
-              <span className="block text-[11px] font-semibold text-white/85">{role}</span>
-            </span>
           </button>
-          <button onClick={logout} className="hidden lg:inline-flex h-[38px] items-center px-4 rounded-full bg-white text-[12.5px] font-extrabold text-navy-900 shadow-[0_4px_12px_rgba(0,0,0,.16)] transition hover:bg-navy-50 active:translate-y-px">Đăng xuất</button>
           {userMenu && (
             <div className="absolute right-0 top-full mt-2 w-60 rounded-[9px] bg-white border border-navy-200 shadow-pop p-[7px]">
               <div className="px-3 py-2 border-b border-navy-200 mb-1">

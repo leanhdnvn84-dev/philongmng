@@ -1,6 +1,7 @@
 import { Suspense } from 'react'
 import { redirect } from 'next/navigation'
 import TopNav, { NavGroup } from '@/components/TopNav'
+import SideNav from '@/components/SideNav'
 import DoTocDo from '@/components/DoTocDo'
 import { getAuth, can } from '@/lib/auth'
 import { NAV } from '@/lib/resources'
@@ -24,13 +25,20 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const { data: me } = await supabaseAdmin().from('users').select('anh_dai_dien').eq('id', auth.userId).maybeSingle()
   const avatar: string | null = me?.anh_dai_dien ?? null
 
+  // nhóm Hệ thống (gồm cả danh mục dùng chung) chỉ hiện trên menu cho Super Admin
   const groups: NavGroup[] = NAV
+    .filter((g) => g.group !== 'Hệ thống' || auth.superAdmin)
     .map((g) => ({ group: g.group, items: g.items.filter((i) => i.module === '*' || can(auth, i.module, 'view')).map(({ label, href }) => ({ label, href })) }))
     .filter((g) => g.items.length)
 
   return (
-    <div className="min-h-screen w-full max-w-[100vw] overflow-x-clip lg:h-screen lg:overflow-hidden flex flex-col print:h-auto print:overflow-visible">
+    <div className="min-h-screen w-full max-w-[100vw] overflow-x-clip lg:h-screen lg:overflow-hidden lg:flex print:block print:h-auto print:overflow-visible">
       <Presence />
+      {/* máy tính: sidebar trái; điện thoại: menu dưới đáy trong TopNav */}
+      <Suspense fallback={<div className="hidden lg:block w-[260px] shrink-0 bg-[#0b1830]" />}>
+        <SideNav groups={groups} name={auth.name} role={auth.roleName} avatar={avatar} />
+      </Suspense>
+      <div className="min-h-screen lg:min-h-0 lg:h-screen min-w-0 flex-1 flex flex-col print:h-auto">
       <Suspense fallback={<div className="h-16 bg-navy-900" />}>
         <TopNav groups={groups} name={auth.name} role={auth.roleName} avatar={avatar} />
         <DoTocDo />
@@ -40,6 +48,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <span>© Phi Long Technology · Hệ thống quản lý vận hành tòa nhà</span>
         <span>Người dùng: <b className="text-navy-800">{auth.name}</b> · {auth.roleName}</span>
       </footer>
+      </div>
     </div>
   )
 }
