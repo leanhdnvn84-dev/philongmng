@@ -1,0 +1,20 @@
+// Đo thời gian xử lý khi dữ liệu lớn (dữ liệu giả). Dùng: node test/perf.mjs <url> <adminToken>
+const [url, token] = process.argv.slice(2);
+const admin = async (a, b) => (await fetch(url + '/admin/' + a, { method: 'POST', headers: { 'content-type': 'application/json', 'x-admin-token': token }, body: JSON.stringify(b || {}) })).json();
+const api = async (fn, ...args) => (await fetch(url + '/api/' + fn, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ args }) })).json();
+const exp = (await admin('export')).ok.sheets, get = n => exp.find(s => s.name === n);
+const emp = get('DM_NHAN_VIEN'), base = emp.rows[0];
+emp.rows = Array.from({ length: 300 }, (_, i) => { const r = base.slice(); r[emp.headers.indexOf('MA_NHAN_VIEN')] = 'NV' + String(i + 1).padStart(3, '0'); r[emp.headers.indexOf('ID_NHAN_VIEN')] = 'ID' + i; r[emp.headers.indexOf('HO_VA_TEN')] = 'Nhân viên ' + i; return r; });
+const forms = get('PHIEU_BIEU_MAU'), fh = forms.headers;
+forms.rows = Array.from({ length: 3000 }, (_, i) => fh.map(h => ({ ID_PHIEU: 'PH_' + i, ID_BIEU_MAU: 'FM_VAN_BAN_TU_DO', TEN_BIEU_MAU: 'Văn bản', TIEU_DE: 'Phiếu ' + i, TRANG_THAI: 'Đã lập', NGUOI_TAO: 'admin', NGAY_TAO: '01/12/2026 08:00', NGAY_LAP: '01/12/2026 08:00', DU_LIEU_MAU_JSON: JSON.stringify({ fields: { note: 'x'.repeat(1500) } }) })[h] || ''));
+const log = get('NHAT_KY_HE_THONG'), lh = log.headers;
+log.rows = Array.from({ length: 5000 }, (_, i) => lh.map(h => ({ ID_NHAT_KY: 'SYS_' + i, THOI_GIAN: '01/12/2026 08:00:00', TEN_DANG_NHAP: 'admin', CHUC_NANG: 'NHAN_SU', HANH_DONG: 'SUA', DU_LIEU_SAU: '{"a":1}' })[h] || ''));
+await admin('import', { sheets: [emp, forms, log] });
+const temp = (await admin('run', { fn: 'resetLocalAdminPassword' })).ok.temporaryPassword;
+const time = async (label, f) => { const t0 = Date.now(); const r = await f(); const ms = Date.now() - t0; console.log(label.padEnd(44) + ms + ' ms' + (r && r.err ? '  LỖI: ' + r.err : '')); return r; };
+const tok = (await time('đăng nhập', () => api('loginLocal', { username: 'admin', password: temp }))).ok.token;
+await time('tải dữ liệu khởi động (getAppData mặc định)', () => api('getAppData', { _sessionToken: tok }));
+await time('tải biểu mẫu + 3.000 phiếu', () => api('getAppData', { _sessionToken: tok, sheets: ['DM_BIEU_MAU', 'PHIEU_BIEU_MAU', 'DM_DIEU_KHOAN', 'DM_CONG_TY'] }));
+await time('sửa 1 hồ sơ nhân viên', () => api('updateEmployee', { _sessionToken: tok, _originalCode: 'NV150', HO_VA_TEN: 'Nhân viên 150', MA_PHONG_BAN: 'PB02' }));
+await time('lưu 1 phiếu', () => api('saveFormRequest', { _sessionToken: tok, ID_BIEU_MAU: 'FM_VAN_BAN_TU_DO', TIEU_DE: 'Đo', DU_LIEU_MAU_JSON: '{}' }));
+const s = (await admin('stats')).ok; console.log('Tổng dòng: ' + s.reduce((a, x) => a + x.n, 0));

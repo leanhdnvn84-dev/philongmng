@@ -1531,6 +1531,11 @@ function driveFileId_(value) {
   throw new Error('Ảnh đại diện phải là ID hoặc liên kết tệp Google Drive hợp lệ.');
 }
 
+/** Như driveFileId_ nhưng trả '' thay vì báo lỗi (dùng khi dò dữ liệu đã lưu). */
+function driveFileIdSafe_(value) {
+  try { return driveFileId_(value); } catch (error) { return ''; }
+}
+
 /** Kiểm tra ảnh trước khi lưu và trả về ID chuẩn để giao diện luôn dùng một định dạng. */
 function normalizeEmployeeImage_(value) {
   var id = driveFileId_(value);
@@ -1545,12 +1550,51 @@ function normalizeEmployeeImage_(value) {
   if (!/^image\//i.test(mimeType)) {
     throw new Error('Tệp đã chọn không phải là hình ảnh (' + (mimeType || 'không xác định') + ').');
   }
+  // Không bao giờ chia sẻ công khai tệp gốc của người khác: ảnh ngoài thư mục ảnh của ứng dụng được sao chép vào đó trước.
+  var folder = employeePhotoFolder_(), inFolder = false, parents = file.getParents();
+  while (parents.hasNext()) { if (parents.next().getId() === folder.getId()) { inFolder = true; break; } }
+  if (!inFolder) {
+    file = file.makeCopy(file.getName() || id, folder);
+    id = file.getId();
+  }
   try {
     file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
   } catch (error) {
     throw new Error('Không thể cấp quyền xem ảnh bằng liên kết. Hãy kiểm tra quyền chia sẻ của tệp Drive.');
   }
   return id;
+}
+
+/** Thư mục riêng của ứng dụng chứa ảnh nhân viên (tạo một lần, lưu mã trong Script Properties). */
+function employeePhotoFolder_() {
+  var store = PropertiesService.getScriptProperties(), id = store.getProperty('EMPLOYEE_PHOTO_FOLDER_ID'), folder = null;
+  if (id) { try { folder = DriveApp.getFolderById(id); } catch (error) { folder = null; } }
+  if (!folder) { folder = DriveApp.createFolder('PHI LONG HR - Ảnh nhân viên'); store.setProperty('EMPLOYEE_PHOTO_FOLDER_ID', folder.getId()); }
+  return folder;
+}
+
+/**
+ * Tải ảnh đại diện từ máy (trình duyệt đã thu nhỏ ảnh): lưu vào thư mục ảnh của ứng dụng rồi gắn vào hồ sơ.
+ * input: { MA_NHAN_VIEN, TYPE: image/jpeg|png|webp, DATA: base64 }
+ */
+function uploadEmployeePhoto(input) {
+  input = input || {};
+  requirePermission_(input._sessionToken, 'NHAN_SU', 'SUA');
+  var code = String(input.MA_NHAN_VIEN || '').trim(), type = String(input.TYPE || '').toLowerCase(), data = String(input.DATA || '');
+  if (!code) throw new Error('Thiếu nhân viên cần cập nhật ảnh.');
+  var ext = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }[type];
+  if (!ext) throw new Error('Ảnh phải là JPG, PNG hoặc WEBP.');
+  if (!data || data.length > 2800000) throw new Error('Ảnh trống hoặc quá lớn (tối đa khoảng 2 MB).');
+  var bytes = Utilities.base64Decode(data), b = function (i) { return bytes[i] & 255; };
+  var ok = ext === 'jpg' ? b(0) === 0xFF && b(1) === 0xD8 && b(2) === 0xFF
+    : ext === 'png' ? b(0) === 0x89 && b(1) === 0x50 && b(2) === 0x4E && b(3) === 0x47
+    : String.fromCharCode(b(0), b(1), b(2), b(3)) === 'RIFF' && String.fromCharCode(b(8), b(9), b(10), b(11)) === 'WEBP';
+  if (bytes.length < 12 || !ok) throw new Error('Tệp gửi lên không phải ảnh hợp lệ.');
+  var person = masterRowByCode_(SpreadsheetApp.openById(SPREADSHEET_ID), 'DM_NHAN_VIEN', 'MA_NHAN_VIEN', code);
+  if (!person) throw new Error('Không tìm thấy nhân viên.');
+  var file = employeePhotoFolder_().createFile(Utilities.newBlob(bytes, type, code + ' - anh dai dien.' + ext));
+  writeEmployee_({ _sessionToken: input._sessionToken, _originalCode: code, HO_VA_TEN: person.HO_VA_TEN, ANH_DAI_DIEN: file.getId() }, true);
+  return { success: true, id: file.getId() };
 }
 
 /** Bắt buộc mã liên kết phải tồn tại trong danh mục nguồn. */
@@ -2051,10 +2095,14 @@ function formSendMail_(emails, subject, body) {
 /** Ảnh nhân viên dạng data URL để vẽ thiệp sinh nhật (tránh lỗi CORS của ảnh Drive). */
 function getEmployeePhotoData(input) {
   input = input || {};
-  requireAuth_(input._sessionToken);
+  var auth = requireAuth_(input._sessionToken);
   try {
     var id = driveFileId_(input.id);
     if (!id) return '';
+    // Chỉ trả ảnh đang là ảnh đại diện của một nhân viên mà tài khoản được xem (không đọc tệp Drive bất kỳ theo mã).
+    if (!authCanSheet_(auth, 'DM_NHAN_VIEN')) return '';
+    var owner = readSheet_(SpreadsheetApp.openById(SPREADSHEET_ID), 'DM_NHAN_VIEN').rows.find(function (row) { return driveFileIdSafe_(row.ANH_DAI_DIEN) === id; });
+    if (!owner || (key_(auth.roleCode) === 'role-user' && key_(owner.MA_NHAN_VIEN) !== key_(auth.employeeCode))) return '';
     var file = DriveApp.getFileById(id), mimeType = String(file.getMimeType() || '');
     if (!/^image\//i.test(mimeType)) return '';
     var blob = file.getSize() > 1500000 ? file.getThumbnail() : file.getBlob();
@@ -2314,6 +2362,13 @@ function saveTransferProposal(input) {
   var code = String(input.MA_NHAN_VIEN || '').trim();
   if (!code) throw new Error('Vui lòng chọn nhân viên.');
   var ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+  if (String(input.MA_PHONG_BAN || '').trim()) input.MA_PHONG_BAN = requireMasterCode_(ss, 'DM_PHONG_BAN', 'MA_PHONG_BAN', input.MA_PHONG_BAN, 'phòng ban');
+  if (String(input.MA_CHUC_VU || '').trim()) input.MA_CHUC_VU = requireMasterCode_(ss, 'DM_CHUC_VU', 'MA_CHUC_VU', input.MA_CHUC_VU, 'chức vụ');
+  if (String(input.MA_BO_PHAN || '').trim()) input.MA_BO_PHAN = requireMasterCode_(ss, 'DM_BO_PHAN', 'MA_BO_PHAN', input.MA_BO_PHAN, 'bộ phận');
+  // Ghi dòng mới trong khóa: hai đề xuất cùng lúc không ghi đè cùng một dòng.
+  var lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
   var employeeSheet = ss.getSheetByName('DM_NHAN_VIEN');
   if (!employeeSheet) throw new Error('Không tìm thấy sheet DM_NHAN_VIEN.');
   var employeeMeta = headers_(employeeSheet);
@@ -2321,8 +2376,11 @@ function saveTransferProposal(input) {
   var row = values.slice(1).map(function (r, i) { return { row: r, number: i + 2 }; }).filter(function (item) { return key_(item.row[employeeMeta.columns.MA_NHAN_VIEN - 1]) === key_(code); })[0];
   if (!row) throw new Error('Không tìm thấy nhân viên.');
   var before = objectFromRow_(employeeMeta, row.row), sheet = ensureWorkHistorySheet_(ss), meta = headers_(sheet), now = new Date();
-  var record = { ID_LICH_SU:'LS_'+Utilities.getUuid(), MA_NHAN_VIEN:before.MA_NHAN_VIEN, HO_VA_TEN:before.HO_VA_TEN, NGAY_HIEU_LUC:(String(input.NGAY_HIEU_LUC||'').trim()?parseAttendanceDate_(input.NGAY_HIEU_LUC,'Ngày hiệu lực'):now), LOAI_BIEN_DONG:'Đề xuất điều chuyển', MA_PHONG_BAN_CU:before.MA_PHONG_BAN||'', MA_BO_PHAN_CU:before.MA_BO_PHAN||'', MA_NHOM_CU:before.MA_NHOM||'', MA_CHUC_VU_CU:before.MA_CHUC_VU||'', MA_PHONG_BAN_MOI:input.MA_PHONG_BAN||'', MA_BO_PHAN_MOI:input.MA_BO_PHAN||'', MA_NHOM_MOI:before.MA_NHOM||'', MA_CHUC_VU_MOI:input.MA_CHUC_VU||'', SO_QUYET_DINH:input.SO_QUYET_DINH||'', GHI_CHU:input.GHI_CHU_LICH_SU||'', NGUOI_TAO:auth.username||auth.email||'Hệ thống', NGAY_TAO:now, TRANG_THAI:'Chờ duyệt' };
+  var record = { ID_LICH_SU:'LS_'+Utilities.getUuid(), MA_NHAN_VIEN:before.MA_NHAN_VIEN, HO_VA_TEN:before.HO_VA_TEN, NGAY_HIEU_LUC:(String(input.NGAY_HIEU_LUC||'').trim()?parseAttendanceDate_(input.NGAY_HIEU_LUC,'Ngày hiệu lực'):now), LOAI_BIEN_DONG:'Đề xuất điều chuyển', MA_PHONG_BAN_CU:before.MA_PHONG_BAN||'', MA_BO_PHAN_CU:before.MA_BO_PHAN||'', MA_NHOM_CU:before.MA_NHOM||'', MA_CHUC_VU_CU:before.MA_CHUC_VU||'', MA_PHONG_BAN_MOI:input.MA_PHONG_BAN||'', MA_BO_PHAN_MOI:input.MA_BO_PHAN||'', MA_NHOM_MOI:before.MA_NHOM||'', MA_CHUC_VU_MOI:input.MA_CHUC_VU||'', SO_QUYET_DINH:recruitText_(input.SO_QUYET_DINH,100), GHI_CHU:recruitText_(input.GHI_CHU_LICH_SU,1000), NGUOI_TAO:auth.username||auth.email||'Hệ thống', NGAY_TAO:now, TRANG_THAI:'Chờ duyệt' };
   sheet.getRange(Math.max(2,sheet.getLastRow()+1),1,1,meta.headers.length).setValues([meta.headers.map(function(h){return h ? (record[h]||'') : '';})]);
+  } finally {
+    lock.releaseLock();
+  }
   writeSystemLog_(ss, auth, 'LUAN_CHUYEN', 'THEM', record.ID_LICH_SU, null, record, 'Tạo đề xuất điều chuyển.');
   return { success:true };
 }
@@ -2506,6 +2564,8 @@ function getEmployeeByKey(code, sessionToken) {
   var auth = requirePermission_(sessionToken, 'NHAN_SU', 'XEM');
   var rows = readSheet_(SpreadsheetApp.openById(SPREADSHEET_ID), 'DM_NHAN_VIEN').rows;
   var wanted = key_(code);
+  // Người sử dụng chỉ xem được hồ sơ của chính mình (cùng quy tắc với getAppData).
+  if (key_(auth.roleCode) === 'role-user' && (!auth.employeeCode || (wanted !== key_(auth.employeeCode) && !rows.some(function (row) { return key_(row.ID_NHAN_VIEN) === wanted && key_(row.MA_NHAN_VIEN) === key_(auth.employeeCode); })))) throw new Error('Không có quyền xem nhân viên này.');
   var found = rows.find(function (row) {
     return key_(row.MA_NHAN_VIEN) === wanted || key_(row.ID_NHAN_VIEN) === wanted;
   }) || null;
@@ -2530,8 +2590,11 @@ function hrDocAuth_(token) {
   var user = requireAuth_(token);
   if (key_(user.roleCode) === 'role-admin') return user;
   var ss = SpreadsheetApp.openById(SPREADSHEET_ID);
-  if (authCan_(ss, user.roleCode, 'HO_SO', 'XUAT_FILE') || authCan_(ss, user.roleCode, 'NHAN_SU', 'XUAT_FILE')) return user;
-  throw new Error('Tài khoản không có quyền in văn bản nhân sự.');
+  // Cấp số quyết định là ban hành văn bản: cần quyền XUẤT FILE và quyền THÊM ở Hồ sơ hoặc Danh sách nhân viên.
+  var canPrint = authCan_(ss, user.roleCode, 'HO_SO', 'XUAT_FILE') || authCan_(ss, user.roleCode, 'NHAN_SU', 'XUAT_FILE');
+  var canIssue = authCan_(ss, user.roleCode, 'HO_SO', 'THEM') || authCan_(ss, user.roleCode, 'NHAN_SU', 'THEM');
+  if (canPrint && canIssue) return user;
+  throw new Error('Tài khoản không có quyền ban hành văn bản nhân sự (cần quyền Xuất file và Thêm ở Hồ sơ/Nhân sự).');
 }
 
 /** Số lớn nhất đã dùng trong năm (dạng 25/2026/QĐ-PL), tính trên PHIEU_BIEU_MAU. */
@@ -2757,7 +2820,8 @@ function writeEmployee_(input, editing, skipSalaryHistory) {
         if (date.getFullYear() !== Number(parts[1]) || date.getMonth() !== Number(parts[2]) - 1 || date.getDate() !== Number(parts[3])) throw new Error('Ngày không tồn tại: ' + field + '.');
         value = date;
       } else {
-        value = value.charAt(0) === '=' ? "'" + value : value;
+        // Chặn chèn công thức: chuỗi bắt đầu bằng = + - @ được lưu dạng chữ (dấu ' không hiển thị trên Sheet).
+        value = /^[=+@-]/.test(value) ? "'" + value : value;
       }
       rowValues[column - 1] = value;
     });

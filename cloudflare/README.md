@@ -21,6 +21,9 @@ npm run build                      # sinh gen/ và public/ từ Code.gs + Index.
 npm run dev                        # chạy cục bộ http://127.0.0.1:8787 (D1/R2 giả lập); khóa quản trị trong .dev.vars
 node test/seed.mjs <url> <adminToken>          # dữ liệu MẪU (giả) + cài đặt tài khoản
 node test/e2e.mjs  <url> <adminToken> [ảnh/]   # 21 kiểm thử đầu-cuối (Chromium + Playwright)
+node test/hr.mjs   <url> <adminToken>          # 29 kiểm thử phân hệ Nhân sự (cần DRIVE_PHOTO_URL trỏ máy chủ ảnh giả, xem đầu tệp)
+node test/photo-ui.mjs <url> <adminToken>      # 5 kiểm thử giao diện tải ảnh
+node test/perf.mjs <url> <adminToken>          # đo thời gian với ~9.000 dòng (GHI ĐÈ dữ liệu – chỉ chạy trên bản thử)
 npm run deploy:test                # triển khai bản thử nghiệm (cần CLOUDFLARE_API_TOKEN)
 ```
 
@@ -41,11 +44,34 @@ npm run deploy:test                # triển khai bản thử nghiệm (cần CL
 1. Trong trình soạn thảo Apps Script, dán bản `Code.gs` mới, chọn hàm **`exportAllData`** và bấm **Run**. Tệp JSON được tạo trong Drive của chủ dự án; nhật ký thực thi ghi đường dẫn.
 2. Tải tệp về rồi **xóa khỏi Drive**. Tệp chứa dữ liệu nhân sự và mã băm mật khẩu.
 3. Chạy `node scripts/import.mjs <url> <adminToken> <tệp.json>`. Lệnh in số dòng từng sheet để đối chiếu. Người dùng đăng nhập bằng **mật khẩu hiện tại**, vì hash cũ vẫn dùng được.
-4. Ảnh và PDF trên Drive (danh sách `driveFiles` trong tệp) được chuyển ở đợt sau.
+4. Chuyển ảnh đại diện sang R2. Lệnh:
+   ```
+   curl -X POST <url>/admin/migrate-photos -H "x-admin-token: <khóa>" -d '{"limit":25}'
+   ```
+   - Lặp lại lệnh cho tới khi `remaining = 0`.
+   - Worker tải ảnh từ Google Drive (ảnh cũ đã được chia sẻ theo liên kết).
+   - Ảnh lỗi được liệt kê trong `failed`, các ảnh khác vẫn chạy tiếp.
+   - Chạy lại không bị chuyển trùng.
+5. PDF và văn bản soạn tự do cũ trên Drive được chuyển ở Đợt 3 (Biểu mẫu).
+
+## Đợt 2 – Nhân sự (đã xong)
+
+- **Ảnh đại diện:**
+  - Tải từ máy, trình duyệt thu nhỏ còn 640px rồi gọi `uploadEmployeePhoto`.
+  - Ảnh lưu R2 (bản Cloudflare) hoặc thư mục ảnh riêng trên Drive (bản Apps Script).
+  - Ảnh chỉ mở được qua `/files` khi đã đăng nhập.
+- **Đã sửa trong Code.gs, áp dụng cho cả hai nền tảng:**
+  - SEC-03: chỉ trả ảnh đang là ảnh đại diện của nhân viên mà tài khoản được xem.
+  - SEC-04: không còn công khai tệp gốc của người khác; ảnh dán link được sao chép vào thư mục ảnh của ứng dụng.
+  - SEC-12: Người sử dụng chỉ đọc được hồ sơ của mình.
+  - BIZ-06: cấp số quyết định cần quyền Xuất file **và** Thêm.
+  - DB-01: đề xuất điều chuyển ghi trong khóa và kiểm tra mã phòng ban/chức vụ.
+  - Chặn chèn công thức `= + - @` ở hồ sơ và điều chuyển.
+- **Đã kiểm thử trên Worker:** thêm/sửa nhân viên, lịch sử công việc tự ghi, nhập Excel, ảnh, điều chuyển, sổ lao động, quyết định nâng lương / chấm dứt HĐLĐ (ghi ngược hồ sơ, khóa tài khoản, cấp số đồng thời không trùng), chuyển ảnh cũ.
 
 ## Giới hạn hiện tại (xử lý ở các đợt sau)
 
 - Mỗi lần gọi đều đọc toàn bộ dữ liệu, phù hợp quy mô vài nghìn dòng. Đợt 2–5 sẽ chuyển dần sang truy vấn theo bảng.
-- Ảnh nhân viên cũ đang là ID Google Drive: chưa hiển thị và chưa lưu lại được cho tới khi chuyển ảnh sang R2.
+- Ảnh nhân viên cũ là mã Google Drive: vẫn hiển thị (tải thẳng từ Drive) cho tới khi chạy `migrate-photos`. Thiệp sinh nhật dùng chữ viết tắt thay ảnh cho tới lúc đó.
 - Lưu PDF chỉ nhận PDF do trình duyệt tạo. Nhánh HTML→PDF của bản cũ báo lỗi rõ ràng.
 - Các lỗi phân quyền trong báo cáo rà soát vẫn còn, vì Code.gs chưa đổi. Chúng được sửa trong Code.gs ở các đợt tương ứng, và áp dụng cho cả hai nền tảng.

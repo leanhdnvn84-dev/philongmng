@@ -36,6 +36,8 @@ class Sheet {
   _fmt(r, c) { return r === 1 ? '@' : ((this.rows[r - 2] || { fmt: {} }).fmt[c] || ''); }
   _set(r, c, v) {
     if (r === 1) { while (this.headers.length < c - 1) this.headers.push(''); this.headers[c - 1] = v == null ? '' : String(v); return; }
+    // Như Google Sheets: dấu ' ở đầu chỉ ép kiểu chữ, không phải một phần của giá trị.
+    if (typeof v === 'string' && v.charAt(0) === "'") v = v.slice(1);
     const row = this._row(r); while (row.vals.length < c - 1) row.vals.push(''); row.vals[c - 1] = v;
   }
   _rowEmpty(row) { return !row.vals.some(v => v !== '' && v != null); }
@@ -172,8 +174,12 @@ function fileObj(meta) {
   return {
     getId: () => meta.id, getName: () => meta.name, getMimeType: () => meta.mime || '', getSize: () => meta.size || 0,
     getUrl: () => c.baseUrl + '/files/' + meta.id,
-    getBlob() { const b = c.blobs.get(meta.id); if (!b) throw new NeedBlob(meta.id); return blob(Array.from(b), meta.mime, meta.name); },
+    // Nội dung tệp nằm trên R2 (bất đồng bộ): ghi nhận cần tải rồi báo lỗi; runFunction tải về và chạy lại,
+    // kể cả khi Code.gs tự bắt lỗi này bằng try/catch.
+    getBlob() { const b = c.blobs.get(meta.id); if (!b) { c.needBlob = meta.id; throw new NeedBlob(meta.id); } return blob(Array.from(b), meta.mime, meta.name); },
     getThumbnail() { return this.getBlob(); },
+    getParents() { const p = meta.folder ? [c.folders.get(meta.folder)].filter(Boolean) : []; let i = 0; return { hasNext: () => i < p.length, next: () => folderObj(p[i++]) }; },
+    makeCopy(name, folder) { const b = this.getBlob(); b.setName(name || meta.name); return (folder || folderObj(c.folders.get(meta.folder) || { id: null, name: '' })).createFile(b); },
     setSharing() { return this; } // Không chia sẻ công khai: tệp chỉ tải qua /files/<id> khi đã đăng nhập.
   };
 }
@@ -276,9 +282,11 @@ export async function runFunction(env, app, fn, args, opts = {}) {
     const ctx = new RunContext(snap, Object.assign({}, opts, { blobs }));
     let result, error;
     try { result = withContext(ctx, () => app[fn].apply(null, args)); }
-    catch (e) {
-      if (e instanceof NeedBlob) { const obj = await env.FILES.get(e.id); if (!obj) throw new Error('Không tìm thấy nội dung tệp.'); blobs.set(e.id, new Uint8Array(await obj.arrayBuffer())); continue; }
-      error = e;
+    catch (e) { error = e; }
+    if (ctx.needBlob && !blobs.has(ctx.needBlob)) {
+      const obj = await env.FILES.get(ctx.needBlob);
+      if (obj) { blobs.set(ctx.needBlob, new Uint8Array(await obj.arrayBuffer())); continue; }
+      if (error instanceof NeedBlob) throw new Error('Không tìm thấy nội dung tệp.');
     }
     // Lỗi nghiệp vụ vẫn ghi nhật ký đăng nhập sai / khóa tài khoản như Apps Script (Apps Script không hoàn tác khi ném lỗi).
     for (const f of ctx.newFiles) await env.FILES.put(f.id, f.bytes, { httpMetadata: { contentType: f.mime } });

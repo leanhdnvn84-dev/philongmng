@@ -12,7 +12,7 @@ const people = [
   ['NV004', 'Phạm Thu Dung', '09/01/1995', 'Nữ', 'PB03', 'CV01', 'dung.pham@philong.example', '0901000004'],
   ['NV005', 'Võ Minh Em', '28/05/1992', 'Nam', 'PB02', 'CV03', 'em.vo@philong.example', '0901000005']
 ];
-const empHeaders = ['ID_NHAN_VIEN', 'MA_NHAN_VIEN', 'HO_VA_TEN', 'NGAY_SINH', 'GIOI_TINH', 'MA_PHONG_BAN', 'MA_CHUC_VU', 'TRANG_THAI', 'EMAIL', 'DIEN_THOAI', 'SO_CCCD', 'LUONG_CO_BAN', 'ANH_DAI_DIEN', 'NGAY_VAO_LAM', 'DIA_CHI', 'MA_BO_PHAN', 'MA_NHOM'];
+const empHeaders = ['ID_NHAN_VIEN', 'MA_NHAN_VIEN', 'HO_VA_TEN', 'NGAY_SINH', 'GIOI_TINH', 'MA_PHONG_BAN', 'MA_CHUC_VU', 'TRANG_THAI', 'EMAIL', 'SO_DIEN_THOAI', 'SO_CCCD', 'LUONG_CO_BAN', 'ANH_DAI_DIEN', 'NGAY_VAO_LAM', 'DIA_CHI', 'MA_BO_PHAN', 'MA_NHOM'];
 const sheets = [
   { name: 'DM_PHONG_BAN', headers: ['MA_PHONG_BAN', 'TEN_PHONG_BAN', 'TRANG_THAI'], rows: [['PB01', 'Hành chính – Nhân sự', 'Đang hoạt động'], ['PB02', 'Kỹ thuật', 'Đang hoạt động'], ['PB03', 'Kinh doanh', 'Đang hoạt động']] },
   { name: 'DM_CHUC_VU', headers: ['MA_CHUC_VU', 'TEN_CHUC_VU', 'TRANG_THAI'], rows: [['CV01', 'Nhân viên', 'Đang hoạt động'], ['CV02', 'Trưởng phòng', 'Đang hoạt động'], ['CV03', 'Kỹ sư', 'Đang hoạt động']] },

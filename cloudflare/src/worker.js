@@ -65,12 +65,56 @@ async function admin(request, env, action) {
     catch (error) { return json({ err: String(error && error.message || error) }); }
   }
   if (action === 'import') return json(await importSheets(env, body));
+  if (action === 'migrate-photos') return json(await migratePhotos(env, body));
   if (action === 'export') { const s = await loadSnapshot(env.DB); return json({ ok: { sheets: s.sheets.map(x => ({ name: x.name, headers: x.headers, rows: x.rows.map(r => r.vals) })) } }); }
   if (action === 'stats') {
     const r = await env.DB.prepare('SELECT s.name, s.ver, (SELECT COUNT(*) FROM rows r WHERE r.sheet = s.name) AS n FROM sheets s ORDER BY s.name').all();
     return json({ ok: r.results });
   }
   return json({ err: 'Việc không hợp lệ.' }, 404);
+}
+
+/**
+ * Chuyển ảnh đại diện cũ (mã tệp Google Drive, đã chia sẻ theo liên kết) sang R2, rồi thay mã trong DM_NHAN_VIEN.
+ * Chạy lặp lại an toàn: ảnh đã chuyển (mã f_…) được bỏ qua. body.limit: số ảnh mỗi lần (mặc định 25).
+ */
+async function migratePhotos(env, body) {
+  const db = env.DB, sheet = await db.prepare("SELECT headers FROM sheets WHERE name = 'DM_NHAN_VIEN'").first();
+  if (!sheet) return { err: 'Chưa có DM_NHAN_VIEN.' };
+  const headers = JSON.parse(sheet.headers), col = headers.findIndex(h => String(h).trim() === 'ANH_DAI_DIEN'), codeCol = headers.indexOf('MA_NHAN_VIEN');
+  if (col < 0) return { ok: { moved: 0, note: 'Không có cột ANH_DAI_DIEN.' } };
+  let folder = (await db.prepare("SELECT v FROM props WHERE k = 'EMPLOYEE_PHOTO_FOLDER_ID'").first() || {}).v;
+  if (!folder) {
+    folder = 'd_' + crypto.randomUUID().replace(/-/g, '');
+    await db.batch([db.prepare('INSERT INTO folders(id, name, parent) VALUES (?, ?, NULL)').bind(folder, 'PHI LONG HR - Ảnh nhân viên'), db.prepare("INSERT INTO props(k, v) VALUES ('EMPLOYEE_PHOTO_FOLDER_ID', ?)").bind(folder)]);
+  }
+  const rows = (await db.prepare("SELECT id, ver, data FROM rows WHERE sheet = 'DM_NHAN_VIEN'").all()).results;
+  const limit = Math.max(1, Math.min(100, Number(body.limit) || 25)), tpl = env.DRIVE_PHOTO_URL || 'https://drive.google.com/thumbnail?id={id}&sz=w800';
+  const report = { moved: 0, failed: [], remaining: 0 };
+  for (const row of rows) {
+    const vals = JSON.parse(row.data), raw = String(vals[col] || '').trim();
+    const m = raw.match(/(?:\/d\/|[?&]id=)([A-Za-z0-9_-]{15,})/) || raw.match(/^([A-Za-z0-9_-]{15,})$/);
+    if (!m || /^f_[0-9a-f]{32}$/.test(m[1])) continue;
+    if (report.moved + report.failed.length >= limit) { report.remaining++; continue; }
+    const who = vals[codeCol] || ('dòng ' + row.id);
+    try {
+      const res = await fetch(tpl.replace('{id}', encodeURIComponent(m[1])), { redirect: 'follow' });
+      const type = (res.headers.get('content-type') || '').split(';')[0].trim();
+      if (!res.ok || !/^image\/(jpeg|png|webp|gif)$/.test(type)) throw new Error('Không tải được ảnh (HTTP ' + res.status + ', ' + (type || 'không rõ') + '). Kiểm tra ảnh còn chia sẻ theo liên kết.');
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      if (bytes.length > 5 * 1024 * 1024) throw new Error('Ảnh lớn hơn 5 MB.');
+      const id = 'f_' + crypto.randomUUID().replace(/-/g, ''), ext = type.split('/')[1].replace('jpeg', 'jpg');
+      await env.FILES.put(id, bytes, { httpMetadata: { contentType: type } });
+      vals[col] = id;
+      const r = await db.batch([
+        db.prepare('INSERT INTO files(id, name, mime, size, folder, created) VALUES (?, ?, ?, ?, ?, ?)').bind(id, who + ' - anh dai dien.' + ext, type, bytes.length, folder, new Date().toISOString()),
+        db.prepare('UPDATE rows SET data = ?, ver = ver + 1 WHERE id = ? AND ver = ?').bind(JSON.stringify(vals), row.id, row.ver)
+      ]);
+      if (!r[1].meta.changes) throw new Error('Hồ sơ vừa được sửa, chạy lại để chuyển ảnh này.');
+      report.moved++;
+    } catch (error) { report.failed.push(who + ': ' + (error && error.message || error)); }
+  }
+  return { ok: report };
 }
 
 /** Nhập dữ liệu (thay toàn bộ các sheet được gửi): { sheets: [{ name, headers, rows: [[...]] }], props?: {k: v} }. */

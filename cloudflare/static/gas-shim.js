@@ -1,5 +1,6 @@
 // Thay google.script.run (Apps Script) bằng gọi HTTP tới Worker: /api/<tên hàm>.
 // Giữ nguyên cách gọi withSuccessHandler/withFailureHandler để không phải sửa Index.html.
+window.PLHR_PLATFORM = 'cloudflare';
 (function () {
   function runner(ok, fail, user) {
     return new Proxy({}, {
