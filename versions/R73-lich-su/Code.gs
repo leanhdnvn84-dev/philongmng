@@ -8,7 +8,7 @@ const DATA_SHEETS = [
   'LICH_SU_CONG_VIEC',
   'CC_CA_LAM_VIEC', 'CC_CHAM_CONG', 'CC_TANG_CA', 'CC_NGHI_PHEP', 'CC_BANG_CONG_THANG',
   'TUYEN_DUNG_NHU_CAU', 'TUYEN_DUNG_UNG_VIEN', 'TUYEN_DUNG_PHONG_VAN',
-  'HOP_DONG_LAO_DONG'
+  'HOP_DONG_LAO_DONG', 'BANG_LUONG', 'LUONG_DIEU_CHINH'
 ];
 const APP_BOOTSTRAP_SHEETS = [
   'DM_NHAN_VIEN', 'DM_PHONG_BAN', 'DM_CHUC_VU', 'DM_BO_PHAN', 'DM_NHOM'
@@ -449,6 +449,7 @@ const AUTH_MODULE_SEEDS = [
   ['NGHI_PHEP', 'Chấm công – Nghỉ phép', 'attendance'],
   ['TUYEN_DUNG', 'Tuyển dụng', 'recruitment'],
   ['BIEU_MAU', 'Biểu mẫu', 'forms'],
+  ['LUONG', 'Lương', 'payroll'],
   ['BAO_CAO', 'Báo cáo', 'reports'],
   ['DANH_MUC', 'Danh mục', 'catalog'],
   ['HE_THONG', 'Hệ thống', 'system']
@@ -474,7 +475,8 @@ const AUTH_SHEET_MODULES = {
   CC_NGHI_PHEP: ['NGHI_PHEP', 'BAO_CAO'], CC_BANG_CONG_THANG: ['NGHI_PHEP', 'BAO_CAO'],
   DM_BIEU_MAU: ['BIEU_MAU'], PHIEU_BIEU_MAU: ['BIEU_MAU'], DM_DIEU_KHOAN: ['BIEU_MAU'],
   TUYEN_DUNG_NHU_CAU: ['TUYEN_DUNG'], TUYEN_DUNG_UNG_VIEN: ['TUYEN_DUNG'], TUYEN_DUNG_PHONG_VAN: ['TUYEN_DUNG'],
-  HOP_DONG_LAO_DONG: ['NHAN_SU', 'HO_SO', 'TONG_QUAN', 'BAO_CAO']
+  HOP_DONG_LAO_DONG: ['NHAN_SU', 'HO_SO', 'TONG_QUAN', 'BAO_CAO'],
+  BANG_LUONG: ['LUONG', 'BAO_CAO'], LUONG_DIEU_CHINH: ['LUONG']
 };
 /** Mức xem dữ liệu nhạy cảm mặc định: 0 = không CCCD/BHXH/hợp đồng/lương; 1 = có CCCD/BHXH/hợp đồng; 2 = có cả lương. */
 const AUTH_DEFAULT_LEVELS = { 'ROLE-ADMIN': 2, 'ROLE-MANAGER': 1 };
@@ -2793,7 +2795,7 @@ function buildTimesheet(input) {
   var holidays = attHolidays_(input.NGAY_LE, mk), leave = attLeaveMap_(ss, mk, true), standard = 0;
   for (var d = 1; d <= mk.days; d++) if (workDays.indexOf(new Date(mk.y, mk.m - 1, d).getDay()) !== -1) standard++;
   var work = {}, ot = {};
-  if (ss.getSheetByName('CC_CHAM_CONG')) readSheet_(ss, 'CC_CHAM_CONG').rows.forEach(function (row) { try { if (dateKey_(row.NGAY_CONG).slice(0, 7) === mk.prefix) work[key_(row.MA_NHAN_VIEN)] = (work[key_(row.MA_NHAN_VIEN)] || 0) + Number(row.SO_CONG || 0); } catch (e) {} });
+  if (ss.getSheetByName('CC_CHAM_CONG')) readSheet_(ss, 'CC_CHAM_CONG').rows.forEach(function (row) { try { var iso = dateKey_(row.NGAY_CONG); if (iso.slice(0, 7) === mk.prefix && !holidays[iso]) work[key_(row.MA_NHAN_VIEN)] = (work[key_(row.MA_NHAN_VIEN)] || 0) + Number(row.SO_CONG || 0); } catch (e) {} });
   if (ss.getSheetByName('CC_TANG_CA')) readSheet_(ss, 'CC_TANG_CA').rows.forEach(function (row) { try { if (row.TRANG_THAI === 'Đã duyệt' && dateKey_(row.NGAY_TANG_CA).slice(0, 7) === mk.prefix) ot[key_(row.MA_NHAN_VIEN)] = (ot[key_(row.MA_NHAN_VIEN)] || 0) + Number(row.SO_GIO || 0); } catch (e) {} });
   var people = attEmployees_(ss, auth).filter(function (person) {
     var k = key_(person.MA_NHAN_VIEN); if (work[k] || ot[k]) return true;
@@ -2864,6 +2866,156 @@ function importEmployeeContracts(input) {
     catch (error) { return { row: row.__row || index + 1, ok: false, message: String(error && error.message || error) }; }
   });
   return { success: true, saved: results.filter(function (r) { return r.ok; }).length, results: results };
+}
+
+/* ===================== Lương: tham số, khoản cộng/trừ, bảng lương tháng (chỉ mức bảo mật 2) ===================== */
+const PAYROLL_HEADERS = ['ID_BANG_LUONG', 'THANG', 'NAM', 'MA_NHAN_VIEN', 'HO_VA_TEN', 'MA_PHONG_BAN', 'LOAI_HD', 'SO_HOP_DONG', 'LUONG_CO_BAN', 'PHU_CAP', 'LUONG_DONG_BHXH', 'CONG_CHUAN', 'TONG_CONG', 'LUONG_THEO_CONG', 'PHU_CAP_THEO_CONG',
+  'GIO_TC_THUONG', 'GIO_TC_NGHI', 'GIO_TC_LE', 'TIEN_TANG_CA', 'TANG_CA_MIEN_THUE', 'THUONG', 'KHOAN_CONG_KHAC', 'TONG_THU_NHAP', 'BHXH', 'BHYT', 'BHTN', 'TONG_BH', 'NGUOI_PHU_THUOC', 'GIAM_TRU_GIA_CANH',
+  'THU_NHAP_TINH_THUE', 'THUE_TNCN', 'TAM_UNG', 'KHOAN_TRU_KHAC', 'THUC_LINH', 'CTY_DONG_BH', 'TRANG_THAI', 'GHI_CHU', 'NGAY_LAP', 'NGUOI_CHOT', 'NGAY_CHOT'];
+const PAYROLL_ADJ_HEADERS = ['ID_DIEU_CHINH', 'THANG', 'NAM', 'MA_NHAN_VIEN', 'HO_VA_TEN', 'THUONG', 'KHOAN_CONG_KHAC', 'TAM_UNG', 'KHOAN_TRU_KHAC', 'NGUOI_PHU_THUOC', 'GHI_CHU', 'NGUOI_CAP_NHAT', 'NGAY_CAP_NHAT'];
+/** Mặc định theo quy định hiện hành (cần kế toán xác nhận); sửa trên giao diện, lưu trong thuộc tính PAYROLL_CONFIG. */
+const PAYROLL_DEFAULTS = {
+  CHIA_CONG: 'chuan', CONG_CO_DINH: 26, TC_THUONG: 150, TC_NGHI: 200, TC_LE: 300,
+  BHXH: 8, BHYT: 1.5, BHTN: 1, CTY_BH: 21.5, TRAN_BHXH: 46800000, TRAN_BHTN: 99200000,
+  GIAM_TRU_BAN_THAN: 15500000, GIAM_TRU_PHU_THUOC: 6200000,
+  BAC_THUE: [[10000000, 5], [30000000, 10], [60000000, 20], [100000000, 30], [0, 35]],
+  THUE_KHAU_TRU_10: ['Hợp đồng thời vụ', 'Hợp đồng khoán việc', 'Cộng tác viên'], NGUONG_KHAU_TRU_10: 2000000, KHONG_DONG_BH: ['Thử việc', 'Hợp đồng thời vụ', 'Hợp đồng khoán việc', 'Cộng tác viên']
+};
+function payrollConfig_() {
+  var saved = {}; try { saved = JSON.parse(PropertiesService.getScriptProperties().getProperty('PAYROLL_CONFIG') || '{}') || {}; } catch (e) {}
+  var cfg = {}; Object.keys(PAYROLL_DEFAULTS).forEach(function (k) { cfg[k] = saved[k] !== undefined ? saved[k] : PAYROLL_DEFAULTS[k]; }); return cfg;
+}
+function payrollAuth_(token, action) {
+  var auth = requirePermission_(token, 'LUONG', action || 'XEM');
+  if (authLevel_(auth) < 2) throw new Error('Chỉ tài khoản mức bảo mật 2 được xem và lập bảng lương.');
+  return auth;
+}
+function ensurePayrollSheet_(ss, name) {
+  var sheet = ss.getSheetByName(name), created = !sheet; if (created) sheet = ss.insertSheet(name);
+  ensureColumns_(sheet, name === 'BANG_LUONG' ? PAYROLL_HEADERS : PAYROLL_ADJ_HEADERS); if (created) sheet.setFrozenRows(1); return sheet;
+}
+function payrollLocked_(ss, m, y) { return !!ss.getSheetByName('BANG_LUONG') && readSheet_(ss, 'BANG_LUONG').rows.some(function (r) { return Number(r.THANG) === m && Number(r.NAM) === y && r.TRANG_THAI === 'Đã chốt'; }); }
+function payNum_(v) { var n = Number(String(v == null ? '' : v).replace(/[^\d.-]/g, '')); return isFinite(n) ? n : 0; }
+
+function getPayrollConfig(input) { payrollAuth_(input && input._sessionToken || input); return { config: payrollConfig_(), defaults: PAYROLL_DEFAULTS }; }
+function savePayrollConfig(input) {
+  input = input || {}; var auth = payrollAuth_(input._sessionToken, 'SUA');
+  if (!authIsAdmin_(auth)) throw new Error('Chỉ Quản trị hệ thống được đổi tham số lương.');
+  var src = input.config || {}, cfg = {}, num = function (k, min, max) { var n = Number(src[k]); if (!isFinite(n) || n < min || n > max) throw new Error('Tham số ' + k + ' không hợp lệ.'); cfg[k] = n; };
+  cfg.CHIA_CONG = src.CHIA_CONG === 'codinh' ? 'codinh' : 'chuan';
+  num('CONG_CO_DINH', 20, 31); num('TC_THUONG', 100, 500); num('TC_NGHI', 100, 500); num('TC_LE', 100, 600); num('BHXH', 0, 20); num('BHYT', 0, 10); num('BHTN', 0, 10); num('CTY_BH', 0, 40);
+  num('TRAN_BHXH', 0, 1e9); num('TRAN_BHTN', 0, 1e9); num('GIAM_TRU_BAN_THAN', 0, 1e9); num('GIAM_TRU_PHU_THUOC', 0, 1e9); num('NGUONG_KHAU_TRU_10', 0, 1e9);
+  var brackets = Array.isArray(src.BAC_THUE) ? src.BAC_THUE : []; if (brackets.length < 1 || brackets.length > 10) throw new Error('Biểu thuế phải có 1–10 bậc.');
+  cfg.BAC_THUE = brackets.map(function (b, i) { var top = Number(b[0]), rate = Number(b[1]); if (!(rate >= 0 && rate <= 50) || !(top >= 0)) throw new Error('Bậc thuế ' + (i + 1) + ' không hợp lệ.'); return [i === brackets.length - 1 ? 0 : top, rate]; });
+  ['THUE_KHAU_TRU_10', 'KHONG_DONG_BH'].forEach(function (k) { cfg[k] = (Array.isArray(src[k]) ? src[k] : String(src[k] || '').split(',')).map(function (x) { return String(x).trim(); }).filter(Boolean).slice(0, 20); });
+  PropertiesService.getScriptProperties().setProperty('PAYROLL_CONFIG', JSON.stringify(cfg));
+  writeSystemLog_(SpreadsheetApp.openById(SPREADSHEET_ID), auth, 'LUONG', 'SUA', 'PAYROLL_CONFIG', null, cfg, 'Đổi tham số lương.');
+  return { success: true, config: cfg };
+}
+function payrollTax_(taxable, cfg) {
+  if (taxable <= 0) return 0; var tax = 0, prev = 0;
+  for (var i = 0; i < cfg.BAC_THUE.length; i++) { var top = cfg.BAC_THUE[i][0] || Infinity, rate = cfg.BAC_THUE[i][1] / 100; if (taxable > prev) tax += (Math.min(taxable, top) - prev) * rate; prev = top; if (taxable <= top) break; }
+  return Math.round(tax);
+}
+
+function savePayrollAdjustments(input) {
+  input = input || {}; var auth = payrollAuth_(input._sessionToken, 'SUA'), mk = attMonthKey_(input.THANG, input.NAM), items = Array.isArray(input.items) ? input.items : [];
+  var ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+  if (payrollLocked_(ss, mk.m, mk.y)) throw new Error('Bảng lương tháng ' + mk.m + '/' + mk.y + ' đã chốt.');
+  var check = scopeChecker_(ss, auth), people = {}; readSheet_(ss, 'DM_NHAN_VIEN').rows.forEach(function (r) { people[key_(r.MA_NHAN_VIEN)] = r; });
+  var lock = LockService.getScriptLock(), saved = 0; lock.waitLock(15000);
+  try {
+    var sheet = ensurePayrollSheet_(ss, 'LUONG_DIEU_CHINH'), meta = headers_(sheet), existing = {}, fresh = [], now = attDmy_(new Date());
+    readSheet_(ss, 'LUONG_DIEU_CHINH').rows.forEach(function (r) { if (Number(r.THANG) === mk.m && Number(r.NAM) === mk.y) existing[key_(r.MA_NHAN_VIEN)] = r; });
+    items.forEach(function (item) {
+      var p = people[key_(item.MA_NHAN_VIEN)]; if (!p) throw new Error('Không có nhân viên ' + item.MA_NHAN_VIEN + '.'); if (!check.canSee(p.MA_NHAN_VIEN)) throw new Error(p.MA_NHAN_VIEN + ' ngoài phạm vi dữ liệu.');
+      var rec = { THUONG: contractMoney_(item.THUONG), KHOAN_CONG_KHAC: contractMoney_(item.KHOAN_CONG_KHAC), TAM_UNG: contractMoney_(item.TAM_UNG), KHOAN_TRU_KHAC: contractMoney_(item.KHOAN_TRU_KHAC), NGUOI_PHU_THUOC: String(Math.max(0, Math.min(20, parseInt(item.NGUOI_PHU_THUOC, 10) || 0))), GHI_CHU: String(item.GHI_CHU || '').trim().slice(0, 300), NGUOI_CAP_NHAT: auth.username || '', NGAY_CAP_NHAT: now };
+      var old = existing[key_(p.MA_NHAN_VIEN)];
+      if (old) Object.keys(rec).forEach(function (f) { if (String(old[f]) !== String(rec[f])) authWriteField_(sheet, meta, old.__row, f, sheetText_(rec[f]), '@'); });
+      else fresh.push(Object.assign({ ID_DIEU_CHINH: 'DC_' + mk.prefix + '_' + p.MA_NHAN_VIEN, THANG: mk.m, NAM: mk.y, MA_NHAN_VIEN: p.MA_NHAN_VIEN, HO_VA_TEN: p.HO_VA_TEN || '' }, rec));
+      saved++;
+    });
+    attAppendRows_(sheet, meta, fresh);
+    writeSystemLog_(ss, auth, 'LUONG', 'SUA', 'DIEU_CHINH:' + mk.prefix, null, { dong: saved }, 'Cập nhật khoản cộng/trừ lương tháng ' + mk.m + '/' + mk.y + '.');
+  } finally { lock.releaseLock(); }
+  return { success: true, saved: saved };
+}
+
+/** Lập bảng lương từ bảng công ĐÃ CHỐT + hợp đồng hiệu lực trong tháng + tăng ca đã duyệt + khoản cộng/trừ. */
+function buildPayroll(input) {
+  input = input || {}; var auth = payrollAuth_(input._sessionToken, 'SUA'), mk = attMonthKey_(input.THANG, input.NAM), cfg = payrollConfig_();
+  var ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+  if (payrollLocked_(ss, mk.m, mk.y)) throw new Error('Bảng lương tháng ' + mk.m + '/' + mk.y + ' đã chốt; mở chốt trước khi lập lại.');
+  var sheetRows = ss.getSheetByName('CC_BANG_CONG_THANG') ? readSheet_(ss, 'CC_BANG_CONG_THANG').rows.filter(function (r) { return Number(r.THANG) === mk.m && Number(r.NAM) === mk.y; }) : [];
+  if (!sheetRows.length) throw new Error('Chưa có bảng công tháng ' + mk.m + '/' + mk.y + '.');
+  if (sheetRows.some(function (r) { return r.TRANG_THAI !== 'Đã chốt'; })) throw new Error('Bảng công tháng ' + mk.m + '/' + mk.y + ' chưa chốt. Chốt bảng công trước khi lập lương.');
+  var check = scopeChecker_(ss, auth), monthEnd = mk.prefix + '-' + ('0' + mk.days).slice(-2), contracts = {};
+  if (ss.getSheetByName('HOP_DONG_LAO_DONG')) readSheet_(ss, 'HOP_DONG_LAO_DONG').rows.forEach(function (r) {
+    if (r.LA_PHU_LUC === 'Có' || r.TRANG_THAI === 'Đã chấm dứt') return; var from; try { from = dateKey_(r.NGAY_HIEU_LUC); } catch (e) { return; } if (from > monthEnd) return;
+    var k = key_(r.MA_NHAN_VIEN); if (!contracts[k] || from > contracts[k]._from) { r._from = from; contracts[k] = r; }
+  });
+  var people = {}; readSheet_(ss, 'DM_NHAN_VIEN').rows.forEach(function (r) { people[key_(r.MA_NHAN_VIEN)] = r; });
+  var adj = {}, lastNpt = {};
+  if (ss.getSheetByName('LUONG_DIEU_CHINH')) readSheet_(ss, 'LUONG_DIEU_CHINH').rows.forEach(function (r) {
+    var k = key_(r.MA_NHAN_VIEN), when = Number(r.NAM) * 12 + Number(r.THANG); if (Number(r.THANG) === mk.m && Number(r.NAM) === mk.y) adj[k] = r;
+    if (when <= mk.y * 12 + mk.m && (!lastNpt[k] || when > lastNpt[k].when)) lastNpt[k] = { when: when, n: Number(r.NGUOI_PHU_THUOC || 0) };
+  });
+  // Ngày làm việc + ngày lễ của tháng lấy từ ghi chú bảng công (khi lập bảng công).
+  var note = String(sheetRows[0].GHI_CHU || ''), wd = (note.match(/Ngày làm việc: ([^·]+)/) || [, 'T2,T3,T4,T5,T6,T7'])[1].split(',').map(function (x) { x = x.trim(); return x === 'CN' ? 0 : Number(x.slice(1)) - 1; });
+  var hol = {}; ((note.match(/Lễ: ([^·]+)/) || [, ''])[1]).split(',').forEach(function (x) { var p = x.trim().split('/'); if (p.length === 2) hol[mk.prefix + '-' + ('0' + p[0]).slice(-2)] = true; });
+  var ot = {}; if (ss.getSheetByName('CC_TANG_CA')) readSheet_(ss, 'CC_TANG_CA').rows.forEach(function (r) {
+    if (r.TRANG_THAI !== 'Đã duyệt') return; var d; try { d = parseAttendanceDate_(r.NGAY_TANG_CA); } catch (e) { return; } var iso = dateKey_(d); if (iso.slice(0, 7) !== mk.prefix) return;
+    var k = key_(r.MA_NHAN_VIEN), o = ot[k] || (ot[k] = { thuong: 0, nghi: 0, le: 0 }), h = Number(r.SO_GIO || 0);
+    if (hol[iso]) o.le += h; else if (wd.indexOf(d.getDay()) === -1) o.nghi += h; else o.thuong += h;
+  });
+  var now = attDmy_(new Date()), r0 = function (n) { return Math.round(n); }, records = [];
+  sheetRows.forEach(function (ts) {
+    var k = key_(ts.MA_NHAN_VIEN); if (!check.canSee(ts.MA_NHAN_VIEN)) return;
+    var p = people[k] || {}, ct = contracts[k], a = adj[k] || {}, notes = [];
+    var base = payNum_(ct && ct.LUONG_CO_BAN || p.LUONG_CO_BAN), allow = payNum_(ct && ct.PHU_CAP), ins = payNum_(ct && ct.LUONG_DONG_BHXH), type = ct ? ct.LOAI_HD : (p.LOAI_HD || '');
+    if (!ct) notes.push('Chưa có hợp đồng – lấy lương trong hồ sơ'); if (!base) notes.push('Chưa có lương cơ bản');
+    var std = cfg.CHIA_CONG === 'codinh' ? Number(cfg.CONG_CO_DINH) : Number(ts.CONG_CHUAN || 0), work = Number(ts.TONG_CONG || 0);
+    var byWork = std ? r0(base * work / std) : 0, allowWork = std ? r0(allow * Math.min(work, std) / std) : 0, hourly = std ? base / std / 8 : 0;
+    var o = ot[k] || { thuong: 0, nghi: 0, le: 0 }, otPay = r0(hourly * (o.thuong * cfg.TC_THUONG + o.nghi * cfg.TC_NGHI + o.le * cfg.TC_LE) / 100), otExempt = r0(otPay - hourly * (o.thuong + o.nghi + o.le));
+    var bonus = payNum_(a.THUONG), plus = payNum_(a.KHOAN_CONG_KHAC), gross = byWork + allowWork + otPay + bonus + plus;
+    var noIns = (cfg.KHONG_DONG_BH || []).indexOf(type) !== -1 || !ins;
+    if (!ins && (cfg.KHONG_DONG_BH || []).indexOf(type) === -1) notes.push('Chưa có lương đóng BHXH trong hợp đồng – chưa trừ bảo hiểm');
+    var capS = Math.min(ins, cfg.TRAN_BHXH || ins), capU = Math.min(ins, cfg.TRAN_BHTN || ins);
+    var bhxh = noIns ? 0 : r0(capS * cfg.BHXH / 100), bhyt = noIns ? 0 : r0(capS * cfg.BHYT / 100), bhtn = noIns ? 0 : r0(capU * cfg.BHTN / 100), insTotal = bhxh + bhyt + bhtn;
+    var npt = a.NGUOI_PHU_THUOC !== undefined && a.NGUOI_PHU_THUOC !== '' ? Number(a.NGUOI_PHU_THUOC) : (lastNpt[k] ? lastNpt[k].n : 0);
+    var flat = (cfg.THUE_KHAU_TRU_10 || []).indexOf(type) !== -1, relief = flat ? 0 : cfg.GIAM_TRU_BAN_THAN + npt * cfg.GIAM_TRU_PHU_THUOC;
+    var taxable = flat ? gross - otExempt : Math.max(0, gross - otExempt - insTotal - relief);
+    var tax = flat ? (gross >= cfg.NGUONG_KHAU_TRU_10 ? r0(gross * 0.1) : 0) : payrollTax_(taxable, cfg);
+    if (flat) notes.push('Khấu trừ 10% (' + type + ')');
+    var advance = payNum_(a.TAM_UNG), minus = payNum_(a.KHOAN_TRU_KHAC);
+    records.push({ ID_BANG_LUONG: 'BL_' + mk.prefix + '_' + ts.MA_NHAN_VIEN, THANG: mk.m, NAM: mk.y, MA_NHAN_VIEN: ts.MA_NHAN_VIEN, HO_VA_TEN: ts.HO_VA_TEN || p.HO_VA_TEN || '', MA_PHONG_BAN: ts.MA_PHONG_BAN || p.MA_PHONG_BAN || '', LOAI_HD: type, SO_HOP_DONG: ct ? ct.SO_HOP_DONG : '',
+      LUONG_CO_BAN: base, PHU_CAP: allow, LUONG_DONG_BHXH: ins, CONG_CHUAN: std, TONG_CONG: work, LUONG_THEO_CONG: byWork, PHU_CAP_THEO_CONG: allowWork, GIO_TC_THUONG: o.thuong, GIO_TC_NGHI: o.nghi, GIO_TC_LE: o.le, TIEN_TANG_CA: otPay, TANG_CA_MIEN_THUE: otExempt,
+      THUONG: bonus, KHOAN_CONG_KHAC: plus, TONG_THU_NHAP: gross, BHXH: bhxh, BHYT: bhyt, BHTN: bhtn, TONG_BH: insTotal, NGUOI_PHU_THUOC: npt, GIAM_TRU_GIA_CANH: relief, THU_NHAP_TINH_THUE: taxable, THUE_TNCN: tax,
+      TAM_UNG: advance, KHOAN_TRU_KHAC: minus, THUC_LINH: gross - insTotal - tax - advance - minus, CTY_DONG_BH: noIns ? 0 : r0(capS * cfg.CTY_BH / 100), TRANG_THAI: 'Nháp', GHI_CHU: notes.join('; '), NGAY_LAP: now });
+  });
+  var lock = LockService.getScriptLock(); lock.waitLock(30000);
+  try {
+    var sheet = ensurePayrollSheet_(ss, 'BANG_LUONG'), meta = headers_(sheet), old = {}, fresh = [];
+    readSheet_(ss, 'BANG_LUONG').rows.forEach(function (r) { if (Number(r.THANG) === mk.m && Number(r.NAM) === mk.y) old[key_(r.MA_NHAN_VIEN)] = r; });
+    records.forEach(function (rec) { var o = old[key_(rec.MA_NHAN_VIEN)]; if (o) Object.keys(rec).forEach(function (f) { if (String(o[f]) !== String(rec[f])) authWriteField_(sheet, meta, o.__row, f, sheetText_(rec[f]), '@'); }); else fresh.push(rec); });
+    attAppendRows_(sheet, meta, fresh);
+    writeSystemLog_(ss, auth, 'LUONG', 'SUA', 'BANG_LUONG:' + mk.prefix, null, { nhan_vien: records.length }, 'Lập bảng lương tháng ' + mk.m + '/' + mk.y + '.');
+  } finally { lock.releaseLock(); }
+  return { success: true, count: records.length, total: records.reduce(function (t, r) { return t + r.THUC_LINH; }, 0) };
+}
+
+function setPayrollLock(input) {
+  input = input || {}; var lockIt = input.lock !== false, mk = attMonthKey_(input.THANG, input.NAM), auth = payrollAuth_(input._sessionToken, 'DUYET');
+  if (!lockIt && !authIsAdmin_(auth)) throw new Error('Chỉ Quản trị hệ thống được mở chốt bảng lương.');
+  if (authScope_(auth) !== 'all') throw new Error('Chốt bảng lương cần phạm vi dữ liệu Toàn công ty.');
+  var ss = SpreadsheetApp.openById(SPREADSHEET_ID), lock = LockService.getScriptLock(); lock.waitLock(15000);
+  try {
+    var sheet = ensurePayrollSheet_(ss, 'BANG_LUONG'), meta = headers_(sheet), list = readSheet_(ss, 'BANG_LUONG').rows.filter(function (r) { return Number(r.THANG) === mk.m && Number(r.NAM) === mk.y; });
+    if (!list.length) throw new Error('Chưa lập bảng lương tháng ' + mk.m + '/' + mk.y + '.');
+    list.forEach(function (r) { [['TRANG_THAI', lockIt ? 'Đã chốt' : 'Nháp'], ['NGUOI_CHOT', lockIt ? auth.username || '' : ''], ['NGAY_CHOT', lockIt ? attDmy_(new Date()) : '']].forEach(function (pair) { authWriteField_(sheet, meta, r.__row, pair[0], pair[1], '@'); }); });
+    writeSystemLog_(ss, auth, 'LUONG', 'DUYET', 'BANG_LUONG:' + mk.prefix, null, { TRANG_THAI: lockIt ? 'Đã chốt' : 'Mở chốt' }, (lockIt ? 'Chốt' : 'Mở chốt') + ' bảng lương tháng ' + mk.m + '/' + mk.y + '.');
+    return { success: true, count: list.length };
+  } finally { lock.releaseLock(); }
 }
 
 /** Chạy một lần trong trình sửa Apps Script để cài lịch nhắc hạn lúc 8 giờ sáng mỗi ngày. */
@@ -3153,6 +3305,7 @@ function getAppData(input) {
     if (['DM_BIEU_MAU', 'PHIEU_BIEU_MAU', 'DM_DIEU_KHOAN', 'DM_CONG_TY'].some(function (name) { return requested.indexOf(name) !== -1; })) ensureFormCatalog_(ss);
     if (['TUYEN_DUNG_NHU_CAU', 'TUYEN_DUNG_UNG_VIEN', 'TUYEN_DUNG_PHONG_VAN'].some(function (name) { return requested.indexOf(name) !== -1; })) { try { ensureRecruitSheets_(ss); } catch (error) {} }
     if (requested.indexOf('HOP_DONG_LAO_DONG') !== -1) ensureContractSheet_(ss);
+    ['BANG_LUONG', 'LUONG_DIEU_CHINH'].forEach(function (name) { if (requested.indexOf(name) !== -1) ensurePayrollSheet_(ss, name); });
     var cachedNames = requested.filter(function (name) { return SHEET_CACHE_NAMES_.indexOf(name) !== -1; });
     if (cachedNames.length) {
       try {
@@ -3185,6 +3338,7 @@ function getAppData(input) {
     if (Array.isArray(data.DM_NHAN_VIEN.headers)) data.DM_NHAN_VIEN.headers = data.DM_NHAN_VIEN.headers.filter(function (header) { return !isFieldInList_(header, hidden); });
     delete data.DM_NHAN_VIEN.meta;
   }
+  ['BANG_LUONG', 'LUONG_DIEU_CHINH'].forEach(function (name) { if (data[name] && level < 2) data[name] = { headers: [], rows: [], denied: true }; else if (data[name]) delete data[name].meta; });
   if (data.HOP_DONG_LAO_DONG && Array.isArray(data.HOP_DONG_LAO_DONG.rows)) {
     if (level < 1) data.HOP_DONG_LAO_DONG.rows = [];
     else if (level < 2) data.HOP_DONG_LAO_DONG.rows = data.HOP_DONG_LAO_DONG.rows.map(function (row) { var copy = {}; Object.keys(row).forEach(function (k) { if (CONTRACT_SALARY_FIELDS.indexOf(k) === -1) copy[k] = row[k]; }); return copy; });
