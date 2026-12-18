@@ -2545,6 +2545,327 @@ function remindContractExpiry_(ss) {
   return lines.length;
 }
 
+/* ===================== Bước 4 – Chấm công: ca làm việc, chấm công ngày, tăng ca, bảng công tháng ===================== */
+const ATT_STATUSES = { 'Đi làm': 1, 'Nửa công': 0.5, 'Công tác': 1, 'Làm tại nhà': 1, 'Vắng': 0 };
+const TIMESHEET_PAID_LEAVE = ['Nghỉ phép năm', 'Nghỉ việc riêng'];
+const TIMESHEET_EXTRA_HEADERS = ['MA_PHONG_BAN', 'CONG_CHUAN', 'NGAY_PHEP_CO_LUONG', 'NGAY_NGHI_KHONG_LUONG', 'NGAY_LE', 'NGUOI_CHOT', 'NGAY_LAP'];
+/** Giới hạn làm thêm giờ (Điều 107 BLLĐ 2019, Điều 60 NĐ 145/2020): ≤ 40 giờ/tháng, ≤ 300 giờ/năm (thường ≤ 200), tổng giờ trong ngày ≤ 12. */
+const OT_MONTH_MAX = 40, OT_YEAR_MAX = 300, OT_YEAR_NORMAL = 200, OT_DAY_MAX = 4;
+
+function attHm_(value, label, required) {
+  var text = String(value == null ? '' : value).trim();
+  if (!text) { if (required) throw new Error('Vui lòng nhập ' + label + '.'); return ''; }
+  var m = text.match(/^(\d{1,2}):(\d{2})$/);
+  if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) throw new Error(label.charAt(0).toUpperCase() + label.slice(1) + ' phải có dạng HH:mm.');
+  return ('0' + Number(m[1])).slice(-2) + ':' + m[2];
+}
+function attMinutes_(hm) { var p = String(hm).split(':'); return Number(p[0]) * 60 + Number(p[1]); }
+function attSpanHours_(from, to) { var d = attMinutes_(to) - attMinutes_(from); if (d <= 0) d += 1440; return Math.round(d / 6) / 10; }
+function attDmy_(date) { return Utilities.formatDate(date, Session.getScriptTimeZone() || 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy'); }
+function attMonthKey_(month, year) {
+  var m = Number(month), y = Number(year);
+  if (!(m >= 1 && m <= 12) || !(y >= 2000 && y <= 2100)) throw new Error('Tháng/năm không hợp lệ.');
+  return { m: m, y: y, prefix: y + '-' + ('0' + m).slice(-2), days: new Date(y, m, 0).getDate() };
+}
+function attWorkDays_(value) {
+  var list = String(value || '1,2,3,4,5,6').split(',').map(function (x) { return Number(String(x).trim()); }).filter(function (x) { return x >= 0 && x <= 6; });
+  return list.length ? list : [1, 2, 3, 4, 5, 6];
+}
+function attMonthLocked_(ss, month, year) {
+  if (!ss.getSheetByName('CC_BANG_CONG_THANG')) return false;
+  return readSheet_(ss, 'CC_BANG_CONG_THANG').rows.some(function (row) { return Number(row.THANG) === Number(month) && Number(row.NAM) === Number(year) && row.TRANG_THAI === 'Đã chốt'; });
+}
+/** Ghi nhiều dòng một lần (nhanh hơn ghi từng dòng trên Google Sheets). */
+function attAppendRows_(sheet, meta, records) {
+  if (!records.length) return;
+  var start = Math.max(2, sheet.getLastRow() + 1), range = sheet.getRange(start, 1, records.length, meta.headers.length);
+  range.setNumberFormat('@');
+  range.setValues(records.map(function (record) {
+    return meta.headers.map(function (header) { return header ? (record[header] == null ? '' : sheetText_(record[header])) : ''; });
+  }));
+}
+function attEmployees_(ss, auth) {
+  var check = scopeChecker_(ss, auth);
+  return readSheet_(ss, 'DM_NHAN_VIEN').rows.filter(function (row) { return row.MA_NHAN_VIEN && check.canSee(row.MA_NHAN_VIEN); });
+}
+
+function saveShift(input) {
+  input = input || {};
+  var auth = requirePermission_(input._sessionToken, 'NGHI_PHEP', 'SUA'), isNew = !String(input.ID_CA || '').trim();
+  var name = String(input.TEN_CA || '').trim(), from = attHm_(input.GIO_VAO, 'giờ vào', true), to = attHm_(input.GIO_RA, 'giờ ra', true);
+  var status = String(input.TRANG_THAI || 'Hoạt động').trim(), rest = Number(String(input.NGHI_GIUA_CA || '0').replace(',', '.')) || 0;
+  if (!name || name.length > 60) throw new Error('Vui lòng nhập tên ca (tối đa 60 ký tự).');
+  if (CATALOG_STATUSES.indexOf(status) === -1) throw new Error('Trạng thái không hợp lệ.');
+  var hours = String(input.SO_GIO_CONG || '').trim() ? Number(String(input.SO_GIO_CONG).replace(',', '.')) : Math.max(0, attSpanHours_(from, to) - rest);
+  if (!(hours > 0 && hours <= 12)) throw new Error('Số giờ công của ca phải trong khoảng 0–12.');
+  var ss = SpreadsheetApp.openById(SPREADSHEET_ID), lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    var sheet = ensureAttendanceSheet_(ss, 'CC_CA_LAM_VIEC'), meta = headers_(sheet), rows = readSheet_(ss, 'CC_CA_LAM_VIEC').rows;
+    var record = { TEN_CA: name, GIO_VAO: from, GIO_RA: to, SO_GIO_CONG: hours, TRANG_THAI: status, GHI_CHU: String(input.GHI_CHU || '').trim().slice(0, 300), NGAY_CAP_NHAT: attDmy_(new Date()) };
+    if (rows.some(function (row) { return key_(row.TEN_CA) === key_(name) && key_(row.ID_CA) !== key_(input.ID_CA); })) throw new Error('Tên ca "' + name + '" đã có.');
+    if (isNew) { record.ID_CA = 'CA-' + Utilities.getUuid().slice(0, 8).toUpperCase(); attAppendRows_(sheet, meta, [record]); }
+    else {
+      var row = rows.find(function (item) { return key_(item.ID_CA) === key_(input.ID_CA); });
+      if (!row) throw new Error('Không tìm thấy ca cần sửa.');
+      record.ID_CA = row.ID_CA;
+      Object.keys(record).forEach(function (field) { authWriteField_(sheet, meta, row.__row, field, sheetText_(record[field]), '@'); });
+    }
+    writeSystemLog_(ss, auth, 'NGHI_PHEP', isNew ? 'THEM' : 'SUA', record.ID_CA, null, record, isNew ? 'Thêm ca làm việc.' : 'Sửa ca làm việc.');
+    return { success: true, id: record.ID_CA };
+  } finally { lock.releaseLock(); }
+}
+
+/** Chấm công theo ngày (ghi đè theo nhân viên + ngày). items: [{MA_NHAN_VIEN, TRANG_THAI, CA_LAM_VIEC, GIO_VAO, GIO_RA, SO_CONG, GHI_CHU}] */
+function saveAttendanceDay(input) {
+  input = input || {};
+  var auth = requirePermission_(input._sessionToken, 'NGHI_PHEP', 'THEM'), date = parseAttendanceDate_(input.NGAY_CONG, 'Ngày công');
+  var items = Array.isArray(input.items) ? input.items : [];
+  if (!items.length) throw new Error('Không có dòng chấm công nào.');
+  if (items.length > 500) throw new Error('Mỗi lần lưu tối đa 500 dòng.');
+  return attWrite_(auth, items.map(function (item) { return Object.assign({}, item, { NGAY_CONG: attDmy_(date) }); }), 'Chấm công ngày ' + attDmy_(date) + '.');
+}
+
+/** Nhập chấm công từ Excel: rows [{MA_NHAN_VIEN, NGAY_CONG, ...}] – mỗi dòng một người một ngày. Trả lỗi theo dòng, dòng đúng vẫn được lưu. */
+function importAttendance(input) {
+  input = input || {};
+  var auth = requirePermission_(input._sessionToken, 'NGHI_PHEP', 'THEM'), rows = Array.isArray(input.rows) ? input.rows : [];
+  if (!rows.length) throw new Error('File không có dòng dữ liệu.');
+  if (rows.length > 3000) throw new Error('Mỗi lần nhập tối đa 3.000 dòng.');
+  return attWrite_(auth, rows, 'Nhập chấm công từ Excel.');
+}
+
+function attWrite_(auth, items, note) {
+  var ss = SpreadsheetApp.openById(SPREADSHEET_ID), check = scopeChecker_(ss, auth), people = {};
+  readSheet_(ss, 'DM_NHAN_VIEN').rows.forEach(function (row) { people[key_(row.MA_NHAN_VIEN)] = row; });
+  var shifts = {}; if (ss.getSheetByName('CC_CA_LAM_VIEC')) readSheet_(ss, 'CC_CA_LAM_VIEC').rows.forEach(function (row) { shifts[key_(row.TEN_CA)] = row; });
+  var errors = [], clean = [], locked = {};
+  items.forEach(function (item, index) {
+    try {
+      var code = String(item.MA_NHAN_VIEN || '').trim(), person = people[key_(code)];
+      if (!person) throw new Error('không có mã nhân viên ' + (code || '(trống)'));
+      if (!check.canSee(code)) throw new Error(code + ' ngoài phạm vi dữ liệu');
+      var date = parseAttendanceDate_(item.NGAY_CONG, 'Ngày công'), dmy = attDmy_(date), mk = date.getMonth() + 1 + '/' + date.getFullYear();
+      if (locked[mk] === undefined) locked[mk] = attMonthLocked_(ss, date.getMonth() + 1, date.getFullYear());
+      if (locked[mk]) throw new Error('tháng ' + mk + ' đã chốt công');
+      var status = String(item.TRANG_THAI || 'Đi làm').trim();
+      if (!Object.prototype.hasOwnProperty.call(ATT_STATUSES, status)) throw new Error('trạng thái "' + status + '" không hợp lệ (' + Object.keys(ATT_STATUSES).join(', ') + ')');
+      var shift = String(item.CA_LAM_VIEC || '').trim();
+      if (shift && !shifts[key_(shift)]) throw new Error('không có ca "' + shift + '"');
+      var gin = attHm_(item.GIO_VAO, 'giờ vào', false), gout = attHm_(item.GIO_RA, 'giờ ra', false);
+      var cong = String(item.SO_CONG == null ? '' : item.SO_CONG).trim() === '' ? ATT_STATUSES[status] : Number(String(item.SO_CONG).replace(',', '.'));
+      if (!(cong >= 0 && cong <= 1.5)) throw new Error('số công phải từ 0 đến 1,5');
+      clean.push({ MA_NHAN_VIEN: person.MA_NHAN_VIEN, HO_VA_TEN: person.HO_VA_TEN || '', NGAY_CONG: dmy, CA_LAM_VIEC: shift ? shifts[key_(shift)].TEN_CA : '', GIO_VAO: gin, GIO_RA: gout, SO_CONG: cong, TRANG_THAI: status, GHI_CHU: String(item.GHI_CHU || '').trim().slice(0, 300) });
+    } catch (error) { errors.push({ row: item.__row || index + 1, message: String(error && error.message || error) }); }
+  });
+  var lock = LockService.getScriptLock(), inserted = 0, updated = 0;
+  lock.waitLock(30000);
+  try {
+    var sheet = ensureAttendanceSheet_(ss, 'CC_CHAM_CONG'), meta = headers_(sheet), existing = {}, actor = auth.username || 'Hệ thống', now = new Date();
+    readSheet_(ss, 'CC_CHAM_CONG').rows.forEach(function (row) { existing[key_(row.MA_NHAN_VIEN) + '|' + String(row.NGAY_CONG).trim()] = row; });
+    var fresh = [];
+    clean.forEach(function (record) {
+      var old = existing[key_(record.MA_NHAN_VIEN) + '|' + record.NGAY_CONG];
+      if (old) {
+        ['CA_LAM_VIEC', 'GIO_VAO', 'GIO_RA', 'SO_CONG', 'TRANG_THAI', 'GHI_CHU'].forEach(function (field) { if (String(old[field]) !== String(record[field])) authWriteField_(sheet, meta, old.__row, field, sheetText_(record[field]), '@'); });
+        updated++;
+      } else {
+        record.ID_CHAM_CONG = 'CC_' + Utilities.getUuid(); record.NGUOI_TAO = actor; record.NGAY_TAO = attDmy_(now);
+        existing[key_(record.MA_NHAN_VIEN) + '|' + record.NGAY_CONG] = record; fresh.push(record); inserted++;
+      }
+    });
+    attAppendRows_(sheet, meta, fresh);
+    if (inserted || updated) writeSystemLog_(ss, auth, 'NGHI_PHEP', 'SUA', 'CHAM_CONG', null, { them: inserted, sua: updated, loi: errors.length }, note);
+  } finally { lock.releaseLock(); }
+  return { success: true, inserted: inserted, updated: updated, errors: errors.slice(0, 200), errorCount: errors.length };
+}
+
+/** Lập công nhanh cả tháng: mọi ngày làm việc (đến hôm nay) chưa chấm và không nghỉ cả ngày → "Đi làm"; ngày nghỉ nửa buổi → 0,5 công. Không ghi đè ngày đã chấm. */
+function fillAttendanceMonth(input) {
+  input = input || {};
+  var auth = requirePermission_(input._sessionToken, 'NGHI_PHEP', 'THEM'), mk = attMonthKey_(input.THANG, input.NAM), workDays = attWorkDays_(input.NGAY_LAM_VIEC);
+  var ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+  if (attMonthLocked_(ss, mk.m, mk.y)) throw new Error('Tháng ' + mk.m + '/' + mk.y + ' đã chốt công.');
+  var today = dateKey_(new Date()), holidays = attHolidays_(input.NGAY_LE, mk), leave = attLeaveMap_(ss, mk);
+  var done = {}; if (ss.getSheetByName('CC_CHAM_CONG')) readSheet_(ss, 'CC_CHAM_CONG').rows.forEach(function (row) { done[key_(row.MA_NHAN_VIEN) + '|' + String(row.NGAY_CONG).trim()] = true; });
+  var items = [];
+  attEmployees_(ss, auth).forEach(function (person) {
+    if (key_(person.TRANG_THAI) === key_('Nghỉ việc')) return;
+    var start = ''; try { start = person.NGAY_VAO_LAM ? dateKey_(person.NGAY_VAO_LAM) : ''; } catch (e) {}
+    for (var d = 1; d <= mk.days; d++) {
+      var date = new Date(mk.y, mk.m - 1, d), iso = dateKey_(date), dmy = attDmy_(date);
+      if (iso > today || workDays.indexOf(date.getDay()) === -1 || holidays[iso] || (start && iso < start)) continue;
+      if (done[key_(person.MA_NHAN_VIEN) + '|' + dmy]) continue;
+      var off = leave[key_(person.MA_NHAN_VIEN) + '|' + iso] || 0;
+      if (off >= 1) continue;
+      items.push({ MA_NHAN_VIEN: person.MA_NHAN_VIEN, NGAY_CONG: dmy, TRANG_THAI: off ? 'Nửa công' : 'Đi làm', SO_CONG: off ? 0.5 : 1, GHI_CHU: 'Lập công nhanh' });
+    }
+  });
+  if (!items.length) return { success: true, inserted: 0, updated: 0, errors: [], errorCount: 0 };
+  return attWrite_(auth, items, 'Lập công nhanh tháng ' + mk.m + '/' + mk.y + '.');
+}
+
+function attHolidays_(value, mk) {
+  var map = {};
+  String(value || '').split(/[,;\s]+/).filter(Boolean).forEach(function (text) {
+    var m = text.match(/^(\d{1,2})(?:\/(\d{1,2}))?(?:\/(\d{4}))?$/); if (!m) throw new Error('Ngày lễ "' + text + '" không hợp lệ (ví dụ: 2/9 hoặc 02/09/2026).');
+    var d = Number(m[1]), month = m[2] ? Number(m[2]) : mk.m, year = m[3] ? Number(m[3]) : mk.y;
+    if (month !== mk.m || year !== mk.y || d < 1 || d > mk.days) throw new Error('Ngày lễ ' + text + ' không thuộc tháng ' + mk.m + '/' + mk.y + '.');
+    map[mk.prefix + '-' + ('0' + d).slice(-2)] = true;
+  });
+  return map;
+}
+/** Ngày nghỉ đã duyệt theo người + ngày trong tháng: 1 (cả ngày) hoặc 0,5 (nửa buổi); kèm loại nghỉ. */
+function attLeaveMap_(ss, mk, withType) {
+  var map = {}; if (!ss.getSheetByName('CC_NGHI_PHEP')) return map;
+  readSheet_(ss, 'CC_NGHI_PHEP').rows.forEach(function (row) {
+    if (key_(row.TRANG_THAI) !== key_('Đã duyệt')) return;
+    var from, to; try { from = parseAttendanceDate_(row.TU_NGAY); to = parseAttendanceDate_(row.DEN_NGAY); } catch (e) { return; }
+    var part = row.BUOI_NGHI && row.BUOI_NGHI !== 'Cả ngày' ? 0.5 : 1;
+    for (var d = new Date(from.getTime()); d <= to; d.setDate(d.getDate() + 1)) {
+      var iso = dateKey_(d); if (iso.slice(0, 7) !== mk.prefix) continue;
+      var k = key_(row.MA_NHAN_VIEN) + '|' + iso; map[k] = Math.min(1, (map[k] || 0) + part);
+      if (withType) map[k + '|type'] = row.LOAI_NGHI;
+    }
+  });
+  return map;
+}
+
+function saveOvertime(input) {
+  input = input || {};
+  var auth = requirePermission_(input._sessionToken, 'NGHI_PHEP', 'THEM'), code = String(input.MA_NHAN_VIEN || '').trim();
+  if (!code) throw new Error('Vui lòng chọn nhân viên.');
+  var ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+  if (!scopeChecker_(ss, auth).canSee(code)) throw new Error(authScope_(auth) === 'self' ? 'Tài khoản chỉ được đăng ký tăng ca cho chính mình.' : 'Nhân viên này ngoài phạm vi dữ liệu của tài khoản.');
+  var date = parseAttendanceDate_(input.NGAY_TANG_CA, 'Ngày tăng ca'), from = attHm_(input.TU_GIO, 'giờ bắt đầu', true), to = attHm_(input.DEN_GIO, 'giờ kết thúc', true), hours = attSpanHours_(from, to);
+  var reason = String(input.LY_DO || '').trim();
+  if (!reason) throw new Error('Vui lòng nhập lý do tăng ca.');
+  if (hours > 12) throw new Error('Một lần tăng ca không quá 12 giờ.');
+  if (attMonthLocked_(ss, date.getMonth() + 1, date.getFullYear())) throw new Error('Tháng đã chốt công, không đăng ký thêm được.');
+  var person = readSheet_(ss, 'DM_NHAN_VIEN').rows.find(function (row) { return key_(row.MA_NHAN_VIEN) === key_(code); });
+  if (!person) throw new Error('Không tìm thấy nhân viên.');
+  var lock = LockService.getScriptLock(), warning = '';
+  lock.waitLock(15000);
+  try {
+    var sheet = ensureAttendanceSheet_(ss, 'CC_TANG_CA'), meta = headers_(sheet), rows = readSheet_(ss, 'CC_TANG_CA').rows, iso = dateKey_(date);
+    var mine = rows.filter(function (row) { var s = key_(row.TRANG_THAI); return key_(row.MA_NHAN_VIEN) === key_(code) && s !== key_('Từ chối') && s !== key_('Đã hủy'); });
+    var sum = function (filter) { return mine.reduce(function (t, row) { try { return filter(dateKey_(row.NGAY_TANG_CA)) ? t + Number(row.SO_GIO || 0) : t; } catch (e) { return t; } }, 0); };
+    var day = sum(function (k) { return k === iso; }) + hours, month = sum(function (k) { return k.slice(0, 7) === iso.slice(0, 7); }) + hours, year = sum(function (k) { return k.slice(0, 4) === iso.slice(0, 4); }) + hours;
+    if (month > OT_MONTH_MAX) throw new Error('Vượt giới hạn ' + OT_MONTH_MAX + ' giờ làm thêm/tháng (Điều 107 BLLĐ 2019): tháng này sẽ là ' + month + ' giờ.');
+    if (year > OT_YEAR_MAX) throw new Error('Vượt giới hạn ' + OT_YEAR_MAX + ' giờ làm thêm/năm: năm nay sẽ là ' + year + ' giờ.');
+    if (day > OT_DAY_MAX) warning = 'Lưu ý: ngày ' + attDmy_(date) + ' có ' + day + ' giờ làm thêm; tổng giờ làm trong ngày không được quá 12 giờ.';
+    else if (year > OT_YEAR_NORMAL) warning = 'Lưu ý: năm nay đã ' + year + ' giờ làm thêm (> 200 giờ chỉ áp dụng cho ngành, công việc được phép theo Điều 107 khoản 3).';
+    var record = { ID_TANG_CA: 'TC_' + Utilities.getUuid(), MA_NHAN_VIEN: person.MA_NHAN_VIEN, HO_VA_TEN: person.HO_VA_TEN || '', NGAY_TANG_CA: attDmy_(date), TU_GIO: from, DEN_GIO: to, SO_GIO: hours, LY_DO: reason.slice(0, 500), TRANG_THAI: 'Chờ duyệt', NGUOI_TAO: auth.username || 'Hệ thống', NGAY_TAO: attDmy_(new Date()) };
+    attAppendRows_(sheet, meta, [record]);
+    writeSystemLog_(ss, auth, 'NGHI_PHEP', 'THEM', record.ID_TANG_CA, null, record, 'Đăng ký tăng ca.');
+    return { success: true, id: record.ID_TANG_CA, hours: hours, warning: warning };
+  } finally { lock.releaseLock(); }
+}
+
+function updateOvertimeStatus(input) {
+  input = input || {};
+  var status = String(input.TRANG_THAI || '').trim(), cancel = status === 'Đã hủy';
+  if (['Đã duyệt', 'Từ chối', 'Đã hủy'].indexOf(status) === -1) throw new Error('Trạng thái không hợp lệ.');
+  var auth = requirePermission_(input._sessionToken, 'NGHI_PHEP', cancel ? 'THEM' : 'DUYET'), ss = SpreadsheetApp.openById(SPREADSHEET_ID), lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    var sheet = ensureAttendanceSheet_(ss, 'CC_TANG_CA'), meta = headers_(sheet), row = readSheet_(ss, 'CC_TANG_CA').rows.find(function (item) { return key_(item.ID_TANG_CA) === key_(input.ID_TANG_CA); });
+    if (!row) throw new Error('Không tìm thấy phiếu tăng ca.');
+    if (!scopeChecker_(ss, auth).canSee(row.MA_NHAN_VIEN)) throw new Error('Phiếu tăng ca ngoài phạm vi dữ liệu của tài khoản.');
+    if (row.TRANG_THAI !== 'Chờ duyệt') throw new Error('Chỉ xử lý được phiếu đang "Chờ duyệt".');
+    var mine = key_(row.NGUOI_TAO) === key_(auth.username) || key_(row.MA_NHAN_VIEN) === key_(auth.employeeCode);
+    if (cancel && !mine && !authIsAdmin_(auth)) throw new Error('Chỉ người đăng ký được hủy phiếu.');
+    if (!cancel && mine && !authIsAdmin_(auth)) throw new Error('Không được tự duyệt phiếu tăng ca của mình.');
+    try { if (attMonthLocked_(ss, parseAttendanceDate_(row.NGAY_TANG_CA).getMonth() + 1, parseAttendanceDate_(row.NGAY_TANG_CA).getFullYear())) throw new Error('Tháng đã chốt công.'); } catch (e) { if (/chốt/.test(e.message)) throw e; }
+    var note = String(input.GHI_CHU_DUYET || '').trim().slice(0, 300);
+    [['TRANG_THAI', status], ['NGUOI_DUYET', auth.username || ''], ['NGAY_DUYET', attDmy_(new Date())], ['GHI_CHU_DUYET', note]].forEach(function (pair) { authWriteField_(sheet, meta, row.__row, pair[0], sheetText_(pair[1]), '@'); });
+    writeSystemLog_(ss, auth, 'NGHI_PHEP', cancel ? 'SUA' : 'DUYET', row.ID_TANG_CA, { TRANG_THAI: row.TRANG_THAI }, { TRANG_THAI: status, GHI_CHU_DUYET: note }, 'Cập nhật phiếu tăng ca.');
+    return { success: true };
+  } finally { lock.releaseLock(); }
+}
+
+/** Lập (hoặc lập lại) bảng công tháng cho nhân viên trong phạm vi. Không lập lại được khi tháng đã chốt. */
+function buildTimesheet(input) {
+  input = input || {};
+  var auth = requirePermission_(input._sessionToken, 'NGHI_PHEP', 'SUA'), mk = attMonthKey_(input.THANG, input.NAM), workDays = attWorkDays_(input.NGAY_LAM_VIEC);
+  var ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+  if (attMonthLocked_(ss, mk.m, mk.y)) throw new Error('Tháng ' + mk.m + '/' + mk.y + ' đã chốt; mở chốt trước khi lập lại.');
+  var holidays = attHolidays_(input.NGAY_LE, mk), leave = attLeaveMap_(ss, mk, true), standard = 0;
+  for (var d = 1; d <= mk.days; d++) if (workDays.indexOf(new Date(mk.y, mk.m - 1, d).getDay()) !== -1) standard++;
+  var work = {}, ot = {};
+  if (ss.getSheetByName('CC_CHAM_CONG')) readSheet_(ss, 'CC_CHAM_CONG').rows.forEach(function (row) { try { if (dateKey_(row.NGAY_CONG).slice(0, 7) === mk.prefix) work[key_(row.MA_NHAN_VIEN)] = (work[key_(row.MA_NHAN_VIEN)] || 0) + Number(row.SO_CONG || 0); } catch (e) {} });
+  if (ss.getSheetByName('CC_TANG_CA')) readSheet_(ss, 'CC_TANG_CA').rows.forEach(function (row) { try { if (row.TRANG_THAI === 'Đã duyệt' && dateKey_(row.NGAY_TANG_CA).slice(0, 7) === mk.prefix) ot[key_(row.MA_NHAN_VIEN)] = (ot[key_(row.MA_NHAN_VIEN)] || 0) + Number(row.SO_GIO || 0); } catch (e) {} });
+  var people = attEmployees_(ss, auth).filter(function (person) {
+    var k = key_(person.MA_NHAN_VIEN); if (work[k] || ot[k]) return true;
+    if (key_(person.TRANG_THAI) === key_('Nghỉ việc')) return false;
+    try { return !person.NGAY_VAO_LAM || dateKey_(person.NGAY_VAO_LAM).slice(0, 7) <= mk.prefix; } catch (e) { return true; }
+  });
+  var round = function (n) { return Math.round(n * 100) / 100; }, now = attDmy_(new Date()), records = people.map(function (person) {
+    var k = key_(person.MA_NHAN_VIEN), paid = 0, unpaid = 0, all = 0, hol = 0, start = '';
+    try { start = person.NGAY_VAO_LAM ? dateKey_(person.NGAY_VAO_LAM) : ''; } catch (e) {}
+    for (var day = 1; day <= mk.days; day++) {
+      var date = new Date(mk.y, mk.m - 1, day), iso = dateKey_(date); if (workDays.indexOf(date.getDay()) === -1 || (start && iso < start)) continue;
+      if (holidays[iso]) { hol++; continue; }
+      var off = leave[k + '|' + iso]; if (!off) continue;
+      all += off; if (TIMESHEET_PAID_LEAVE.indexOf(leave[k + '|' + iso + '|type']) !== -1) paid += off; else unpaid += off;
+    }
+    var normal = round(work[k] || 0);
+    return { ID_BANG_CONG: 'BC_' + mk.prefix + '_' + person.MA_NHAN_VIEN, THANG: mk.m, NAM: mk.y, MA_NHAN_VIEN: person.MA_NHAN_VIEN, HO_VA_TEN: person.HO_VA_TEN || '', MA_PHONG_BAN: person.MA_PHONG_BAN || '',
+      CONG_CHUAN: standard, CONG_THUONG: normal, NGAY_NGHI: round(all), NGAY_PHEP_CO_LUONG: round(paid), NGAY_NGHI_KHONG_LUONG: round(unpaid), NGAY_LE: hol,
+      GIO_TANG_CA: round(ot[k] || 0), TONG_CONG: round(normal + paid + hol), TRANG_THAI: 'Nháp', NGAY_LAP: now, GHI_CHU: 'Ngày làm việc: ' + workDays.map(function (x) { return x ? 'T' + (x + 1) : 'CN'; }).join(',') + (Object.keys(holidays).length ? ' · Lễ: ' + Object.keys(holidays).map(function (x) { return x.slice(8) + '/' + x.slice(5, 7); }).join(', ') : '') };
+  });
+  var lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    var sheet = ensureAttendanceSheet_(ss, 'CC_BANG_CONG_THANG'); ensureColumns_(sheet, ATTENDANCE_SHEET_HEADERS.CC_BANG_CONG_THANG.concat(TIMESHEET_EXTRA_HEADERS));
+    var meta = headers_(sheet), existing = readSheet_(ss, 'CC_BANG_CONG_THANG').rows, byId = {}, mine = {};
+    people.forEach(function (p) { mine[key_(p.MA_NHAN_VIEN)] = true; });
+    existing.forEach(function (row) { if (Number(row.THANG) === mk.m && Number(row.NAM) === mk.y) byId[key_(row.MA_NHAN_VIEN)] = row; });
+    var fresh = [];
+    records.forEach(function (record) {
+      var old = byId[key_(record.MA_NHAN_VIEN)];
+      if (old) Object.keys(record).forEach(function (field) { if (String(old[field]) !== String(record[field])) authWriteField_(sheet, meta, old.__row, field, sheetText_(record[field]), '@'); });
+      else fresh.push(record);
+    });
+    attAppendRows_(sheet, meta, fresh);
+    writeSystemLog_(ss, auth, 'NGHI_PHEP', 'SUA', 'BANG_CONG:' + mk.prefix, null, { nhan_vien: records.length, cong_chuan: standard }, 'Lập bảng công tháng ' + mk.m + '/' + mk.y + '.');
+  } finally { lock.releaseLock(); }
+  return { success: true, count: records.length, standard: standard };
+}
+
+/** Chốt bảng công (khóa chấm công, tăng ca của tháng); mở chốt chỉ Quản trị. */
+function setTimesheetLock(input) {
+  input = input || {};
+  var lockIt = input.lock !== false, mk = attMonthKey_(input.THANG, input.NAM);
+  var auth = requirePermission_(input._sessionToken, 'NGHI_PHEP', 'DUYET');
+  if (!lockIt && !authIsAdmin_(auth)) throw new Error('Chỉ Quản trị hệ thống được mở chốt bảng công.');
+  if (authScope_(auth) !== 'all') throw new Error('Chốt bảng công cần phạm vi dữ liệu Toàn công ty.');
+  var ss = SpreadsheetApp.openById(SPREADSHEET_ID), lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    var sheet = ensureAttendanceSheet_(ss, 'CC_BANG_CONG_THANG'); ensureColumns_(sheet, ATTENDANCE_SHEET_HEADERS.CC_BANG_CONG_THANG.concat(TIMESHEET_EXTRA_HEADERS));
+    var meta = headers_(sheet), rows = readSheet_(ss, 'CC_BANG_CONG_THANG').rows.filter(function (row) { return Number(row.THANG) === mk.m && Number(row.NAM) === mk.y; });
+    if (!rows.length) throw new Error('Chưa lập bảng công tháng ' + mk.m + '/' + mk.y + '.');
+    rows.forEach(function (row) { [['TRANG_THAI', lockIt ? 'Đã chốt' : 'Nháp'], ['NGAY_CHOT', lockIt ? attDmy_(new Date()) : ''], ['NGUOI_CHOT', lockIt ? auth.username || '' : '']].forEach(function (pair) { authWriteField_(sheet, meta, row.__row, pair[0], pair[1], '@'); }); });
+    writeSystemLog_(ss, auth, 'NGHI_PHEP', 'DUYET', 'BANG_CONG:' + mk.prefix, null, { TRANG_THAI: lockIt ? 'Đã chốt' : 'Mở chốt' }, (lockIt ? 'Chốt' : 'Mở chốt') + ' bảng công tháng ' + mk.m + '/' + mk.y + '.');
+    return { success: true, count: rows.length };
+  } finally { lock.releaseLock(); }
+}
+
+/** Nhập hợp đồng hàng loạt (từ Excel): mỗi dòng gọi đúng quy tắc của saveEmployeeContract; dòng lỗi không chặn dòng khác. */
+function importEmployeeContracts(input) {
+  input = input || {};
+  requirePermission_(input._sessionToken, 'NHAN_SU', 'THEM');
+  var rows = Array.isArray(input.rows) ? input.rows : [];
+  if (!rows.length) throw new Error('File không có dòng dữ liệu.');
+  if (rows.length > 100) throw new Error('Mỗi lần gửi tối đa 100 hợp đồng.');
+  var results = rows.map(function (row, index) {
+    try { var res = saveEmployeeContract(Object.assign({}, row, { _sessionToken: input._sessionToken, ID_HOP_DONG: '' })); return { row: row.__row || index + 1, ok: true, warning: res.warning || '' }; }
+    catch (error) { return { row: row.__row || index + 1, ok: false, message: String(error && error.message || error) }; }
+  });
+  return { success: true, saved: results.filter(function (r) { return r.ok; }).length, results: results };
+}
+
 /** Chạy một lần trong trình sửa Apps Script để cài lịch nhắc hạn lúc 8 giờ sáng mỗi ngày. */
 function setupFormReminderTrigger() {
   requireEditorRun_();
