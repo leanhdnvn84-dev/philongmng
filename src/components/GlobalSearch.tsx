@@ -53,9 +53,9 @@ export default function GlobalSearch() {
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} title="Tìm kiếm toàn hệ thống (Ctrl K)" aria-label="Tìm kiếm toàn hệ thống"
-        className="hidden lg:flex h-10 items-center gap-2 rounded-full bg-white/10 pl-3 pr-2 xl:min-w-[260px] xl:pr-2 xl:[&>kbd]:ml-auto text-[12.5px] font-semibold text-white/90 hover:bg-white/20">
-        <Search className="h-4 w-4" /><span className="hidden xl:inline">Tìm kiếm</span>
-        <kbd className="hidden rounded-md bg-white/15 px-1.5 py-0.5 text-[10.5px] font-bold xl:inline">Ctrl K</kbd>
+        className="hidden lg:flex h-10 items-center gap-2 rounded-full bg-white pl-3.5 pr-2 xl:min-w-[340px] min-[1600px]:min-w-[420px] xl:[&>kbd]:ml-auto text-[13px] font-semibold text-ink-mute shadow-[0_2px_8px_rgba(0,0,0,.18)] ring-1 ring-black/5 transition hover:text-navy-900 hover:shadow-[0_4px_14px_rgba(0,0,0,.22)]">
+        <Search className="h-4 w-4 text-brand-500" /><span className="hidden xl:inline">Tìm công việc, vật tư, khách thuê…</span>
+        <kbd className="hidden rounded-md border border-navy-200 bg-navy-50 px-1.5 py-0.5 text-[10.5px] font-bold text-ink-mute xl:inline">Ctrl K</kbd>
       </button>
       {open && (
         <Portal>

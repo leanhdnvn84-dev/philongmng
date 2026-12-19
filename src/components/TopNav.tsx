@@ -54,18 +54,13 @@ const TILE = [
 function TodayTile() {
   const now = new Date()
   const p = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', ...o }).format(now)
-  const day = p({ day: '2-digit' }), month = p({ month: 'numeric' }), weekday = p({ weekday: 'long' }), full = p({ day: '2-digit', month: '2-digit', year: 'numeric' })
+  const [d, m, y] = p({ year: 'numeric', month: '2-digit', day: '2-digit' }).split('/')
+  const ngay = `${d}/${m}`, full = `${p({ weekday: 'long' })}, ${d}/${m}/${y}`
+  const thu = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'][new Date(`${y}-${m}-${d}T00:00:00Z`).getUTCDay()]
   return (
-    <div className="hidden min-[1760px]:flex items-center gap-2 h-11 pl-1.5 pr-3 rounded-[9px] bg-white shadow-[0_2px_6px_rgba(0,0,0,.12)]">
-      <div className="w-9 overflow-hidden rounded-md border border-brand-200 text-center leading-none">
-        <div className="bg-brand-400 text-white text-[9px] font-black py-0.5">T{month}</div>
-        <div className="text-[15px] font-black text-navy-900 py-0.5">{day}</div>
-      </div>
-      <div className="leading-tight">
-        <div className="text-[9.5px] font-black uppercase tracking-wide text-brand-400">Lịch hôm nay</div>
-        <div className="text-[12px] font-bold text-navy-900 first-letter:uppercase">{weekday} · {full}</div>
-      </div>
-    </div>
+    <span title={`Hôm nay: ${full}`} className="hidden xl:inline-flex h-[38px] shrink-0 items-center rounded-full bg-white/10 px-3 text-[13px] font-extrabold text-white ring-1 ring-white/20">
+      {thu} · {ngay}
+    </span>
   )
 }
 
@@ -92,7 +87,6 @@ export default function TopNav({ groups, name, role, avatar = null }: { groups: 
   const router = useRouter()
   const [open, setOpen] = useState<string | null>(null)
   const [mobile, setMobile] = useState(false)
-  const [userMenu, setUserMenu] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   const [pageSearch, setPageSearch] = useState('')
   const [showTop, setShowTop] = useState(false)
@@ -143,15 +137,15 @@ export default function TopNav({ groups, name, role, avatar = null }: { groups: 
   const tabOn = (href: string) => (href === '/' ? pathname === '/' : pathname === href)
   const initials = name.split(/\s+/).filter(Boolean).slice(-2).map((w) => w[0]).join('').toUpperCase()
 
-  useEffect(() => { setOpen(null); setMobile(false); setUserMenu(false); setPageSearch('') }, [here])
+  useEffect(() => { setOpen(null); setMobile(false); setPageSearch('') }, [here])
   useEffect(() => {
     const on = () => setShowTop(window.scrollY > 240)
     on(); window.addEventListener('scroll', on, { passive: true })
     return () => window.removeEventListener('scroll', on)
   }, [])
   useEffect(() => {
-    const click = (e: MouseEvent) => { if ((e.target as Element | null)?.closest?.('[data-drawer]')) return; if (ref.current && !ref.current.contains(e.target as Node)) { setOpen(null); setUserMenu(false) } }
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(null); setUserMenu(false); setMobile(false) } }
+    const click = (e: MouseEvent) => { if ((e.target as Element | null)?.closest?.('[data-drawer]')) return; if (ref.current && !ref.current.contains(e.target as Node)) { setOpen(null) } }
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(null); setMobile(false) } }
     document.addEventListener('mousedown', click); document.addEventListener('keydown', key)
     return () => { document.removeEventListener('mousedown', click); document.removeEventListener('keydown', key) }
   }, [])
@@ -197,7 +191,7 @@ export default function TopNav({ groups, name, role, avatar = null }: { groups: 
           <div className="relative hidden lg:block" onMouseEnter={() => setOpen('__links')} onMouseLeave={() => setOpen((o) => (o === '__links' ? null : o))}>
             <button type="button" aria-expanded={open === '__links'} aria-label="Liên kết" title="Liên kết" onClick={() => setOpen(open === '__links' ? null : '__links')}
               className="inline-flex h-[38px] items-center gap-1.5 rounded-full bg-[#0b1b40] px-3 text-[12.5px] font-extrabold text-white shadow-[0_4px_12px_rgba(0,0,0,.16)] transition hover:bg-[#12285a]">
-              <Link2 className="h-4 w-4" /><span className="hidden min-[1880px]:inline">Liên kết</span><ChevronDown className={`h-3.5 w-3.5 transition-transform ${open === '__links' ? 'rotate-180' : ''}`} />
+              <Link2 className="h-4 w-4" /><span>Liên kết</span><ChevronDown className={`h-3.5 w-3.5 transition-transform ${open === '__links' ? 'rotate-180' : ''}`} />
             </button>
             {open === '__links' && (
               <div className="absolute right-0 top-full z-50 pt-3">
@@ -219,23 +213,6 @@ export default function TopNav({ groups, name, role, avatar = null }: { groups: 
             <MessageCircle className="h-5 w-5" />
             {unread > 0 && <span className="absolute -right-1 -top-1 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-[#e11d2e] px-1 text-[10px] font-black text-white">{unread > 99 ? '99+' : unread}</span>}
           </button>
-          <button type="button" onClick={() => setUserMenu(!userMenu)} aria-expanded={userMenu} className="flex items-center gap-2 text-left text-white">
-            <span className="grid place-items-center h-10 w-10 overflow-hidden rounded-full bg-white text-navy-900 text-[12px] font-black shadow-[0_0_0_3px_rgba(255,255,255,.25)]">{avatar ? <img src={avatar} alt="" className="h-full w-full object-cover" /> : (initials || 'U')}</span>
-          </button>
-          {userMenu && (
-            <div className="absolute right-0 top-full mt-2 w-60 rounded-[9px] bg-white border border-navy-200 shadow-pop p-[7px]">
-              <div className="px-3 py-2 border-b border-navy-200 mb-1">
-                <div className="text-sm font-bold text-ink truncate">{name}</div>
-                <div className="text-xs text-ink-mute">{role}</div>
-              </div>
-              <Link href="/tai-khoan" onClick={() => setUserMenu(false)} className="w-full flex items-center gap-2 rounded-md px-3 py-2 text-sm font-semibold text-navy-900 hover:bg-navy-50">
-                <KeyRound className="h-4 w-4" /> Tài khoản &amp; đổi mật khẩu
-              </Link>
-              <button onClick={logout} className="w-full flex items-center gap-2 rounded-md px-3 py-2 text-sm font-semibold text-brand-500 hover:bg-brand-50">
-                <LogOut className="h-4 w-4" /> Đăng xuất
-              </button>
-            </div>
-          )}
         </div>
       </div>
 
