@@ -13,6 +13,7 @@ await ct('NV001', 'HĐ1', 'Xác định thời hạn', '10000000', { PHU_CAP: '1
 await ct('NV002', 'HĐ2', 'Thử việc', '6000000', { NGAY_HET_HAN: '28/02/2026' });
 await ct('NV003', 'HĐ3', 'Hợp đồng thời vụ', '3000000');
 await ct('NV004', 'HĐ4', 'Xác định thời hạn', '60000000', { LUONG_DONG_BHXH: '60000000' });
+await call('updateEmployee', { _originalCode: 'NV005', HO_VA_TEN: 'Võ Minh Em', LOAI_HD: 'Xác định thời hạn', LUONG_CO_BAN: '7000000', LUONG_DONG_BHXH: '5000000' });
 await call('saveAttendanceDay', { NGAY_CONG: '03/11/2026', items: [{ MA_NHAN_VIEN: 'NV001', TRANG_THAI: 'Vắng' }] });
 await call('fillAttendanceMonth', { THANG: 11, NAM: 2026, NGAY_LAM_VIEC: '1,2,3,4,5,6' });
 for (const [d, f, to] of [['05/11/2026', '18:00', '21:00'], ['08/11/2026', '08:00', '10:00']]) { const o = await call('saveOvertime', { MA_NHAN_VIEN: 'NV001', NGAY_TANG_CA: d, TU_GIO: f, DEN_GIO: to, LY_DO: 'x' }); await call('updateOvertimeStatus', { ID_TANG_CA: o.ok.id, TRANG_THAI: 'Đã duyệt' }); }
@@ -33,6 +34,8 @@ t(n(p4, 'BHXH') === 3744000 && n(p4, 'BHYT') === 702000 && n(p4, 'BHTN') === 600
 t(n(p4, 'THU_NHAP_TINH_THUE') === 39454000 && n(p4, 'THUE_TNCN') === 4390800, 'NV004: thu nhập tính thuế 39.454.000 → thuế 5 bậc = 500.000 + 2.000.000 + 1.890.800 = 4.390.800', JSON.stringify([p4.THU_NHAP_TINH_THUE, p4.THUE_TNCN]));
 t(n(p2, 'TONG_BH') === 0 && n(p2, 'THUE_TNCN') === 0, 'NV002 thử việc: không trừ bảo hiểm, chưa tới ngưỡng thuế');
 t(n(p3, 'TONG_BH') === 0 && n(p3, 'THUE_TNCN') === 300000 && /10%/.test(p3.GHI_CHU), 'NV003 thời vụ 3tr: khấu trừ 10% = 300.000, không bảo hiểm', p3.GHI_CHU);
+const p5 = pr.find(x => x.MA_NHAN_VIEN === 'NV005');
+t(p5 && n(p5, 'LUONG_DONG_BHXH') === 5000000 && n(p5, 'BHXH') === 400000 && n(p5, 'BHYT') === 75000 && n(p5, 'BHTN') === 50000, 'NV005 chưa có hợp đồng: bảo hiểm tính trên lương đóng BHXH ghi trong hồ sơ (5tr → 400.000 / 75.000 / 50.000)', p5 && JSON.stringify([p5.LUONG_DONG_BHXH, p5.BHXH, p5.BHYT, p5.BHTN]));
 t(pr.filter(x => Number(x.THANG) === 11).length === 5, 'có dòng lương cho cả 5 người trong bảng công');
 // quyền
 const role = await api('saveSystemRole', { _sessionToken: A, isNew: true, TEN_VAI_TRO: 'Kế toán mức 1', CAP_BAO_MAT: 1 });

@@ -78,6 +78,15 @@ t(/ban hành/.test((await api('issueHrDocuments', { _sessionToken: IT.tok, kind:
 const raise = await api('issueHrDocuments', { _sessionToken: A, kind: 'raise', signDate: '2026-12-18', effectiveDate: '2027-01-01', writeBack: true, docs: [{ codes: ['NV004'], names: 'Phạm Thu Dung', payload: {} }], salaries: [{ code: 'NV004', salary: '15.000.000' }] });
 emp = (await sheet('DM_NHAN_VIEN')).find(r => r.MA_NHAN_VIEN === 'NV004') || {};
 t(raise.ok && /^\d+\/2026\/QĐ-PL$/.test(raise.ok.numbers[0]) && emp.LUONG_CO_BAN === '15000000' && raise.ok.applied.salaries === 1, 'QĐ nâng lương: cấp số + ghi lương mới', raise.err || raise.ok.numbers[0] + ' · lương ' + emp.LUONG_CO_BAN);
+// Lương đóng BHXH: lưu dạng số, ẩn cùng mức với lương cơ bản, không tạo lịch sử "Cập nhật lương"
+const histBefore = (await sheet('LICH_SU_CONG_VIEC')).filter(r => r.MA_NHAN_VIEN === 'NV004').length;
+const ins = await api('updateEmployee', { _sessionToken: A, _originalCode: 'NV004', HO_VA_TEN: 'Phạm Thu Dung', LUONG_DONG_BHXH: '5.310.000' });
+emp = (await sheet('DM_NHAN_VIEN')).find(r => r.MA_NHAN_VIEN === 'NV004') || {};
+t(ins.ok && String(emp.LUONG_DONG_BHXH) === '5310000' && emp.LUONG_CO_BAN === '15000000', 'lưu lương đóng BHXH (bỏ dấu chấm), không đổi lương cơ bản', ins.err || emp.LUONG_DONG_BHXH);
+t((await sheet('LICH_SU_CONG_VIEC')).filter(r => r.MA_NHAN_VIEN === 'NV004').length === histBefore, 'đổi lương đóng BHXH không ghi lịch sử "Cập nhật lương"');
+const seen = tok => api('getAppData', { _sessionToken: tok, sheets: ['DM_NHAN_VIEN'] }).then(r => ((r.ok && r.ok.DM_NHAN_VIEN && r.ok.DM_NHAN_VIEN.rows) || []).find(x => x.MA_NHAN_VIEN === 'NV004') || {});
+const [sa, sm] = [await seen(A), await seen(M.tok)];
+t(String(sa.LUONG_DONG_BHXH).replace(/\D/g, '') === '5310000' && !!sm.LUONG_CO_BAN === !!sm.LUONG_DONG_BHXH, 'Quản trị thấy lương đóng BHXH; tài khoản khác thấy/ẩn cùng mức với lương cơ bản', JSON.stringify([sm.LUONG_CO_BAN || '(ẩn)', sm.LUONG_DONG_BHXH || '(ẩn)']));
 const two = await Promise.all([1, 2].map(() => api('issueHrDocuments', { _sessionToken: A, kind: 'unpaid', signDate: '2026-12-18', docs: [{ codes: ['NV003'], names: 'Lê Hoàng Cường', payload: {} }] })));
 const nums = two.map(r => r.ok && r.ok.numbers[0]);
 t(nums[0] && nums[1] && nums[0] !== nums[1], 'cấp số đồng thời không trùng số', nums.join(' / '));

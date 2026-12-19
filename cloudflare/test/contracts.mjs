@@ -11,9 +11,9 @@ const A = (await api('loginLocal', { username: 'admin', password: temp })).ok.to
 const save = (tok, data) => api('saveEmployeeContract', Object.assign({ _sessionToken: tok }, data));
 
 let r = await save(A, { MA_NHAN_VIEN: 'NV001', SO_HOP_DONG: '01/2025/HĐLĐ', LOAI_HD: 'Xác định thời hạn', NGAY_KY: '01/01/2025', NGAY_HIEU_LUC: '01/01/2025', NGAY_HET_HAN: dmy(30), LUONG_CO_BAN: '8.500.000', LUONG_DONG_BHXH: '6000000', PHU_CAP: '500000' });
-t(r.ok && r.ok.synced.join() === 'LOAI_HD,LUONG_CO_BAN', 'thêm HĐ: lưu được, đồng bộ loại HĐ + lương sang hồ sơ', JSON.stringify(r));
+t(r.ok && r.ok.synced.join() === 'LOAI_HD,LUONG_CO_BAN,LUONG_DONG_BHXH', 'thêm HĐ: lưu được, đồng bộ loại HĐ + lương + lương đóng BHXH sang hồ sơ', JSON.stringify(r));
 const nv1 = (await rowsOf('DM_NHAN_VIEN')).find(x => x.MA_NHAN_VIEN === 'NV001');
-t((!('LOAI_HD' in nv1) || nv1.LOAI_HD === 'Xác định thời hạn') && String(nv1.LUONG_CO_BAN).replace(/\D/g, '') === '8500000', 'hồ sơ NV001 có loại HĐ và lương mới', nv1.LOAI_HD + ' ' + nv1.LUONG_CO_BAN);
+t((!('LOAI_HD' in nv1) || nv1.LOAI_HD === 'Xác định thời hạn') && String(nv1.LUONG_CO_BAN).replace(/\D/g, '') === '8500000' && String(nv1.LUONG_DONG_BHXH).replace(/\D/g, '') === '6000000', 'hồ sơ NV001 có loại HĐ, lương và lương đóng BHXH mới', nv1.LOAI_HD + ' ' + nv1.LUONG_CO_BAN + ' ' + nv1.LUONG_DONG_BHXH);
 t((await rowsOf('LICH_SU_CONG_VIEC')).some(x => x.MA_NHAN_VIEN === 'NV001' && /hợp đồng số 01\/2025/.test(x.GHI_CHU)), 'lương đổi → ghi lịch sử công việc kèm số HĐ');
 t(/đã được dùng/.test((await save(A, { MA_NHAN_VIEN: 'NV002', SO_HOP_DONG: '01/2025/hđlđ', LOAI_HD: 'Thử việc', NGAY_KY: '01/01/2026', NGAY_HIEU_LUC: '01/01/2026', NGAY_HET_HAN: '01/03/2026' })).err || ''), 'chặn trùng số hợp đồng');
 t(/phải sau/.test((await save(A, { MA_NHAN_VIEN: 'NV002', SO_HOP_DONG: 'X1', LOAI_HD: 'Thử việc', NGAY_KY: '01/01/2026', NGAY_HIEU_LUC: '01/03/2026', NGAY_HET_HAN: '01/01/2026' })).err || ''), 'chặn ngày hết hạn trước ngày hiệu lực');

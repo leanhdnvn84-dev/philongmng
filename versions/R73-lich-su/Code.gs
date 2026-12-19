@@ -489,7 +489,7 @@ const SYSTEM_LOG_ARCHIVE_HEADERS = ['NGUON', 'ID_NHAT_KY', 'THOI_GIAN', 'TEN_DAN
 
 /** R72: cột nhạy cảm của DM_NHAN_VIEN. Cấp 0 không thấy pháp lý/hợp đồng; cấp 1 thấy pháp lý/hợp đồng; cấp 2 thấy cả lương. */
 const EMPLOYEE_LEGAL_FIELDS = ['SO_CCCD', 'NGAY_CAP', 'MA_SO_BHXH', 'NGAY_THAM_GIA_BHXH', 'LOAI_HD', 'NOI_LAM_VIEC', 'THOI_DIEM_CHAM_DUT_HD_VA_LY_DO'];
-const EMPLOYEE_SALARY_FIELDS = ['LUONG_CO_BAN'];
+const EMPLOYEE_SALARY_FIELDS = ['LUONG_CO_BAN', 'LUONG_DONG_BHXH'];
 const EMPLOYEE_STATUS_VALUES = ['Đang hoạt động', 'Thử việc', 'Tạm nghỉ', 'Nghỉ việc'];
 
 /** So khớp không dấu: dùng cho trạng thái/tiêu đề cột có dấu tiếng Việt. */
@@ -1878,6 +1878,7 @@ function saveEmployeeContract(input) {
       sync = {};
       if (record.LOAI_HD && record.LOAI_HD !== person.LOAI_HD) sync.LOAI_HD = record.LOAI_HD;
       if (level >= 2 && record.LUONG_CO_BAN && record.LUONG_CO_BAN !== String(person.LUONG_CO_BAN || '').replace(/[^\d]/g, '')) sync.LUONG_CO_BAN = record.LUONG_CO_BAN;
+      if (level >= 2 && record.LUONG_DONG_BHXH && record.LUONG_DONG_BHXH !== String(person.LUONG_DONG_BHXH || '').replace(/[^\d]/g, '')) sync.LUONG_DONG_BHXH = record.LUONG_DONG_BHXH;
     }
     var logged = {}; Object.keys(record).forEach(function (field) { if (CONTRACT_SALARY_FIELDS.indexOf(field) === -1) logged[field] = record[field]; });
     writeSystemLog_(ss, auth, 'NHAN_SU', isNew ? 'THEM' : 'SUA', 'HOP_DONG:' + number, before, logged, (annex ? 'Phụ lục' : 'Hợp đồng') + ' của ' + code + (isNew ? ' – thêm mới.' : ' – sửa.'));
@@ -3136,7 +3137,7 @@ function buildPayroll(input) {
   sheetRows.forEach(function (ts) {
     var k = key_(ts.MA_NHAN_VIEN); if (!check.canSee(ts.MA_NHAN_VIEN)) return;
     var p = people[k] || {}, ct = contracts[k], a = adj[k] || {}, notes = [];
-    var base = payNum_(ct && ct.LUONG_CO_BAN || p.LUONG_CO_BAN), allow = payNum_(ct && ct.PHU_CAP), ins = payNum_(ct && ct.LUONG_DONG_BHXH), type = ct ? ct.LOAI_HD : (p.LOAI_HD || '');
+    var base = payNum_(ct && ct.LUONG_CO_BAN || p.LUONG_CO_BAN), allow = payNum_(ct && ct.PHU_CAP), ins = payNum_(ct && ct.LUONG_DONG_BHXH || p.LUONG_DONG_BHXH), type = ct ? ct.LOAI_HD : (p.LOAI_HD || '');
     if (!ct) notes.push('Chưa có hợp đồng – lấy lương trong hồ sơ'); if (!base) notes.push('Chưa có lương cơ bản');
     var std = cfg.CHIA_CONG === 'codinh' ? Number(cfg.CONG_CO_DINH) : Number(ts.CONG_CHUAN || 0), work = Number(ts.TONG_CONG || 0);
     var byWork = std ? r0(base * work / std) : 0, allowWork = std ? r0(allow * Math.min(work, std) / std) : 0, hourly = std ? base / std / 8 : 0;
@@ -3898,6 +3899,7 @@ function writeEmployee_(input, editing, skipSalaryHistory) {
     var ss = SpreadsheetApp.openById(SPREADSHEET_ID);
     var sheet = ss.getSheetByName('DM_NHAN_VIEN');
     if (!sheet) throw new Error('Không tìm thấy sheet DM_NHAN_VIEN.');
+    if (Object.prototype.hasOwnProperty.call(input, 'LUONG_DONG_BHXH') && !headers_(sheet).columns.LUONG_DONG_BHXH) ensureColumns_(sheet, ['LUONG_DONG_BHXH']);
     var meta = headers_(sheet);
     if (!meta.columns.MA_NHAN_VIEN || !meta.columns.HO_VA_TEN) {
       throw new Error('DM_NHAN_VIEN phải có cột MA_NHAN_VIEN và HO_VA_TEN.');
@@ -3972,14 +3974,14 @@ function writeEmployee_(input, editing, skipSalaryHistory) {
       for (var blankIndex = 0; blankIndex < meta.headers.length; blankIndex++) rowValues.push('');
     }
 
-    var fields = ['HO_VA_TEN', 'GIOI_TINH', 'NGAY_SINH', 'QUOC_TICH', 'SO_CCCD', 'NGAY_CAP', 'SO_DIEN_THOAI', 'EMAIL', 'DIA_CHI', 'GHI_CHU', 'MA_PHONG_BAN', 'MA_BO_PHAN', 'MA_NHOM', 'MA_CHUC_VU', 'NGAY_VAO_LAM', 'TRANG_THAI', 'ANH_DAI_DIEN', 'LOAI_HD', 'NOI_LAM_VIEC', 'MA_SO_BHXH', 'NGAY_THAM_GIA_BHXH', 'LUONG_CO_BAN', 'THOI_DIEM_CHAM_DUT_HD_VA_LY_DO', 'TRINH_DO_CHUYEN_MON', 'BAC_KY_NANG_NGHE'];
+    var fields = ['HO_VA_TEN', 'GIOI_TINH', 'NGAY_SINH', 'QUOC_TICH', 'SO_CCCD', 'NGAY_CAP', 'SO_DIEN_THOAI', 'EMAIL', 'DIA_CHI', 'GHI_CHU', 'MA_PHONG_BAN', 'MA_BO_PHAN', 'MA_NHOM', 'MA_CHUC_VU', 'NGAY_VAO_LAM', 'TRANG_THAI', 'ANH_DAI_DIEN', 'LUONG_DONG_BHXH', 'LOAI_HD', 'NOI_LAM_VIEC', 'MA_SO_BHXH', 'NGAY_THAM_GIA_BHXH', 'LUONG_CO_BAN', 'THOI_DIEM_CHAM_DUT_HD_VA_LY_DO', 'TRINH_DO_CHUYEN_MON', 'BAC_KY_NANG_NGHE'];
     var touchedFields = {};
     fields.forEach(function (field) {
       var column = headerColumn_(meta, field);
       if (!Object.prototype.hasOwnProperty.call(input, field) || !column) return;
       touchedFields[meta.headers[column - 1]] = true;
       var value = String(input[field] == null ? '' : input[field]).trim();
-      if (field === 'LUONG_CO_BAN') {
+      if (field === 'LUONG_CO_BAN' || field === 'LUONG_DONG_BHXH') {
         var digits = value.replace(/[^\d]/g, '');
         value = digits ? Number(digits) : '';
       } else if (field === 'ANH_DAI_DIEN') {
