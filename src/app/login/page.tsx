@@ -60,13 +60,16 @@ export default function LoginPage() {
   return (
     <main className="relative flex min-h-[100dvh] flex-col overflow-hidden bg-[#0b1633] px-5 pb-5 pt-[max(env(safe-area-inset-top),20px)] text-white lg:block lg:min-h-screen lg:bg-[radial-gradient(circle_at_80%_20%,rgba(225,29,46,.18),transparent_45%),linear-gradient(180deg,#0f1d40,#0b1633)] lg:p-0">
       {/* ảnh tòa nhà: điện thoại phủ phía trên, máy tính chiếm bên trái */}
-      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[52dvh] bg-[url('/brand/toa-nha-phi-long.webp')] bg-cover bg-[position:center_18%] lg:bottom-0 lg:right-auto lg:h-auto lg:w-[58%] lg:bg-[position:center_62%]">
-        <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(11,22,51,.25)_0%,rgba(11,22,51,.55)_55%,#0b1633_100%)] lg:bg-[linear-gradient(90deg,rgba(11,22,51,.15)_0%,rgba(11,22,51,.25)_55%,#0b1633_100%),linear-gradient(0deg,rgba(11,22,51,.92)_0%,rgba(11,22,51,0)_45%)]" />
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[52dvh] overflow-hidden lg:bottom-0 lg:right-auto lg:h-auto lg:w-[58%]">
+        {/* nền mờ lấp hai bên, ảnh chính hiện trọn tòa nhà */}
+        <div className="absolute inset-0 scale-110 bg-[url('/brand/toa-nha-phi-long.webp')] bg-cover bg-center opacity-60 blur-2xl" />
+        <div className="absolute inset-0 bg-[url('/brand/toa-nha-phi-long.webp')] bg-contain bg-center bg-no-repeat" />
+        <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(11,22,51,.1)_0%,rgba(11,22,51,.35)_60%,#0b1633_100%)] lg:bg-[linear-gradient(90deg,rgba(11,22,51,0)_0%,rgba(11,22,51,.1)_70%,#0b1633_100%),linear-gradient(0deg,rgba(11,22,51,.85)_0%,rgba(11,22,51,0)_38%)]" />
       </div>
 
       <div className="relative flex w-full flex-1 flex-col lg:grid lg:min-h-screen lg:grid-cols-[58%_minmax(0,1fr)]">
         {/* điện thoại: logo trên ảnh */}
-        <section className="flex min-h-[34dvh] flex-1 flex-col items-center justify-end pb-8 text-center lg:hidden">
+        <section className="flex min-h-[44dvh] flex-1 flex-col items-center justify-start pt-2 text-center drop-shadow-[0_2px_10px_rgba(0,0,0,.45)] lg:hidden">
           <Logo variant="redwhite" height={52} />
           <p className="mt-3 text-[14px] text-[#d5def0] drop-shadow">{greet}</p>
         </section>
