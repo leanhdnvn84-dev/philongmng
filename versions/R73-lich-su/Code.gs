@@ -3158,6 +3158,106 @@ function dateKey_(value) {
 const LEAVE_TYPES = ['Nghỉ phép năm', 'Nghỉ ốm đau', 'Nghỉ thai sản', 'Nghỉ không lương', 'Nghỉ việc riêng', 'Khác'];
 const LEAVE_HALF_DAYS = ['Cả ngày', 'Buổi sáng', 'Buổi chiều'];
 
+/* Đợt B: dữ liệu mẫu chuẩn cho danh mục còn trống + số dư phép năm (Điều 113, 114 BLLĐ 2019). */
+const CATALOG_SEEDS = {
+  DM_LOAI_HOP_DONG: [
+    ['THUVIEC', 'Thử việc', { THOI_HAN_MAC_DINH_THANG: '2', GHI_CHU: 'Tối đa 60 ngày (cao đẳng trở lên), 30 ngày (trung cấp), 6 ngày (công việc khác) – Điều 25 BLLĐ 2019.' }],
+    ['XDTH', 'Xác định thời hạn', { THOI_HAN_MAC_DINH_THANG: '12', GHI_CHU: 'Không quá 36 tháng; chỉ ký thêm 1 lần, lần tiếp theo phải là HĐ không xác định thời hạn – Điều 20.' }],
+    ['KXDTH', 'Không xác định thời hạn', { GHI_CHU: 'Không ghi thời hạn chấm dứt – Điều 20.' }],
+    ['THOIVU', 'Hợp đồng thời vụ', { THOI_HAN_MAC_DINH_THANG: '3', GHI_CHU: 'BLLĐ 2019 không còn loại này; chỉ dùng tra cứu hợp đồng cũ.' }],
+    ['KHOANVIEC', 'Hợp đồng khoán việc', { GHI_CHU: 'Hợp đồng dịch vụ theo Bộ luật Dân sự, không phải hợp đồng lao động.' }],
+    ['CTV', 'Cộng tác viên', { GHI_CHU: 'Hợp đồng dịch vụ/cộng tác, không phải hợp đồng lao động.' }]
+  ],
+  DM_CHINH_SACH_PHEP: [
+    ['CSP_CHUAN', 'Phép năm tiêu chuẩn', { SO_NGAY_PHEP_NAM: '12', DOI_TUONG_AP_DUNG: 'Tất cả nhân viên (mặc định)', GHI_CHU: 'Điều 113 BLLĐ 2019; cứ đủ 5 năm làm việc được thêm 1 ngày (Điều 114).' }],
+    ['CSP_14', 'Phép năm 14 ngày', { SO_NGAY_PHEP_NAM: '14', DOI_TUONG_AP_DUNG: 'Người chưa thành niên, người khuyết tật, công việc nặng nhọc – độc hại – nguy hiểm', GHI_CHU: 'Điều 113 khoản 1 điểm b.' }],
+    ['CSP_16', 'Phép năm 16 ngày', { SO_NGAY_PHEP_NAM: '16', DOI_TUONG_AP_DUNG: 'Công việc đặc biệt nặng nhọc – độc hại – nguy hiểm', GHI_CHU: 'Điều 113 khoản 1 điểm c.' }]
+  ],
+  DM_CHI_NHANH: [['PHILONG', 'PHI LONG', { GHI_CHU: 'Đơn vị công tác' }], ['ATOMA', 'ATOMA', { GHI_CHU: 'Đơn vị công tác' }]],
+  DM_DIA_DIEM: [['HAMNGHI', 'Trụ sở Hàm Nghi', { MA_CHI_NHANH: 'PHILONG', DIA_CHI: '152-158 Hàm Nghi, P. Thanh Khê, TP. Đà Nẵng' }]]
+};
+
+function seedCatalogDefaults(input) {
+  input = input || {};
+  var auth = requirePermission_(input._sessionToken, 'DANH_MUC', 'THEM');
+  var ss = SpreadsheetApp.openById(SPREADSHEET_ID), added = {};
+  var today = Utilities.formatDate(new Date(), Session.getScriptTimeZone() || 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy');
+  var lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    Object.keys(CATALOG_SEEDS).forEach(function (name) {
+      if (input.sheet && input.sheet !== name) return;
+      var def = CATALOG_DEFS[name], sheet = ss.getSheetByName(name);
+      if (!def) return;
+      if (!sheet) { sheet = ss.insertSheet(name); sheet.setFrozenRows(1); }
+      ensureColumns_(sheet, [def.id, def.code, def.name].concat(def.fields.filter(function (f) { return f !== 'GHI_CHU'; }), ['TRANG_THAI', 'GHI_CHU', 'NGAY_CAP_NHAT']));
+      var meta = headers_(sheet), rows = readSheet_(ss, name).rows, n = 0;
+      CATALOG_SEEDS[name].forEach(function (seed) {
+        // Không ghi đè: bỏ qua mục đã có cùng mã hoặc cùng tên.
+        if (rows.some(function (row) { return key_(row[def.code]) === key_(seed[0]) || key_(row[def.name]) === key_(seed[1]); })) return;
+        var record = {}; Object.keys(seed[2]).forEach(function (k) { record[k] = seed[2][k]; });
+        record[def.code] = seed[0]; record[def.name] = seed[1]; record[def.id] = def.prefix + '-' + Utilities.getUuid().slice(0, 8).toUpperCase();
+        record.TRANG_THAI = 'Hoạt động'; record.NGAY_CAP_NHAT = today;
+        appendFormRecord_(sheet, meta, record); n++;
+      });
+      if (n) added[name] = n;
+    });
+    SpreadsheetApp.flush();
+    if (Object.keys(added).length) writeSystemLog_(ss, auth, 'DANH_MUC', 'THEM', 'MAU_CHUAN', null, added, 'Nạp danh mục mẫu chuẩn.');
+  } finally {
+    lock.releaseLock();
+  }
+  return { ok: true, added: added };
+}
+
+function leaveWorkdays_(from, to, part, year, workDays) {
+  var n = 0;
+  for (var d = new Date(from.getTime()); d <= to; d.setDate(d.getDate() + 1)) if (d.getFullYear() === year && workDays.indexOf(d.getDay()) !== -1) n += part;
+  return n;
+}
+
+// Số dư phép năm: được hưởng (theo chính sách, tỷ lệ theo tháng nếu vào làm trong năm, +1 ngày mỗi đủ 5 năm), đã nghỉ (đơn Đã duyệt), chờ duyệt.
+function leaveBalanceCore_(ss, people, year) {
+  var policies = ss.getSheetByName('DM_CHINH_SACH_PHEP') ? readSheet_(ss, 'DM_CHINH_SACH_PHEP').rows.filter(function (r) { return r.MA_CHINH_SACH_PHEP && key_(r.TRANG_THAI) !== key_('Ngừng hoạt động'); }) : [];
+  var byCode = {}; policies.forEach(function (r) { byCode[key_(r.MA_CHINH_SACH_PHEP)] = r; });
+  var fallback = byCode[key_('CSP_CHUAN')] || policies.filter(function (r) { return plain_(r.DOI_TUONG_AP_DUNG).indexOf('tat ca') !== -1; })[0] || null;
+  var workDays = attWorkDays_(), used = {}, pending = {};
+  if (ss.getSheetByName('CC_NGHI_PHEP')) readSheet_(ss, 'CC_NGHI_PHEP').rows.forEach(function (row) {
+    if (key_(row.LOAI_NGHI) !== key_('Nghỉ phép năm')) return;
+    var st = key_(row.TRANG_THAI), bucket = st === key_('Đã duyệt') ? used : (st === key_('Chờ duyệt') ? pending : null);
+    if (!bucket) return;
+    var from, to; try { from = parseAttendanceDate_(row.TU_NGAY); to = parseAttendanceDate_(row.DEN_NGAY); } catch (e) { return; }
+    var k = key_(row.MA_NHAN_VIEN);
+    bucket[k] = (bucket[k] || 0) + leaveWorkdays_(from, to, row.BUOI_NGHI && row.BUOI_NGHI !== 'Cả ngày' ? 0.5 : 1, year, workDays);
+  });
+  return people.map(function (p) {
+    var policy = (p.MA_CHINH_SACH_PHEP && byCode[key_(p.MA_CHINH_SACH_PHEP)]) || fallback, base = policy ? Number(String(policy.SO_NGAY_PHEP_NAM).replace(',', '.')) : 12;
+    if (!isFinite(base) || base <= 0) base = 12;
+    var start = null; try { start = p.NGAY_VAO_LAM ? parseAttendanceDate_(p.NGAY_VAO_LAM) : null; } catch (e) {}
+    var months = 12, senior = 0;
+    if (start) {
+      if (start.getFullYear() > year) months = 0;
+      else if (start.getFullYear() === year) months = Math.max(0, 12 - start.getMonth() - (start.getDate() > 15 ? 1 : 0));
+      var yearsAtEnd = year - start.getFullYear(); // tính đến 31/12 của năm
+      senior = Math.max(0, Math.floor(yearsAtEnd / 5));
+    }
+    var entitled = Math.round(base * months / 12 * 2) / 2 + (months === 12 ? senior : 0);
+    var k = key_(p.MA_NHAN_VIEN), u = used[k] || 0, w = pending[k] || 0;
+    return { MA_NHAN_VIEN: p.MA_NHAN_VIEN, HO_VA_TEN: String(p.HO_VA_TEN || ''), MA_PHONG_BAN: p.MA_PHONG_BAN || '', CHINH_SACH: policy ? policy.TEN_CHINH_SACH_PHEP : 'Mặc định 12 ngày',
+      CO_BAN: base, SO_THANG: months, THAM_NIEN: months === 12 ? senior : 0, DUOC_HUONG: entitled, DA_NGHI: u, CHO_DUYET: w, CON_LAI: entitled - u, CON_LAI_SAU_DUYET: entitled - u - w, THIEU_NGAY_VAO_LAM: !start };
+  });
+}
+
+function getLeaveBalances(input) {
+  input = input || {};
+  var auth = requirePermission_(input._sessionToken, 'NGHI_PHEP', 'XEM');
+  var year = Number(input.year) || new Date().getFullYear();
+  if (year < 2000 || year > 2100) throw new Error('Năm không hợp lệ.');
+  var ss = SpreadsheetApp.openById(SPREADSHEET_ID), code = String(input.code || '').trim();
+  var people = attEmployees_(ss, auth).filter(function (p) { return key_(p.TRANG_THAI) !== key_('Nghỉ việc') && (!code || key_(p.MA_NHAN_VIEN) === key_(code)); });
+  return { year: year, items: leaveBalanceCore_(ss, people, year) };
+}
+
 function saveLeaveRequest(input) {
   input = input || {};
   var auth = requirePermission_(input._sessionToken, 'NGHI_PHEP', 'THEM');
@@ -3204,7 +3304,13 @@ function saveLeaveRequest(input) {
     ['TU_NGAY', 'DEN_NGAY'].forEach(function (field) { if (meta.columns[field]) sheet.getRange(rowNumber, meta.columns[field]).setNumberFormat('dd/MM/yyyy'); });
     if (meta.columns.NGAY_TAO) sheet.getRange(rowNumber, meta.columns.NGAY_TAO).setNumberFormat('dd/MM/yyyy HH:mm');
     writeSystemLog_(ss, auth, 'NGHI_PHEP', 'THEM', record.ID_DON_NGHI, null, record, 'Tạo đơn nghỉ.');
-    return { success:true, id:record.ID_DON_NGHI };
+    var warning = '';
+    if (leaveType === 'Nghỉ phép năm') {
+      SpreadsheetApp.flush();
+      var balance = leaveBalanceCore_(ss, [employee], fromDate.getFullYear())[0];
+      if (balance && balance.CON_LAI_SAU_DUYET < 0) warning = 'Vượt số ngày phép năm ' + fromDate.getFullYear() + ': được hưởng ' + balance.DUOC_HUONG + ', đã nghỉ ' + balance.DA_NGHI + ', chờ duyệt ' + balance.CHO_DUYET + ' ngày.';
+    }
+    return { success:true, id:record.ID_DON_NGHI, warning: warning };
   } finally {
     lock.releaseLock();
   }

@@ -41,11 +41,22 @@ await p.keyboard.press('Escape'); await p.evaluate(() => { document.querySelecto
 await p.focus('.employee-tile'); await p.keyboard.press('Enter'); await p.waitForTimeout(600);
 t(await p.evaluate(() => document.querySelector('#modalBg').classList.contains('open')), 'Enter trên thẻ nhân viên mở hồ sơ');
 await p.keyboard.press('Escape'); await p.evaluate(() => document.querySelector('#modalBg').classList.remove('open'));
+// Đợt B: nạp mẫu chuẩn từ trang Danh mục, form hồ sơ lấy danh sách từ danh mục
+for (const page of ['Loại hợp đồng', 'Chi nhánh – địa điểm']) {
+  await p.evaluate(l => document.querySelector('.nav [data-view="catalog"][data-page-label="' + l + '"]').click(), page); await p.waitForTimeout(900);
+  const seedBtn = await p.$('[data-cat-seed]'); t(!!seedBtn, 'trang ' + page + ' trống: có nút Nạp mẫu chuẩn');
+  if (seedBtn) { await seedBtn.click(); await p.waitForTimeout(1800); }
+}
+const catRows = await p.evaluate(() => document.querySelectorAll('#catalogRoot tbody tr').length);
+t(catRows === 2, 'sau khi nạp: Chi nhánh có 2 đơn vị', catRows);
+await p.click('[data-cat-sub="DM_DIA_DIEM"]'); await p.waitForTimeout(500); await p.click('[data-cat-seed]'); await p.waitForTimeout(1800);
 // Form thêm nhân viên: báo lỗi ngay khi rời ô
 await p.evaluate(() => document.querySelector('[data-new]').click()); await p.waitForSelector('#employeeForm');
 for (const [f, v] of [['SO_DIEN_THOAI', 'abc123'], ['EMAIL', 'khong-phai-email'], ['NGAY_SINH', '2099-01-01']]) { await p.focus('#employeeForm [data-field="' + f + '"]'); await p.fill('#employeeForm [data-field="' + f + '"]', v); await p.focus('#employeeForm [data-field="HO_VA_TEN"]'); }
 const msgs = await p.evaluate(() => Array.from(document.querySelectorAll('#employeeForm .fld-msg')).map(m => m.textContent));
 t(msgs.length === 3, 'form nhân viên báo lỗi điện thoại / email / ngày sinh khi rời ô', msgs.join(' | '));
+const opts = await p.evaluate(() => [Array.from(document.querySelectorAll('#employeeForm [data-field="LOAI_HD"] option')).map(o => o.textContent).filter(x => x && !/Chọn|—/.test(x)).length, document.querySelectorAll('#dlWorkplace option').length, Array.from(document.querySelectorAll('#employeeForm [data-field="GHI_CHU"] option')).map(o => o.textContent).join(',')]);
+t(opts[0] >= 6 && opts[1] === 1 && /PHI LONG/.test(opts[2]) && /ATOMA/.test(opts[2]), 'form hồ sơ: loại HĐ, nơi làm việc, đơn vị lấy từ danh mục', opts.join(' · '));
 await p.fill('#employeeForm [data-field="SO_DIEN_THOAI"]', '0905 123 456'); await p.focus('#employeeForm [data-field="HO_VA_TEN"]');
 t((await p.$$('#employeeForm .fld-msg')).length === 2, 'sửa đúng thì thông báo lỗi biến mất');
 await p.evaluate(() => document.querySelector('#modalBg').classList.remove('open'));
@@ -57,5 +68,8 @@ if (await p.$('#leaveRequestForm')) {
   const lv = await p.evaluate(() => { const m = document.querySelector('#leaveRequestForm .fld-msg'); return [m && m.textContent, document.querySelector('#leaveRequestForm [name=DEN_NGAY]').min]; });
   t(lv[0] && lv[1] === '2026-12-25', 'đơn nghỉ báo lỗi khi Đến ngày trước Từ ngày', lv.join(' · '));
 } else t(false, 'mở được form Tạo đơn nghỉ');
+await p.evaluate(() => { const x = Array.from(document.querySelectorAll('[data-attendance-command]')).find(b => /Phép năm còn lại/.test(b.textContent)); x && x.click(); }); await p.waitForTimeout(1500);
+const lbRows = await p.evaluate(() => document.querySelectorAll('#attendanceProcessing tbody tr').length);
+t(lbRows >= 4, 'bảng Phép năm còn lại hiển thị theo nhân viên', lbRows);
 t(errors.length === 0, 'không lỗi JavaScript', errors.join(' | '));
 await b.close(); console.log('Kết quả: ' + pass + ' đạt, ' + fail + ' lỗi'); process.exit(fail ? 1 : 0);
