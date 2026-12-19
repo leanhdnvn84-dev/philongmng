@@ -401,7 +401,7 @@ const ATTENDANCE_SHEET_HEADERS = {
 
 /** Xác thực nội bộ: lưu mật khẩu dạng text trong MAT_KHAU theo yêu cầu bản nội bộ/test. */
 const AUTH_SHEET_HEADERS = {
-  NGUOI_DUNG: ['ID_NGUOI_DUNG', 'TEN_DANG_NHAP', 'TEN_HIEN_THI', 'EMAIL', 'MA_NHAN_VIEN', 'MA_VAI_TRO', 'TRANG_THAI', 'MAT_KHAU', 'MAT_KHAU_CAP_NHAT_LUC', 'BAT_DOI_MAT_KHAU', 'SO_LAN_SAI', 'KHOA_DEN', 'LAN_DANG_NHAP_CUOI', 'NGAY_CAP_NHAT', 'GHI_CHU'],
+  NGUOI_DUNG: ['ID_NGUOI_DUNG', 'TEN_DANG_NHAP', 'TEN_HIEN_THI', 'EMAIL', 'MA_NHAN_VIEN', 'MA_VAI_TRO', 'TRANG_THAI', 'MAT_KHAU', 'MAT_KHAU_CAP_NHAT_LUC', 'BAT_DOI_MAT_KHAU', 'SO_LAN_SAI', 'KHOA_DEN', 'LAN_DANG_NHAP_CUOI', 'NGAY_CAP_NHAT', 'GHI_CHU', 'YEU_CAU_DAT_LAI_MK'],
   VAI_TRO: ['MA_VAI_TRO', 'TEN_VAI_TRO', 'TRANG_THAI', 'GHI_CHU', 'CAP_BAO_MAT', 'PHAM_VI_DU_LIEU'],
   PHAN_QUYEN: ['ID_QUYEN', 'MA_VAI_TRO', 'MA_CHUC_NANG', 'TEN_CHUC_NANG', 'XEM', 'THEM', 'SUA', 'XOA', 'DUYET', 'XUAT_FILE', 'GHI_CHU'],
   NHAT_KY_DANG_NHAP: ['ID_NHAT_KY', 'THOI_GIAN', 'TEN_DANG_NHAP', 'MA_NHAN_VIEN', 'KET_QUA', 'LY_DO', 'THIET_BI'],
@@ -1073,6 +1073,7 @@ function systemSafeAccount_(ss, row, snapshot) {
     TEN_VAI_TRO: authRoleName_(ss, row.MA_VAI_TRO, snapshot),
     TRANG_THAI: row.TRANG_THAI || '',
     BAT_DOI_MAT_KHAU: row.BAT_DOI_MAT_KHAU || '',
+    YEU_CAU_DAT_LAI_MK: row.YEU_CAU_DAT_LAI_MK || '',
     SO_LAN_SAI: row.SO_LAN_SAI || 0,
     KHOA_DEN: row.KHOA_DEN || '',
     LAN_DANG_NHAP_CUOI: row.LAN_DANG_NHAP_CUOI || '',
@@ -1353,6 +1354,7 @@ function resetSystemAccountPassword(input) {
   authWriteField_(sheet, meta, found.rowNumber, 'KHOA_DEN', '', '@');
   authWriteField_(sheet, meta, found.rowNumber, 'NGAY_CAP_NHAT', now, 'dd/MM/yyyy HH:mm:ss');
   authWriteField_(sheet, meta, found.rowNumber, 'GHI_CHU', 'Đã reset mật khẩu; bắt buộc đổi sau lần đăng nhập tiếp theo.', '@');
+  authWriteField_(sheet, meta, found.rowNumber, 'YEU_CAU_DAT_LAI_MK', '', '@');
   writeSystemLog_(ss, auth, 'HE_THONG', 'DAT_LAI_MAT_KHAU', id, null, null, 'Reset mật khẩu tài khoản.');
   SpreadsheetApp.flush();
   if (key_(found.data.TEN_DANG_NHAP) !== key_(auth.username)) authRevokeUserSessions_(found.data.TEN_DANG_NHAP);
@@ -1512,6 +1514,66 @@ function saveSystemRole(input) {
   } finally {
     lock.releaseLock();
   }
+}
+
+/* ===================== Màn hình đăng nhập: Hỗ trợ IT + Quên mật khẩu (không cần đăng nhập) ===================== */
+const LOGIN_SUPPORT_FIELDS = ['TEN', 'DIEN_THOAI', 'ZALO', 'EMAIL', 'GIO_HO_TRO', 'GHI_CHU'];
+const PWRESET_PER_USER_DAY = 3, PWRESET_ALL_DAY = 100;
+const PWRESET_REPLY = 'Đã ghi nhận yêu cầu. Nếu tên đăng nhập đúng, Quản trị hệ thống sẽ đặt lại mật khẩu và gửi mật khẩu tạm cho bạn qua kênh nội bộ (gặp trực tiếp, điện thoại hoặc Zalo công ty).';
+
+/** Thông tin công khai cho màn hình đăng nhập: chỉ liên hệ hỗ trợ IT, không có dữ liệu nhân sự. */
+function getLoginInfo() {
+  var saved = {}; try { saved = JSON.parse(PropertiesService.getScriptProperties().getProperty('IT_SUPPORT') || '{}') || {}; } catch (e) {}
+  var support = {}; LOGIN_SUPPORT_FIELDS.forEach(function (k) { support[k] = String(saved[k] || ''); });
+  return { support: support };
+}
+
+function saveLoginInfo(input) {
+  input = input || {};
+  var auth = requirePermission_(input._sessionToken, 'HE_THONG', 'SUA');
+  if (!authIsAdmin_(auth)) throw new Error('Chỉ Quản trị hệ thống được sửa thông tin hỗ trợ.');
+  var src = input.support || {}, out = {};
+  LOGIN_SUPPORT_FIELDS.forEach(function (k) { out[k] = String(src[k] || '').trim().slice(0, k === 'GHI_CHU' ? 300 : 120); });
+  if (out.EMAIL && !/^[^@\s,]+@[^@\s,]+\.[A-Za-z.]{2,}$/.test(out.EMAIL)) throw new Error('Email hỗ trợ chưa đúng định dạng.');
+  if (out.DIEN_THOAI && !/^[0-9+().\s-]{6,20}$/.test(out.DIEN_THOAI)) throw new Error('Số điện thoại hỗ trợ không hợp lệ.');
+  PropertiesService.getScriptProperties().setProperty('IT_SUPPORT', JSON.stringify(out));
+  writeSystemLog_(SpreadsheetApp.openById(SPREADSHEET_ID), auth, 'HE_THONG', 'SUA', 'IT_SUPPORT', null, out, 'Sửa thông tin hỗ trợ IT trên màn hình đăng nhập.');
+  return { success: true, support: out };
+}
+
+/**
+ * Quên mật khẩu: không gửi mật khẩu qua mạng. Ghi yêu cầu vào tài khoản (cột YEU_CAU_DAT_LAI_MK), nhật ký và thư cho Quản trị.
+ * Luôn trả cùng một câu trả lời để không dò được tên đăng nhập nào có thật; giới hạn 3 lần/tài khoản/ngày và 100 lần/ngày.
+ */
+function requestPasswordReset(input) {
+  input = input || {};
+  var username = String(input.username || '').trim(), contact = String(input.contact || '').trim().slice(0, 120), note = String(input.note || '').trim().slice(0, 300);
+  if (!username || username.length > 60) throw new Error('Vui lòng nhập tên đăng nhập.');
+  if (!contact) throw new Error('Vui lòng nhập số điện thoại hoặc Zalo để Quản trị liên hệ.');
+  var store = PropertiesService.getScriptProperties(), day = Utilities.formatDate(new Date(), Session.getScriptTimeZone() || 'Asia/Ho_Chi_Minh', 'yyyyMMdd');
+  var allKey = 'PWRESET_ALL_' + day, userKey = 'PWRESET_' + day + '_' + key_(username).replace(/[^a-z0-9._-]/g, '_').slice(0, 60);
+  var all = Number(store.getProperty(allKey) || 0), mine = Number(store.getProperty(userKey) || 0);
+  if (all >= PWRESET_ALL_DAY) throw new Error('Hệ thống tạm ngừng nhận yêu cầu hôm nay. Vui lòng liên hệ trực tiếp bộ phận IT.');
+  store.setProperty(allKey, String(all + 1));
+  if (mine >= PWRESET_PER_USER_DAY) return { success: true, message: PWRESET_REPLY };
+  store.setProperty(userKey, String(mine + 1));
+  var ss = SpreadsheetApp.openById(SPREADSHEET_ID), lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    ensureAuthData_(ss);
+    var found = authFindAccount_(ss, username), stamp = Utilities.formatDate(new Date(), Session.getScriptTimeZone() || 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy HH:mm');
+    if (!found || !authActive_(found.data.TRANG_THAI)) { writeLoginLog_(ss, username, '', 'Yêu cầu', 'Quên mật khẩu – không có tài khoản đang hoạt động', 'Màn hình đăng nhập'); return { success: true, message: PWRESET_REPLY }; }
+    var sheet = ensureAuthSheet_(ss, 'NGUOI_DUNG'), meta = headers_(sheet), text = stamp + ' · Liên hệ: ' + contact + (note ? ' · ' + note : '');
+    authWriteField_(sheet, meta, found.rowNumber, 'YEU_CAU_DAT_LAI_MK', sheetText_(text), '@');
+    writeLoginLog_(ss, found.data.TEN_DANG_NHAP, found.data.MA_NHAN_VIEN, 'Yêu cầu', 'Quên mật khẩu – chờ Quản trị đặt lại', 'Màn hình đăng nhập');
+    writeSystemLog_(ss, { username: 'Hệ thống', employeeCode: '' }, 'HE_THONG', 'CANH_BAO', found.data.ID_NGUOI_DUNG || username, null, { TEN_DANG_NHAP: found.data.TEN_DANG_NHAP, LIEN_HE: contact, GHI_CHU: note }, 'Yêu cầu đặt lại mật khẩu từ màn hình đăng nhập.');
+    var emails = [];
+    authAccountRows_(ss).forEach(function (item) { var row = item.data, email = String(row.EMAIL || '').trim(); if (email && authActive_(row.TRANG_THAI) && (key_(row.MA_VAI_TRO) === 'role-admin' || authCan_(ss, row.MA_VAI_TRO, 'HE_THONG', 'SUA'))) emails.push(email); });
+    formSendMail_(emails, '[PHI LONG HR] Yêu cầu đặt lại mật khẩu: ' + found.data.TEN_DANG_NHAP,
+      'Tài khoản "' + found.data.TEN_DANG_NHAP + '" (' + (found.data.TEN_HIEN_THI || found.data.MA_NHAN_VIEN || '') + ') yêu cầu đặt lại mật khẩu lúc ' + stamp + '.\nLiên hệ: ' + contact + (note ? '\nGhi chú: ' + note : '') +
+      '\n\nHãy XÁC MINH người yêu cầu (gọi lại số đã lưu trong hồ sơ, không dùng số trong yêu cầu nếu khác) trước khi bấm "Reset MK" ở Hệ thống → Tài khoản. Không gửi mật khẩu tạm qua email.');
+  } finally { lock.releaseLock(); }
+  return { success: true, message: PWRESET_REPLY };
 }
 
 function loginLocal(input) {
