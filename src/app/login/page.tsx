@@ -58,29 +58,29 @@ export default function LoginPage() {
   const labelCls = 'block text-[12.5px] text-[#a9b8d6] lg:font-bold lg:text-[#c9d5ec]'
 
   return (
-    <main className="relative flex min-h-[100dvh] flex-col overflow-hidden bg-[linear-gradient(180deg,#1b3360_0%,#13274a_35%,#0b1830_70%,#070f1f_100%)] px-5 pb-5 pt-[max(env(safe-area-inset-top),20px)] text-white lg:block lg:min-h-screen lg:bg-[linear-gradient(160deg,#0b1830_0%,#13274a_60%,#0b1830_100%)] lg:px-14 lg:py-12">
-      <div aria-hidden className="pointer-events-none absolute -left-32 -top-36 hidden h-[560px] w-[560px] rounded-full bg-[#ED3237] opacity-35 blur-[120px] lg:block" />
-      <div aria-hidden className="pointer-events-none absolute -bottom-40 -right-36 hidden h-[520px] w-[520px] rounded-full bg-blue-500 opacity-20 blur-[130px] lg:block" />
-      <div aria-hidden className="pointer-events-none absolute inset-0 hidden bg-[linear-gradient(rgba(255,255,255,.04)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,.04)_1px,transparent_1px)] bg-[size:48px_48px] lg:block" />
+    <main className="relative flex min-h-[100dvh] flex-col overflow-hidden bg-[#0b1633] px-5 pb-5 pt-[max(env(safe-area-inset-top),20px)] text-white lg:block lg:min-h-screen lg:bg-[radial-gradient(circle_at_80%_20%,rgba(225,29,46,.18),transparent_45%),linear-gradient(180deg,#0f1d40,#0b1633)] lg:p-0">
+      {/* ảnh tòa nhà: điện thoại phủ phía trên, máy tính chiếm bên trái */}
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[52dvh] bg-[url('/brand/toa-nha-phi-long.webp')] bg-cover bg-[position:center_18%] lg:bottom-0 lg:right-auto lg:h-auto lg:w-[58%] lg:bg-[position:center_62%]">
+        <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(11,22,51,.25)_0%,rgba(11,22,51,.55)_55%,#0b1633_100%)] lg:bg-[linear-gradient(90deg,rgba(11,22,51,.15)_0%,rgba(11,22,51,.25)_55%,#0b1633_100%),linear-gradient(0deg,rgba(11,22,51,.92)_0%,rgba(11,22,51,0)_45%)]" />
+      </div>
 
-      <div className="relative mx-auto flex w-full max-w-[1240px] flex-1 flex-col lg:grid lg:min-h-[calc(100vh-6rem)] lg:grid-cols-[minmax(0,1fr)_440px] lg:items-center lg:gap-16">
-        {/* điện thoại: logo giữa màn hình */}
-        <section className="flex flex-1 flex-col items-center justify-center py-10 text-center lg:hidden">
+      <div className="relative flex w-full flex-1 flex-col lg:grid lg:min-h-screen lg:grid-cols-[58%_minmax(0,1fr)]">
+        {/* điện thoại: logo trên ảnh */}
+        <section className="flex min-h-[34dvh] flex-1 flex-col items-center justify-end pb-8 text-center lg:hidden">
           <Logo variant="redwhite" height={52} />
-          <p className="mt-4 text-[14px] text-[#a9b8d6]">{greet}</p>
+          <p className="mt-3 text-[14px] text-[#d5def0] drop-shadow">{greet}</p>
         </section>
 
-        {/* máy tính: lời chào, ngày giờ */}
-        <section className="hidden lg:flex lg:flex-col lg:items-start lg:text-left">
-          <div>
-            <h1 className="bg-gradient-to-b from-white to-[#ffd9da] bg-clip-text font-soft text-[54px] font-extrabold leading-[1.12] tracking-[.005em] text-transparent drop-shadow-[0_4px_24px_rgba(255,138,142,.35)]">{greet}</h1>
-            <p className="mt-3 text-[17px] font-semibold text-[#b3c0da] first-letter:uppercase">{today || '\u00a0'}</p>
-            <p className="mt-1 text-[48px] font-extrabold tabular-nums leading-none tracking-wide" aria-label="Giờ hiện tại">{clock || '--:--:--'}</p>
-          </div>
+        {/* máy tính: lời chào, ngày giờ góc dưới trái trên ảnh */}
+        <section className="hidden lg:flex lg:flex-col lg:justify-end lg:px-16 lg:pb-[70px] lg:text-left">
+          <h1 className="font-soft text-[54px] font-extrabold leading-[1.12] tracking-[.005em] text-white drop-shadow-[0_4px_24px_rgba(0,0,0,.45)]">{greet}</h1>
+          <p className="mt-3 text-[17px] font-semibold text-[#d5def0] first-letter:uppercase">{today || '\u00a0'}</p>
+          <p className="mt-1 text-[48px] font-extrabold tabular-nums leading-none tracking-wide" aria-label="Giờ hiện tại">{clock || '--:--:--'}</p>
+          <span className="mt-5 inline-flex w-fit items-center gap-2 rounded-full bg-white/[.12] px-4 py-2 text-[13.5px] font-semibold text-white ring-1 ring-white/20 backdrop-blur-md">📍 Tòa nhà Phi Long · Đà Nẵng</span>
         </section>
 
-        <div className="mx-auto w-full max-w-[440px]">
-          <form onSubmit={submit} className="w-full lg:rounded-[28px] lg:border lg:border-white/20 lg:bg-white/[.08] lg:p-9 lg:shadow-[0_40px_90px_rgba(0,0,0,.45),inset_0_1px_0_rgba(255,255,255,.2)] lg:backdrop-blur-xl">
+        <div className="mx-auto w-full max-w-[440px] lg:flex lg:max-w-none lg:items-center lg:justify-center lg:px-10 lg:py-16">
+          <form onSubmit={submit} className="w-full lg:max-w-[440px] lg:rounded-[28px] lg:border lg:border-white/20 lg:bg-white/[.07] lg:p-9 lg:shadow-[0_40px_90px_rgba(0,0,0,.45),inset_0_1px_0_rgba(255,255,255,.2)] lg:backdrop-blur-xl">
             <h2 className="hidden text-center text-[24px] font-black lg:block">Đăng nhập</h2>
             <p className="mb-6 mt-1 hidden text-center text-[13.5px] text-[#a9b8d6] lg:block">Dùng tên đăng nhập hoặc email được quản trị cấp</p>
 
@@ -114,7 +114,7 @@ export default function LoginPage() {
           </form>
         </div>
       </div>
-      <div className="absolute left-10 top-8 hidden lg:block"><Logo variant="redwhite" height={48} /></div>
+      <div className="absolute left-10 top-8 hidden drop-shadow-[0_4px_16px_rgba(0,0,0,.5)] lg:block"><Logo variant="redwhite" height={48} /></div>
       <p className="relative mt-4 text-center text-[11.5px] text-[#6f83a8] lg:absolute lg:bottom-6 lg:right-10 lg:mt-0 lg:text-right lg:text-[12.5px] lg:text-[#8fa3c7]">Designed &amp; Developed by <b className="text-[#c9d5ec]">Phi Long Technology</b> © 2026</p>
     </main>
   )
