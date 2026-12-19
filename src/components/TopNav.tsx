@@ -58,7 +58,7 @@ function TodayTile() {
   const ngay = `${d}/${m}`, full = `${p({ weekday: 'long' })}, ${d}/${m}/${y}`
   const thu = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'][new Date(`${y}-${m}-${d}T00:00:00Z`).getUTCDay()]
   return (
-    <span title={`Hôm nay: ${full}`} className="hidden xl:inline-flex h-[38px] shrink-0 items-center rounded-full bg-white/10 px-3 text-[13px] font-extrabold text-white ring-1 ring-white/20">
+    <span title={`Hôm nay: ${full}`} className="hidden xl:inline-flex h-[38px] shrink-0 items-center rounded-full bg-[#0b1b40] text-white shadow-[0_4px_12px_rgba(0,0,0,.16)] px-3 text-[13px] font-extrabold">
       {thu} · {ngay}
     </span>
   )
@@ -167,7 +167,7 @@ export default function TopNav({ groups, name, role, avatar = null }: { groups: 
             className="h-10 w-full rounded-full border border-white/30 bg-white/95 pl-9 pr-3 text-[16px] shadow-[0_2px_8px_rgba(0,0,0,.2)] outline-none focus:ring-2 focus:ring-white/70" />
         </label>
         <button type="button" onClick={() => setChatOpen(true)} aria-label={unread > 0 ? `Trao đổi nội bộ, ${unread} tin nhắn chưa đọc` : 'Trao đổi nội bộ'}
-          className="relative grid h-[38px] w-[38px] shrink-0 place-items-center rounded-full bg-white/10 text-white ring-1 ring-white/25 active:bg-white/20">
+          className="relative grid h-[38px] w-[38px] shrink-0 place-items-center rounded-full bg-[#0b1b40] text-white shadow-[0_4px_12px_rgba(0,0,0,.16)] active:bg-[#12285a]">
           <MessageCircle className="h-[18px] w-[18px]" />
           {unread > 0 && <span className="absolute -right-1 -top-1 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-white px-1 text-[10.5px] font-black text-[#c4121f] shadow">{unread > 99 ? '99+' : unread}</span>}
         </button>
@@ -175,7 +175,7 @@ export default function TopNav({ groups, name, role, avatar = null }: { groups: 
       </div>
       <div className="hidden lg:flex h-[62px] px-3 min-[1366px]:px-5 items-center gap-2 min-[1366px]:gap-3 min-[1880px]:gap-5">
         <button type="button" onClick={() => setThu(!thu)} aria-label={thu ? 'Mở rộng menu' : 'Thu gọn menu'} title={thu ? 'Mở rộng menu' : 'Thu gọn menu'}
-          className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/10 text-white ring-1 ring-white/20 hover:bg-white/20">
+          className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#0b1b40] text-white shadow-[0_4px_12px_rgba(0,0,0,.16)] hover:bg-[#12285a]">
           {thu ? <PanelLeftOpen className="h-5 w-5" /> : <PanelLeftClose className="h-5 w-5" />}
         </button>
         {/* đường dẫn: nhóm / trang đang xem */}
@@ -209,7 +209,7 @@ export default function TopNav({ groups, name, role, avatar = null }: { groups: 
           <GlobalSearch />
           <TodayTile />
           <NotificationBell className="hidden lg:block" />
-          <button type="button" onClick={() => setChatOpen((o) => !o)} aria-label="Trao đổi nội bộ" title="Trao đổi nội bộ" aria-expanded={chatOpen} className="relative hidden lg:grid h-10 w-10 place-items-center rounded-full bg-white/10 text-white hover:bg-white/20">
+          <button type="button" onClick={() => setChatOpen((o) => !o)} aria-label="Trao đổi nội bộ" title="Trao đổi nội bộ" aria-expanded={chatOpen} className="relative hidden lg:grid h-10 w-10 place-items-center rounded-full bg-[#0b1b40] text-white shadow-[0_4px_12px_rgba(0,0,0,.16)] hover:bg-[#12285a]">
             <MessageCircle className="h-5 w-5" />
             {unread > 0 && <span className="absolute -right-1 -top-1 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-[#e11d2e] px-1 text-[10px] font-black text-white">{unread > 99 ? '99+' : unread}</span>}
           </button>

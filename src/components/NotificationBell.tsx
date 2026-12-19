@@ -46,7 +46,7 @@ export default function NotificationBell({ className = '' }: { className?: strin
     <div ref={box} className={`relative ${className}`}>
       <button type="button" onClick={() => { setOpen((o) => !o); if (!open) load() }} aria-expanded={open}
         aria-label={urgent ? `Thông báo, ${urgent} mục cần xử lý` : 'Thông báo'} title="Thông báo"
-        className="relative grid h-[38px] w-[38px] place-items-center rounded-full bg-white/10 text-white ring-1 ring-white/25 transition hover:bg-white/20">
+        className="relative grid h-[38px] w-[38px] place-items-center rounded-full bg-[#0b1b40] text-white shadow-[0_4px_12px_rgba(0,0,0,.16)] transition hover:bg-[#12285a]">
         <Bell className="h-[18px] w-[18px]" />
         {urgent > 0 && <span className="absolute -right-1 -top-1 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-white px-1 text-[10.5px] font-black text-[#c4121f] shadow">{urgent > 99 ? '99+' : urgent}</span>}
       </button>
