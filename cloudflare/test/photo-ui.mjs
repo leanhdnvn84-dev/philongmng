@@ -50,6 +50,21 @@ for (const page of ['Loại hợp đồng', 'Chi nhánh – địa điểm']) {
 const catRows = await p.evaluate(() => document.querySelectorAll('#catalogRoot tbody tr').length);
 t(catRows === 2, 'sau khi nạp: Chi nhánh có 2 đơn vị', catRows);
 await p.click('[data-cat-sub="DM_DIA_DIEM"]'); await p.waitForTimeout(500); await p.click('[data-cat-seed]'); await p.waitForTimeout(1800);
+// Đợt C: tìm kiếm, xem danh sách người, gộp, xuất Excel trên trang Danh mục
+await p.evaluate(() => document.querySelector('.nav [data-view="catalog"][data-page-label="Phòng ban"]').click()); await p.waitForTimeout(900);
+const before = await p.$$eval('#catBody tr', r => r.length);
+await p.fill('#catSearch', 'zzzkhongco'); await p.waitForTimeout(200);
+const none = await p.$eval('#catBody', b => b.textContent);
+await p.fill('#catSearch', ''); await p.waitForTimeout(200);
+t(before >= 2 && /Không có mục khớp/.test(none) && (await p.$$eval('#catBody tr', r => r.length)) === before, 'danh mục: ô tìm kiếm lọc ngay, giữ được nội dung gõ', before);
+const cnt = await p.$('.cat-count'); t(!!cnt, 'số người là nút bấm được');
+if (cnt) { await cnt.click(); await p.waitForTimeout(400); t((await p.$$eval('#modal tbody tr[data-action="view"]', r => r.length)) > 0, 'bấm số người: hiện danh sách nhân viên'); await p.evaluate(() => document.querySelector('#modalBg').classList.remove('open')); }
+t(!!(await p.$('[data-cat-merge]')) && !!(await p.$('[data-cat-export]')), 'có nút Gộp và Xuất Excel');
+const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 5000 }).catch(() => null), p.click('[data-cat-export]')]);
+t(dl && /\.xlsx$/.test(dl.suggestedFilename()), 'xuất Excel danh mục', dl && dl.suggestedFilename());
+await p.click('[data-cat-edit="DM_PHONG_BAN"]'); await p.waitForTimeout(300);
+t((await p.$$eval('#catalogForm select[name="NGUOI_PHU_TRACH"] option', o => o.length)) > 2, 'người phụ trách chọn từ danh sách nhân viên');
+await p.evaluate(() => document.querySelector('#modalBg').classList.remove('open'));
 // Form thêm nhân viên: báo lỗi ngay khi rời ô
 await p.evaluate(() => document.querySelector('[data-new]').click()); await p.waitForSelector('#employeeForm');
 for (const [f, v] of [['SO_DIEN_THOAI', 'abc123'], ['EMAIL', 'khong-phai-email'], ['NGAY_SINH', '2099-01-01']]) { await p.focus('#employeeForm [data-field="' + f + '"]'); await p.fill('#employeeForm [data-field="' + f + '"]', v); await p.focus('#employeeForm [data-field="HO_VA_TEN"]'); }

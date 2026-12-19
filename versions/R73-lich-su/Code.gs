@@ -1899,7 +1899,7 @@ function saveEmployeeContract(input) {
  * Mã không đổi sau khi tạo vì hồ sơ nhân viên tham chiếu theo mã.
  */
 const CATALOG_DEFS = {
-  DM_PHONG_BAN: { id: 'ID_PHONG_BAN', prefix: 'PB', code: 'MA_PHONG_BAN', name: 'TEN_PHONG_BAN', fields: ['NGUOI_PHU_TRACH', 'GHI_CHU'] },
+  DM_PHONG_BAN: { id: 'ID_PHONG_BAN', prefix: 'PB', code: 'MA_PHONG_BAN', name: 'TEN_PHONG_BAN', fields: ['NGUOI_PHU_TRACH', 'GHI_CHU'], refs: { NGUOI_PHU_TRACH: ['DM_NHAN_VIEN', 'MA_NHAN_VIEN', 'người phụ trách'] } },
   DM_BO_PHAN: { id: 'ID_BO_PHAN', prefix: 'BP', code: 'MA_BO_PHAN', name: 'TEN_BO_PHAN', fields: ['MA_PHONG_BAN', 'GHI_CHU'], refs: { MA_PHONG_BAN: ['DM_PHONG_BAN', 'MA_PHONG_BAN', 'phòng ban'] } },
   DM_NHOM: { id: 'ID_NHOM', prefix: 'NH', code: 'MA_NHOM', name: 'TEN_NHOM', fields: ['MA_BO_PHAN', 'GHI_CHU'], refs: { MA_BO_PHAN: ['DM_BO_PHAN', 'MA_BO_PHAN', 'bộ phận'] } },
   DM_CHUC_VU: { id: 'ID_CHUC_VU', prefix: 'CV', code: 'MA_CHUC_VU', name: 'TEN_CHUC_VU', fields: ['CAP_BAC', 'NHOM_CHUC_VU', 'GHI_CHU'] },
@@ -1954,7 +1954,68 @@ function saveCatalogItem(input) {
   } finally {
     lock.releaseLock();
   }
-  return { ok: true, sheet: input.sheet, code: code };
+  var synced = 0, syncErrors = [];
+  // Đổi phòng ban của bộ phận: tùy chọn chuyển luôn nhân viên của bộ phận sang phòng ban mới (ghi lịch sử điều chuyển như sửa hồ sơ).
+  if (!isNew && input.sheet === 'DM_BO_PHAN' && input.syncEmployees && before && key_(before.MA_PHONG_BAN) !== key_(record.MA_PHONG_BAN)) {
+    requirePermission_(input._sessionToken, 'NHAN_SU', 'SUA');
+    readSheet_(ss, 'DM_NHAN_VIEN').rows.forEach(function (person) {
+      if (key_(person.MA_BO_PHAN) !== key_(code) || key_(person.MA_PHONG_BAN) === key_(record.MA_PHONG_BAN)) return;
+      try {
+        updateEmployee({ _sessionToken: input._sessionToken, _originalCode: person.MA_NHAN_VIEN, HO_VA_TEN: person.HO_VA_TEN, MA_PHONG_BAN: record.MA_PHONG_BAN, MA_BO_PHAN: person.MA_BO_PHAN });
+        synced++;
+      } catch (error) { syncErrors.push(person.MA_NHAN_VIEN + ': ' + error.message); }
+    });
+  }
+  return { ok: true, sheet: input.sheet, code: code, synced: synced, syncErrors: syncErrors };
+}
+
+/* Đợt C: gộp mục trùng – chuyển mọi tham chiếu từ mã cũ sang mã giữ lại, rồi đặt mục cũ "Ngừng hoạt động" (không xóa). */
+const CATALOG_MERGE_REFS = {
+  DM_PHONG_BAN: [['DM_NHAN_VIEN', 'MA_PHONG_BAN', 'TEN_PHONG_BAN'], ['DM_BO_PHAN', 'MA_PHONG_BAN'], ['TUYEN_DUNG_NHU_CAU', 'MA_PHONG_BAN'], ['TUYEN_DUNG_UNG_VIEN', 'MA_PHONG_BAN']],
+  DM_BO_PHAN: [['DM_NHAN_VIEN', 'MA_BO_PHAN', 'TEN_MA_BO_PHAN'], ['DM_NHOM', 'MA_BO_PHAN'], ['TUYEN_DUNG_NHU_CAU', 'MA_BO_PHAN']],
+  DM_NHOM: [['DM_NHAN_VIEN', 'MA_NHOM', 'TEN_MA_NHOM']],
+  DM_CHUC_VU: [['DM_NHAN_VIEN', 'MA_CHUC_VU', 'TEN_MA_CHUC_VU'], ['TUYEN_DUNG_NHU_CAU', 'MA_CHUC_VU']]
+};
+
+function mergeCatalogItem(input) {
+  input = input || {};
+  var refs = CATALOG_MERGE_REFS[String(input.sheet || '')], def = CATALOG_DEFS[String(input.sheet || '')];
+  if (!refs || !def) throw new Error('Danh mục này không hỗ trợ gộp.');
+  var auth = requirePermission_(input._sessionToken, 'DANH_MUC', 'SUA');
+  requirePermission_(input._sessionToken, 'NHAN_SU', 'SUA');
+  var from = String(input.from || '').trim(), to = String(input.to || '').trim();
+  if (!from || !to || key_(from) === key_(to)) throw new Error('Chọn hai mục khác nhau để gộp.');
+  var ss = SpreadsheetApp.openById(SPREADSHEET_ID), moved = {};
+  var lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    var items = readSheet_(ss, input.sheet).rows;
+    var a = items.find(function (r) { return key_(r[def.code]) === key_(from); }), b = items.find(function (r) { return key_(r[def.code]) === key_(to); });
+    if (!a || !b) throw new Error('Không tìm thấy mục cần gộp.');
+    if (key_(b.TRANG_THAI) === key_('Ngừng hoạt động')) throw new Error('Mục giữ lại đang "Ngừng hoạt động".');
+    var parent = input.sheet === 'DM_BO_PHAN' ? 'MA_PHONG_BAN' : input.sheet === 'DM_NHOM' ? 'MA_BO_PHAN' : '';
+    if (parent && key_(a[parent]) !== key_(b[parent])) throw new Error('Hai mục thuộc hai ' + (parent === 'MA_PHONG_BAN' ? 'phòng ban' : 'bộ phận') + ' khác nhau; hãy chuyển về cùng một nơi trước khi gộp.');
+    refs.forEach(function (ref) {
+      var sheet = ss.getSheetByName(ref[0]); if (!sheet) return;
+      var meta = headers_(sheet); if (!meta.columns[ref[1]]) return;
+      var n = 0;
+      readSheet_(ss, ref[0]).rows.forEach(function (row) {
+        if (key_(row[ref[1]]) !== key_(from)) return;
+        authWriteField_(sheet, meta, row.__row, ref[1], b[def.code], '@');
+        if (ref[2] && meta.columns[ref[2]]) authWriteField_(sheet, meta, row.__row, ref[2], b[def.name], '@');
+        n++;
+      });
+      if (n) moved[ref[0]] = n;
+    });
+    var meta = headers_(ss.getSheetByName(input.sheet)), sheetA = ss.getSheetByName(input.sheet), note = 'Đã gộp vào ' + b[def.code] + ' (' + b[def.name] + ') ngày ' + Utilities.formatDate(new Date(), Session.getScriptTimeZone() || 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy') + '.';
+    authWriteField_(sheetA, meta, a.__row, 'TRANG_THAI', 'Ngừng hoạt động', '@');
+    authWriteField_(sheetA, meta, a.__row, 'GHI_CHU', sheetText_(String(a.GHI_CHU ? a.GHI_CHU + ' ' : '') + note).slice(0, 500), '@');
+    SpreadsheetApp.flush();
+    writeSystemLog_(ss, auth, 'DANH_MUC', 'SUA', input.sheet + ':' + a[def.code] + '→' + b[def.code], { MA: a[def.code], TEN: a[def.name] }, { MA: b[def.code], TEN: b[def.name], CHUYEN: moved }, 'Gộp mục danh mục.');
+  } finally {
+    lock.releaseLock();
+  }
+  return { ok: true, moved: moved };
 }
 
 function requireMasterCode_(ss, sheetName, codeHeader, value, label) {

@@ -9,7 +9,7 @@ const temp = (await admin('run', { fn: 'resetLocalAdminPassword' })).ok.temporar
 const A = (await api('loginLocal', { username: 'admin', password: temp })).ok.token;
 const save = (tok, sheet, isNew, data) => api('saveCatalogItem', { _sessionToken: tok, sheet, isNew, data });
 
-let r = await save(A, 'DM_PHONG_BAN', true, { MA_PHONG_BAN: 'PBTEST', TEN_PHONG_BAN: 'Phòng thử nghiệm', NGUOI_PHU_TRACH: 'Ông A' });
+let r = await save(A, 'DM_PHONG_BAN', true, { MA_PHONG_BAN: 'PBTEST', TEN_PHONG_BAN: 'Phòng thử nghiệm', NGUOI_PHU_TRACH: 'NV001' });
 let pb = (await rowsOf('DM_PHONG_BAN')).find(x => x.MA_PHONG_BAN === 'PBTEST');
 t(r.ok && pb && pb.TEN_PHONG_BAN === 'Phòng thử nghiệm' && pb.TRANG_THAI === 'Hoạt động' && (!('ID_PHONG_BAN' in pb) || /^PB-/.test(pb.ID_PHONG_BAN)), 'thêm phòng ban: lưu đủ mã, tên, trạng thái, ID tự sinh', JSON.stringify(pb || r));
 t(/đã tồn tại/.test((await save(A, 'DM_PHONG_BAN', true, { MA_PHONG_BAN: 'pbtest', TEN_PHONG_BAN: 'Khác' })).err || ''), 'chặn trùng mã (không phân biệt hoa thường)');
@@ -54,4 +54,25 @@ b4 = (await api('getLeaveBalances', { _sessionToken: A, year: 2026, code: 'NV004
 t(b4.DA_NGHI === 2 && b4.CON_LAI === 12 && b4.CHO_DUYET === 0, 'sau khi duyệt: đã nghỉ 2, còn lại 12', JSON.stringify(b4));
 const big = await api('saveLeaveRequest', { _sessionToken: A, MA_NHAN_VIEN: 'NV003', LOAI_NGHI: 'Nghỉ phép năm', TU_NGAY: '2026-11-02', DEN_NGAY: '2026-11-14', LY_DO: 'Dài ngày' });
 t(big.ok && /Vượt số ngày phép/.test(big.ok.warning || ''), 'đơn vượt phép: vẫn lưu nhưng trả cảnh báo', big.ok && big.ok.warning);
+// Đợt C: người phụ trách phải là nhân viên; gộp mục; đổi phòng ban của bộ phận kèm chuyển nhân viên
+t(/không tồn tại|Vui lòng chọn/.test((await save(A, 'DM_PHONG_BAN', true, { MA_PHONG_BAN: 'PBNPT', TEN_PHONG_BAN: 'Phòng NPT', NGUOI_PHU_TRACH: 'Ông A' })).err || ''), 'người phụ trách phải là mã nhân viên có trong danh sách');
+await save(A, 'DM_CHUC_VU', true, { MA_CHUC_VU: 'CVDUP', TEN_CHUC_VU: 'Chức vụ trùng' });
+await api('updateEmployee', { _sessionToken: A, _originalCode: 'NV001', HO_VA_TEN: 'Nguyễn Văn An', MA_CHUC_VU: 'CVDUP' });
+t(/không có quyền/.test((await api('mergeCatalogItem', { _sessionToken: V, sheet: 'DM_CHUC_VU', from: 'CVDUP', to: 'CV01' })).err || ''), 'gộp: tài khoản không có quyền bị chặn');
+const mg = await api('mergeCatalogItem', { _sessionToken: A, sheet: 'DM_CHUC_VU', from: 'CVDUP', to: 'CV01' });
+let nv1 = (await rowsOf('DM_NHAN_VIEN')).find(x => x.MA_NHAN_VIEN === 'NV001'), cvd = (await rowsOf('DM_CHUC_VU')).find(x => x.MA_CHUC_VU === 'CVDUP');
+t(mg.ok && mg.ok.moved.DM_NHAN_VIEN === 1 && nv1.MA_CHUC_VU === 'CV01' && cvd.TRANG_THAI === 'Ngừng hoạt động' && (!('GHI_CHU' in cvd) || /Đã gộp vào CV01/.test(cvd.GHI_CHU)), 'gộp chức vụ: nhân viên chuyển sang mã giữ lại, mục cũ ngừng hoạt động (không xóa)', JSON.stringify([mg.ok || mg.err, nv1.MA_CHUC_VU, cvd]));
+t(/khác nhau/.test((await api('mergeCatalogItem', { _sessionToken: A, sheet: 'DM_CHUC_VU', from: 'CV01', to: 'CV01' })).err || ''), 'gộp: chặn gộp một mục vào chính nó');
+await save(A, 'DM_BO_PHAN', true, { MA_BO_PHAN: 'BPS', TEN_BO_PHAN: 'Bộ phận S', MA_PHONG_BAN: 'PB01' });
+await save(A, 'DM_BO_PHAN', true, { MA_BO_PHAN: 'BPT', TEN_BO_PHAN: 'Bộ phận T', MA_PHONG_BAN: 'PB02' });
+t(/khác nhau/.test((await api('mergeCatalogItem', { _sessionToken: A, sheet: 'DM_BO_PHAN', from: 'BPS', to: 'BPT' })).err || ''), 'gộp bộ phận: chặn khi hai bộ phận thuộc hai phòng ban khác nhau');
+const up2 = await api('updateEmployee', { _sessionToken: A, _originalCode: 'NV002', HO_VA_TEN: 'Trần Thị Bình', MA_PHONG_BAN: 'PB01', MA_BO_PHAN: 'BPS' });
+const sy = await save(A, 'DM_BO_PHAN', false, { MA_BO_PHAN: 'BPS', TEN_BO_PHAN: 'Bộ phận S', MA_PHONG_BAN: 'PB02', TRANG_THAI: 'Hoạt động' });
+let nv2 = (await rowsOf('DM_NHAN_VIEN')).find(x => x.MA_NHAN_VIEN === 'NV002');
+t(sy.ok && sy.ok.synced === 0 && nv2.MA_PHONG_BAN === 'PB01', 'đổi phòng ban của bộ phận (không chọn chuyển): hồ sơ giữ nguyên', up2.err || JSON.stringify(sy.ok));
+await save(A, 'DM_BO_PHAN', false, { MA_BO_PHAN: 'BPS', TEN_BO_PHAN: 'Bộ phận S', MA_PHONG_BAN: 'PB01', TRANG_THAI: 'Hoạt động' });
+const sy2 = await api('saveCatalogItem', { _sessionToken: A, sheet: 'DM_BO_PHAN', isNew: false, syncEmployees: true, data: { MA_BO_PHAN: 'BPS', TEN_BO_PHAN: 'Bộ phận S', MA_PHONG_BAN: 'PB03', TRANG_THAI: 'Hoạt động' } });
+nv2 = (await rowsOf('DM_NHAN_VIEN')).find(x => x.MA_NHAN_VIEN === 'NV002');
+const h2 = (await rowsOf('LICH_SU_CONG_VIEC')).filter(x => x.MA_NHAN_VIEN === 'NV002' && x.MA_PHONG_BAN_MOI === 'PB03');
+t(sy2.ok && sy2.ok.synced === 1 && nv2.MA_PHONG_BAN === 'PB03' && h2.length === 1, 'đổi phòng ban của bộ phận + chọn chuyển: nhân viên sang phòng mới, có lịch sử điều chuyển', JSON.stringify(sy2.ok || sy2.err));
 console.log(`Kết quả: ${pass} đạt, ${fail} lỗi`); process.exit(fail ? 1 : 0);
