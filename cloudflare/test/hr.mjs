@@ -35,6 +35,12 @@ t(upd.ok, 'Quản lý sửa hồ sơ (chuyển phòng ban)', upd.err);
 const hist = (await sheet('LICH_SU_CONG_VIEC')).filter(r => r.MA_NHAN_VIEN === code);
 t(hist.some(r => /Điều chuyển phòng ban/.test(r.LOAI_BIEN_DONG) && r.MA_PHONG_BAN_CU === 'PB01' && r.MA_PHONG_BAN_MOI === 'PB02'), 'tự ghi lịch sử công việc khi đổi phòng ban', hist.map(r => r.LOAI_BIEN_DONG).join(', '));
 t((await api('updateEmployee', { _sessionToken: U.tok, _originalCode: code, HO_VA_TEN: 'X' })).err, 'Người sử dụng không sửa được hồ sơ');
+for (const [bad, msg] of [[{ SO_DIEN_THOAI: 'abc123' }, 'số điện thoại có chữ'], [{ SO_DIEN_THOAI: '0905' }, 'số điện thoại quá ngắn'], [{ NGAY_SINH: '2099-01-01' }, 'ngày sinh ở tương lai'], [{ EMAIL: 'khong-phai-email' }, 'email sai định dạng']]) {
+  const r = await api('saveEmployee', Object.assign({ _sessionToken: A, HO_VA_TEN: 'Kiểm Tra Sai', MA_PHONG_BAN: 'PB01' }, bad));
+  t(r.err && !r.ok, 'máy chủ chặn ' + msg, r.err);
+}
+const keepPhone = await api('updateEmployee', { _sessionToken: A, _originalCode: 'NV003', HO_VA_TEN: 'Lê Hoàng Cường', SO_DIEN_THOAI: (await sheet('DM_NHAN_VIEN')).find(r => r.MA_NHAN_VIEN === 'NV003').SO_DIEN_THOAI });
+t(keepPhone.ok, 'không chặn khi giữ nguyên số điện thoại cũ', keepPhone.err);
 // Nhập Excel
 const imp = await api('importEmployees', { _sessionToken: A, items: [{ line: 2, data: { HO_VA_TEN: 'Nhập Một', MA_PHONG_BAN: 'PB03' } }, { line: 3, data: { HO_VA_TEN: 'Nhập Hai', MA_PHONG_BAN: 'PB_SAI' } }] });
 t(imp.ok && imp.ok.results[0].ok && !imp.ok.results[1].ok, 'nhập Excel: dòng đúng được thêm, dòng sai mã phòng ban báo lỗi riêng', imp.ok && imp.ok.results[1].error);

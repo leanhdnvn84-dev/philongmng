@@ -3822,8 +3822,13 @@ function writeEmployee_(input, editing, skipSalaryHistory) {
         if (!parts) throw new Error('Ngày không hợp lệ: ' + field + '.');
         var date = new Date(Number(parts[1]), Number(parts[2]) - 1, Number(parts[3]));
         if (date.getFullYear() !== Number(parts[1]) || date.getMonth() !== Number(parts[2]) - 1 || date.getDate() !== Number(parts[3])) throw new Error('Ngày không tồn tại: ' + field + '.');
+        if (field === 'NGAY_SINH' && (date.getTime() > Date.now() || date.getFullYear() < 1900)) throw new Error(date.getFullYear() < 1900 ? 'Năm sinh không hợp lệ.' : 'Ngày sinh không được sau ngày hôm nay.');
         value = date;
       } else {
+        if (field === 'SO_DIEN_THOAI' && value && !(before && String(before.SO_DIEN_THOAI || '').replace(/^'/, '').trim() === value)) {
+          var phoneDigits = value.replace(/\D/g, '');
+          if (/[^\d\s.+()-]/.test(value) || phoneDigits.length < 9 || phoneDigits.length > 12) throw new Error('Số điện thoại không hợp lệ (9–12 chữ số).');
+        }
         // Chặn chèn công thức: chuỗi bắt đầu bằng = + - @ được lưu dạng chữ (dấu ' không hiển thị trên Sheet).
         value = /^[=+@-]/.test(value) ? "'" + value : value;
       }

@@ -36,5 +36,26 @@ await p.click('#photoForm [type=submit]'); await p.waitForTimeout(2500);
 const src = await p.evaluate(k => { const row = Array.from(document.querySelectorAll('img')).find(i => /\/files\/f_/.test(i.getAttribute('src') || '')); return row ? [row.getAttribute('src'), row.naturalWidth] : null; }, key);
 t(src && src[1] > 0, 'ảnh mới hiển thị từ /files (R2)', src && src.join(' · '));
 if (shot) await p.screenshot({ path: shot });
+// Bàn phím: thẻ trong Danh bạ nhân viên mở hồ sơ bằng Enter
+await p.keyboard.press('Escape'); await p.evaluate(() => { document.querySelectorAll('.modal-bg.open,#modalBg.open').forEach(m => m.classList.remove('open')); document.querySelector('.nav [data-view="dashboard"]').click(); }); await p.waitForTimeout(600);
+await p.focus('.employee-tile'); await p.keyboard.press('Enter'); await p.waitForTimeout(600);
+t(await p.evaluate(() => document.querySelector('#modalBg').classList.contains('open')), 'Enter trên thẻ nhân viên mở hồ sơ');
+await p.keyboard.press('Escape'); await p.evaluate(() => document.querySelector('#modalBg').classList.remove('open'));
+// Form thêm nhân viên: báo lỗi ngay khi rời ô
+await p.evaluate(() => document.querySelector('[data-new]').click()); await p.waitForSelector('#employeeForm');
+for (const [f, v] of [['SO_DIEN_THOAI', 'abc123'], ['EMAIL', 'khong-phai-email'], ['NGAY_SINH', '2099-01-01']]) { await p.focus('#employeeForm [data-field="' + f + '"]'); await p.fill('#employeeForm [data-field="' + f + '"]', v); await p.focus('#employeeForm [data-field="HO_VA_TEN"]'); }
+const msgs = await p.evaluate(() => Array.from(document.querySelectorAll('#employeeForm .fld-msg')).map(m => m.textContent));
+t(msgs.length === 3, 'form nhân viên báo lỗi điện thoại / email / ngày sinh khi rời ô', msgs.join(' | '));
+await p.fill('#employeeForm [data-field="SO_DIEN_THOAI"]', '0905 123 456'); await p.focus('#employeeForm [data-field="HO_VA_TEN"]');
+t((await p.$$('#employeeForm .fld-msg')).length === 2, 'sửa đúng thì thông báo lỗi biến mất');
+await p.evaluate(() => document.querySelector('#modalBg').classList.remove('open'));
+// Đơn nghỉ: Đến ngày trước Từ ngày
+await p.evaluate(() => document.querySelector('.nav [data-view="attendance"]').click()); await p.waitForTimeout(500);
+await p.evaluate(() => { const x = Array.from(document.querySelectorAll('[data-attendance-command]')).find(b => /Tạo đơn nghỉ/.test(b.textContent)); x && x.click(); });
+if (await p.$('#leaveRequestForm')) {
+  await p.fill('#leaveRequestForm [name=TU_NGAY]', '2026-12-25'); await p.fill('#leaveRequestForm [name=DEN_NGAY]', '2026-12-20'); await p.dispatchEvent('#leaveRequestForm [name=DEN_NGAY]', 'change');
+  const lv = await p.evaluate(() => { const m = document.querySelector('#leaveRequestForm .fld-msg'); return [m && m.textContent, document.querySelector('#leaveRequestForm [name=DEN_NGAY]').min]; });
+  t(lv[0] && lv[1] === '2026-12-25', 'đơn nghỉ báo lỗi khi Đến ngày trước Từ ngày', lv.join(' · '));
+} else t(false, 'mở được form Tạo đơn nghỉ');
 t(errors.length === 0, 'không lỗi JavaScript', errors.join(' | '));
 await b.close(); console.log('Kết quả: ' + pass + ' đạt, ' + fail + ' lỗi'); process.exit(fail ? 1 : 0);
