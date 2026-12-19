@@ -131,7 +131,33 @@ async function migratePhotos(env, body) {
 // ---------------- Việc chạy nền (bật bằng cờ trong bảng props) ----------------
 // Dùng khi chuyển dữ liệu mà không gọi được /admin trực tiếp: đặt cờ bằng SQL (wrangler d1 execute), lịch 10 phút tự xử lý
 // và ghi kết quả vào props <cờ>_KET_QUA.  JOB_MIGRATE_PHOTOS=1: chuyển ảnh Drive → R2;  JOB_RELINK_FORMS=1: sửa liên kết phiếu.
+// ---------------- Sao lưu sang Google (Apps Script kéo về): chỉ đọc, xác thực bằng khóa sao lưu ----------------
+// Khóa do Quản trị tạo trong Hệ thống → Cấu hình (createBackupToken); D1 chỉ giữ SHA-256 của khóa.
+async function sha256Hex(text) { const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)); return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, '0')).join(''); }
+async function backupApi(request, env, action) {
+  const token = request.headers.get('x-backup-token') || '', row = await env.DB.prepare("SELECT v FROM props WHERE k = 'BACKUP_TOKEN_HASH'").first();
+  if (!row || !row.v || token.length < 32 || (await sha256Hex(token)) !== row.v) return new Response(JSON.stringify({ err: 'Khóa sao lưu không đúng hoặc đã bị thu hồi.' }), { status: 401, headers: { 'content-type': 'application/json; charset=utf-8' } });
+  if (action === 'full') return json({ ok: await backupData(env) });
+  if (action === 'files') {
+    const since = new URL(request.url).searchParams.get('since') || '';
+    return json({ ok: (await env.DB.prepare('SELECT id, name, mime, size, created FROM files WHERE created > ? ORDER BY created LIMIT 500').bind(since).all()).results });
+  }
+  if (action.startsWith('file/')) {
+    const id = action.slice(5); if (!/^f_[0-9a-f]{32}$/.test(id)) return new Response('Sai mã tệp', { status: 400 });
+    const obj = await env.FILES.get(id); if (!obj) return new Response('Không có tệp', { status: 404 });
+    return new Response(obj.body, { headers: { 'content-type': obj.httpMetadata && obj.httpMetadata.contentType || 'application/octet-stream', 'cache-control': 'no-store' } });
+  }
+  if (action === 'report' && request.method === 'POST') {
+    const b = await request.json().catch(() => ({})), ch = { sheets: 'SHEETS', drive: 'DRIVE', files: 'FILES' }[b.channel];
+    if (!ch) return json({ err: 'Kênh không hợp lệ.' });
+    await setStatus(env, ch, b.ok, b.detail); return json({ ok: true });
+  }
+  return json({ err: 'Không có thao tác ' + action });
+}
+
 async function runJobs(env) {
+  const now = await env.DB.prepare("SELECT v FROM props WHERE k = 'JOB_BACKUP_NOW'").first();
+  if (now && now.v === '1') { await env.DB.prepare("UPDATE props SET v = '0' WHERE k = 'JOB_BACKUP_NOW'").run(); await backup(env, 'tay').catch(error => console.error('backup', error)); }
   const db = env.DB, flags = (await db.prepare("SELECT k, v FROM props WHERE k IN ('JOB_MIGRATE_PHOTOS', 'JOB_RELINK_FORMS')").all()).results;
   const save = (k, v) => db.prepare('INSERT INTO props(k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v').bind(k, v).run();
   for (const f of flags) {
@@ -157,18 +183,28 @@ const BACKUP_TABLES = { sheets: 'name, headers, ver', rows: 'id, sheet, pos, ver
 const BACKUP_KEEP = 30, SESSION_PREFIX = 'PHI_LONG_LOCAL_SESSION_';
 async function gzip(text) { return new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer(); }
 async function gunzip(buf) { return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).text(); }
-async function backup(env, kind) {
+async function backupData(env) {
   const data = { version: 1, created: new Date().toISOString(), tables: {} };
   for (const [table, cols] of Object.entries(BACKUP_TABLES)) {
     let rows = (await env.DB.prepare('SELECT ' + cols + ' FROM ' + table).all()).results;
-    if (table === 'props') rows = rows.filter(r => !String(r.k).startsWith(SESSION_PREFIX));
+    // Không sao lưu phiên đăng nhập và khóa sao lưu (chỉ là mã băm, nhưng không cần mang ra ngoài).
+    if (table === 'props') rows = rows.filter(r => !String(r.k).startsWith(SESSION_PREFIX) && r.k !== 'BACKUP_TOKEN_HASH');
     data.tables[table] = rows;
   }
+  return data;
+}
+async function setStatus(env, channel, ok, detail) {
+  await env.DB.prepare('INSERT INTO props(k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v').bind('BACKUP_STATUS_' + channel, JSON.stringify({ at: new Date().toISOString(), ok: !!ok, detail: String(detail || '').slice(0, 300) })).run();
+}
+async function backup(env, kind) {
+  let data;
+  try { data = await backupData(env); } catch (error) { await setStatus(env, 'R2', false, error.message); throw error; }
   const stamp = new Date(Date.now() + 7 * 3600000).toISOString().replace(/[:T]/g, '-').slice(0, 19);
   const key = 'backups/' + stamp + '-' + kind + '.json.gz', body = await gzip(JSON.stringify(data));
   await env.FILES.put(key, body, { httpMetadata: { contentType: 'application/gzip' }, customMetadata: { rows: String(data.tables.rows.length) } });
   const list = await listBackups(env);
   for (const old of list.slice(BACKUP_KEEP)) await env.FILES.delete(old.key);
+  await setStatus(env, 'R2', true, data.tables.rows.length + ' dòng · ' + Math.round(body.byteLength / 1024) + ' KB · ' + Math.min(list.length, BACKUP_KEEP) + ' bản đang giữ');
   return { key, size: body.byteLength, rows: data.tables.rows.length };
 }
 async function listBackups(env) {
@@ -290,6 +326,7 @@ export default {
     if (path.startsWith('/api/')) return api(request, env, decodeURIComponent(path.slice(5)));
     if (path.startsWith('/files/')) return file(request, env, decodeURIComponent(path.slice(7)));
     if (path.startsWith('/admin/')) return admin(request, env, path.slice(7));
+    if (path.startsWith('/backup/')) return backupApi(request, env, decodeURIComponent(path.slice(8)));
     return staticAsset(request, path);
   },
   async scheduled(event, env, ctx) {

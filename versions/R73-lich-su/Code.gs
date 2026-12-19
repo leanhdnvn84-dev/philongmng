@@ -1516,6 +1516,47 @@ function saveSystemRole(input) {
   }
 }
 
+/* ===================== Sao lưu 3 kênh: R2 (Cloudflare) + Google Sheets QL_HC_NS + Google Drive ===================== */
+const BACKUP_CHANNELS = [['R2', 'Cloudflare R2 – dữ liệu (02:00)'], ['SHEETS', 'Google Sheets QL_HC_NS (02:30)'], ['DRIVE', 'Google Drive – tệp dữ liệu (02:30)'], ['FILES', 'Google Drive – ảnh, PDF (hằng tuần)']];
+const BACKUP_STALE_HOURS = { R2: 36, SHEETS: 36, DRIVE: 36, FILES: 24 * 8 };
+function backupAdmin_(token) { var auth = requirePermission_(token, 'HE_THONG', 'XEM'); if (!authIsAdmin_(auth)) throw new Error('Chỉ Quản trị hệ thống quản lý sao lưu.'); return auth; }
+function backupHex_(bytes) { return bytes.map(function (b) { return ('0' + ((b + 256) % 256).toString(16)).slice(-2); }).join(''); }
+
+function getBackupStatus(input) {
+  backupAdmin_(input && input._sessionToken || input);
+  var store = PropertiesService.getScriptProperties(), now = Date.now(), hasKey = !!store.getProperty('BACKUP_TOKEN_HASH');
+  var channels = BACKUP_CHANNELS.map(function (c) {
+    var st = null; try { st = JSON.parse(store.getProperty('BACKUP_STATUS_' + c[0]) || 'null'); } catch (e) {}
+    var age = st && st.at ? (now - new Date(st.at).getTime()) / 3600000 : null;
+    return { code: c[0], label: c[1], at: st && st.at || '', ok: !!(st && st.ok), detail: st && st.detail || '', stale: age === null || age > BACKUP_STALE_HOURS[c[0]], hours: age === null ? null : Math.round(age) };
+  });
+  return { channels: channels, hasKey: hasKey, keyCreated: store.getProperty('BACKUP_TOKEN_AT') || '', pending: store.getProperty('JOB_BACKUP_NOW') === '1' };
+}
+
+/** Tạo (hoặc thay) khóa sao lưu cho Apps Script. Chỉ trả khóa MỘT LẦN; máy chủ lưu SHA-256. Khóa cũ hết hiệu lực ngay. */
+function createBackupToken(input) {
+  var auth = backupAdmin_(input && input._sessionToken), token = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
+  var hash = backupHex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, token)), store = PropertiesService.getScriptProperties();
+  store.setProperty('BACKUP_TOKEN_HASH', hash); store.setProperty('BACKUP_TOKEN_AT', Utilities.formatDate(new Date(), Session.getScriptTimeZone() || 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy HH:mm'));
+  writeSystemLog_(SpreadsheetApp.openById(SPREADSHEET_ID), auth, 'HE_THONG', 'SUA', 'BACKUP_TOKEN', null, null, 'Tạo khóa sao lưu mới (khóa cũ hết hiệu lực).');
+  return { success: true, token: token };
+}
+
+function revokeBackupToken(input) {
+  var auth = backupAdmin_(input && input._sessionToken), store = PropertiesService.getScriptProperties();
+  store.deleteProperty('BACKUP_TOKEN_HASH'); store.deleteProperty('BACKUP_TOKEN_AT');
+  writeSystemLog_(SpreadsheetApp.openById(SPREADSHEET_ID), auth, 'HE_THONG', 'SUA', 'BACKUP_TOKEN', null, null, 'Thu hồi khóa sao lưu.');
+  return { success: true };
+}
+
+/** Sao lưu R2 ngay: đặt cờ, lịch 10 phút của Worker thực hiện. */
+function requestBackupNow(input) {
+  var auth = backupAdmin_(input && input._sessionToken);
+  PropertiesService.getScriptProperties().setProperty('JOB_BACKUP_NOW', '1');
+  writeSystemLog_(SpreadsheetApp.openById(SPREADSHEET_ID), auth, 'HE_THONG', 'SUA', 'BACKUP_NOW', null, null, 'Yêu cầu sao lưu R2 ngay.');
+  return { success: true };
+}
+
 /* ===================== Màn hình đăng nhập: Hỗ trợ IT + Quên mật khẩu (không cần đăng nhập) ===================== */
 const LOGIN_SUPPORT_FIELDS = ['TEN', 'DIEN_THOAI', 'ZALO', 'EMAIL', 'GIO_HO_TRO', 'GHI_CHU'];
 const PWRESET_PER_USER_DAY = 3, PWRESET_ALL_DAY = 100;

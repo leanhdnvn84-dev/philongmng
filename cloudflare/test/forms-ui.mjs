@@ -5,7 +5,7 @@ import { readFileSync, existsSync } from 'node:fs';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const [url, token, shots] = process.argv.slice(2);
-const LIB = '/tmp/claude-0/-home-user-philongmng/45ea7c1a-3b85-59c2-8e77-0ac73b137c37/scratchpad/audit/libs/node_modules';
+const LIB = process.env.PDF_LIBS || '/tmp/claude-0/-home-user-philongmng/45ea7c1a-3b85-59c2-8e77-0ac73b137c37/scratchpad/libs/node_modules';
 let pass = 0, fail = 0; const t = (ok, msg, ev) => { ok ? pass++ : fail++; console.log((ok ? '  ✓ ' : '  ✗ ') + msg + (ev !== undefined && ev !== '' ? ' → ' + String(ev).slice(0, 160) : '')); };
 const admin = async (a, b) => (await fetch(url + '/admin/' + a, { method: 'POST', headers: { 'content-type': 'application/json', 'x-admin-token': token }, body: JSON.stringify(b || {}) })).json();
 const forms = async () => { const s = (await admin('export')).ok.sheets.find(x => x.name === 'PHIEU_BIEU_MAU'); return s.rows.map(r => Object.fromEntries(s.headers.map((h, i) => [h, r[i] || '']))); };

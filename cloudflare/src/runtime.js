@@ -1,7 +1,7 @@
 // Lớp tương thích Apps Script trên Cloudflare: Code.gs chạy đồng bộ trên bản sao dữ liệu trong bộ nhớ,
 // sau đó mọi thay đổi được ghi về D1 trong MỘT giao dịch có kiểm tra phiên bản (optimistic concurrency).
 // Nếu có người khác vừa sửa cùng dòng, giao dịch bị hủy và yêu cầu được chạy lại từ đầu.
-import { createHmac, randomUUID } from 'node:crypto';
+import { createHmac, randomUUID, createHash } from 'node:crypto';
 import { Buffer } from 'node:buffer';
 import { VNDate, fmtDate, parseDisplayDate } from './vndate.js';
 
@@ -228,6 +228,8 @@ export const services = {
   Utilities: {
     getUuid: () => randomUUID(),
     computeHmacSha256Signature: (value, key) => signed(Array.from(createHmac('sha256', Buffer.from(unsigned(key))).update(Buffer.from(unsigned(value))).digest())),
+    DigestAlgorithm: { SHA_256: 'sha256', SHA_1: 'sha1', MD5: 'md5', SHA_512: 'sha512' },
+    computeDigest: (alg, value) => signed(Array.from(createHash(alg || 'sha256').update(Buffer.from(unsigned(Array.isArray(value) ? value : toBytes(value)))).digest())),
     base64Encode: b => Buffer.from(unsigned(Array.isArray(b) ? b : toBytes(b))).toString('base64'),
     base64Decode: s => signed(Array.from(Buffer.from(String(s), 'base64'))),
     newBlob: blob,
