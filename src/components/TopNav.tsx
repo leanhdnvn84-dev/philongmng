@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
-import { House, ArrowLeftRight, ArrowUp, BadgeCheck, BarChart3, Boxes, Building2, CalendarClock, CalendarDays, ChevronDown, ClipboardCheck, Contact, Database, FileText, FolderOpen, Hammer, HardHat, KeyRound, Layers, LayoutGrid, ListChecks, Lock, LogIn, LogOut, Mail, MailCheck, MapPin, Menu, MessageCircle, Monitor, MonitorSmartphone, Printer, RefreshCw, Repeat, Search, Settings2, ShieldAlert, ShoppingCart, Tags, Trash2, Truck, Undo2, User, UserPlus, Users, Warehouse, Wrench, X, Zap, type LucideIcon } from 'lucide-react'
+import { House, ScrollText, ArrowLeftRight, ArrowUp, BadgeCheck, BarChart3, Boxes, Building2, CalendarClock, CalendarDays, ChevronDown, ClipboardCheck, Contact, Database, FileText, FolderOpen, Hammer, HardHat, KeyRound, Layers, LayoutGrid, ListChecks, Lock, LogIn, LogOut, Mail, MailCheck, MapPin, Menu, MessageCircle, Monitor, MonitorSmartphone, Printer, RefreshCw, Repeat, Search, Settings2, ShieldAlert, ShoppingCart, Tags, Trash2, Truck, Undo2, User, UserPlus, Users, Warehouse, Wrench, X, Zap, type LucideIcon } from 'lucide-react'
 import { supabaseBrowser } from '@/lib/supabase/browser'
 import GlobalSearch from '@/components/GlobalSearch'
 import NotificationBell from '@/components/NotificationBell'
@@ -24,7 +24,7 @@ import { useTieuDeTrang } from '@/lib/tieuDe'
 export interface NavGroup { group: string; parent?: string; items: { label: string; href: string }[] }
 
 const ICONS: Record<string, string> = {
-  'Công việc': '🗂️', 'Bảo trì': '🔧', 'Đề xuất': '📝', 'Thiết bị & kho': '📦', 'Cho thuê': '🏠', 'Vận hành': '⚙️', 'Quản trị': '🔒', 'Danh mục': '📁',
+  'Công việc': '🗂️', 'Bảo trì': '🔧', 'Đề xuất': '📝', 'Thiết bị & kho': '📦', 'Cho thuê': '🏠', 'Vận hành': '⚙️', 'Văn bản': '📄', 'Quản trị': '🔒', 'Danh mục': '📁',
 }
 
 // icon + one-line hint for each menu entry (shown in the dropdown cards)
@@ -38,7 +38,7 @@ export const META: Record<string, [LucideIcon, string]> = {
   'Kho thiết bị': [Warehouse, 'Thiết bị trong kho'], 'Tất cả thiết bị': [LayoutGrid, 'Toàn bộ thiết bị'], 'Thu hồi / thanh lý': [Undo2, 'Thu hồi và thanh lý'], 'Lịch sử chuyển': [Repeat, 'Chuyển khu vực, người dùng'],
   'Toà nhà': [Building2, 'Thông tin toà nhà'], 'Tầng / khu cho thuê': [Layers, 'Diện tích và tình trạng'], 'Khách đang thuê': [KeyRound, 'Hợp đồng đang hiệu lực'], 'Khách thuê': [KeyRound, 'Khách đang thuê, các tầng thuê'], 'Tòa nhà': [Building2, 'Danh sách tòa nhà'], 'Khách hàng tiềm năng': [UserPlus, 'Khách quan tâm thuê'], 'Tiền điện': [Zap, 'Chốt điện theo kỳ'],
   'Đội PCCC': [ShieldAlert, 'Nhân sự phòng cháy'], 'Danh bạ nhân viên': [Contact, 'Thông tin nhân viên'], 'Danh bạ nhà thầu': [HardHat, 'Nhà thầu thi công'], 'Danh bạ nhà cung cấp': [Truck, 'Nhà cung cấp'],
-  'Chu kỳ bảo trì': [RefreshCw, 'Hạng mục và chu kỳ'], 'Danh mục vị trí': [MapPin, 'Vị trí theo tòa nhà, tầng'], 'Chi tiết vận hành': [ListChecks, 'Nội dung kiểm tra'], 'Danh mục giá trị': [Tags, 'Trạng thái, mức độ, loại'],
+  'Chu kỳ bảo trì': [RefreshCw, 'Hạng mục và chu kỳ'], 'Văn bản mẫu': [ScrollText, 'Biên bản, đề nghị, ủy quyền, công văn'], 'Danh mục vị trí': [MapPin, 'Vị trí theo tòa nhà, tầng'], 'Chi tiết vận hành': [ListChecks, 'Nội dung kiểm tra'], 'Danh mục giá trị': [Tags, 'Trạng thái, mức độ, loại'],
   'Người dùng': [User, 'Tài khoản đăng nhập'], 'Cài đặt hệ thống': [Settings2, 'Tích hợp và trạng thái'], 'Vai trò': [BadgeCheck, 'Nhóm quyền'], 'Phân quyền': [Lock, 'Quyền theo module'], 'Lịch sử đăng nhập': [LogIn, 'Ai đăng nhập, khi nào'],
   'Cấu hình email cảnh báo': [Mail, 'Bật tắt, giờ gửi, người nhận'], 'Nhật ký email cảnh báo': [MailCheck, 'Email đã gửi'], 'Bảo trì dữ liệu & sao lưu': [Database, 'Quét, sửa, đồng bộ và sao lưu dữ liệu'],
   'Vai trò & phân quyền': [ShieldAlert, 'Vai trò và quyền từng chức năng'],

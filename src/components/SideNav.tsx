@@ -5,14 +5,14 @@
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
-import { Boxes, Building2, CalendarDays, ChevronDown, ClipboardCheck, FileText, Gauge, FolderCog, FolderOpen, ShieldCheck, KeyRound, LogOut, Settings2, Wrench, type LucideIcon } from 'lucide-react'
+import { ScrollText, Boxes, Building2, CalendarDays, ChevronDown, ClipboardCheck, FileText, Gauge, FolderCog, FolderOpen, ShieldCheck, KeyRound, LogOut, Settings2, Wrench, type LucideIcon } from 'lucide-react'
 import Logo from '@/components/Logo'
 import { META, type NavGroup } from '@/components/TopNav'
 import { useSideThu } from '@/lib/dock'
 import { supabaseBrowser } from '@/lib/supabase/browser'
 
 const NHOM: Record<string, LucideIcon> = {
-  'Công việc': ClipboardCheck, 'Bảo trì': Wrench, 'Đề xuất': FileText, 'Thiết bị & kho': Boxes, 'Cho thuê': Building2, 'Vận hành': Gauge, 'Hệ thống': Settings2, 'Quản trị': ShieldCheck, 'Danh mục': FolderCog,
+  'Công việc': ClipboardCheck, 'Bảo trì': Wrench, 'Đề xuất': FileText, 'Thiết bị & kho': Boxes, 'Cho thuê': Building2, 'Vận hành': Gauge, 'Văn bản': ScrollText, 'Hệ thống': Settings2, 'Quản trị': ShieldCheck, 'Danh mục': FolderCog,
 }
 const KEY_MO = 'pl_side_mo'
 const TU_AN_MS = 30_000 // không dùng menu 30 giây thì tự thu gọn còn icon

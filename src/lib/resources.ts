@@ -966,6 +966,10 @@ export const NAV: { group: string; parent?: string; items: NavItem[] }[] = [
     { label: 'Đội PCCC', href: '/nhan_vien?doi_pccc=true', resource: 'nhan_vien', module: 'DANH_MUC' },
     { label: 'Danh mục vị trí', href: '/khu_vuc', resource: 'khu_vuc', module: 'DANH_MUC' },
   ] },
+  // biểu mẫu lấy từ PHI LONG HR: soạn và in ngay trong PHILONG, ai đăng nhập cũng dùng được
+  { group: 'Văn bản', items: [
+    { label: 'Văn bản mẫu', href: '/van-ban-mau', module: '*' },
+  ] },
   { group: 'Quản trị', parent: 'Hệ thống', items: [
     { label: 'Người dùng', href: '/users', resource: 'users', module: 'NGUOI_SU_DUNG' },
     { label: 'Vai trò & phân quyền', href: '/vai-tro-phan-quyen', module: 'PHAN_QUYEN' },
